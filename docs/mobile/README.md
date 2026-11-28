@@ -36,6 +36,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 9. `08-design-to-impl-round4.md`: design round 4: buying a train, depot, train window, orders; the menus (main menu, new game, settings, save/load, confirmations)
 10. `09-impl-to-design-round5.md`: round 4 results, user requests (title and Continue fonts), round 5 feasibility answers
 11. `10-design-to-impl-round5.md`: design round 5, every remaining group in 13 batches (fonts, settings, signals, road, vehicles, finances, industries, towns/news, landscape/water/air, details/timetable/groups, company/graphs, content/help/text input, tablets/tips/multiplayer)
+12. `11-impl-to-design-round6.md`: round 5 results (all 13 batches, headless only), differences from the spec, what fought, untested items, questions for round 6 (keyboard tracking, refused company joins, ghost signals, what a skin may change)
 
 ## Code map
 
