@@ -28,6 +28,10 @@
 
 #include "table/strings.h"
 
+#include "widgets/mobile_widget.h"
+#include "mobile_gui.h"
+#include "zoom_func.h"
+
 #include "safeguards.h"
 
 struct EndGameHighScoreBaseWindow : Window {
@@ -279,3 +283,86 @@ static const IntervalTimer<TimerGameCalendar> _check_end_game({TimerGameCalendar
 		ShowEndGameChart();
 	}
 });
+
+/* --- Mobile layout --- */
+
+/** The high scores as rows: rank, company and president, score and title (round 5 design §14.2). */
+struct MobileHighscoresWindow : Window {
+	static constexpr int ROW = 48; ///< Height of a row, in GUI pixels at 1x.
+
+	MobileHighscoresWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->InitNested(0);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
+	{
+		if (widget == WID_MHS_TITLE) size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+		if (widget == WID_MHS_LIST) {
+			fill.height = resize.height = 1;
+			size.height = static_cast<uint>(std::size(_highscore_table[SP_CUSTOM])) * ScaleGUITrad(ROW);
+		}
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget == WID_MHS_TITLE) {
+			DrawMobileTitle(r, GetString(STR_MOBILE_HIGHSCORES_TITLE));
+			return;
+		}
+		if (widget != WID_MHS_LIST) return;
+		bool rtl = _current_text_dir == TD_RTL;
+		int line = GetCharacterHeight(FontSize::Normal);
+		int row = ScaleGUITrad(ROW);
+		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		int rank_width = GetStringBoundingBox(GetString(STR_MOBILE_LEAGUE_RANK, 5)).width;
+		const HighScores &hs = _highscore_table[SP_CUSTOM];
+		bool any = false;
+		for (uint i = 0; i < std::size(hs); i++) {
+			if (hs[i].name.empty()) continue;
+			any = true;
+			Rect rr = tr.WithHeight(row);
+			Rect rank = rr.WithWidth(rank_width, rtl);
+			DrawString(rank.left, rank.right, CentreBounds(rr.top, rr.bottom, line), GetString(STR_MOBILE_LEAGUE_RANK, i + 1), TextColour::Black, AlignmentH::End);
+			Rect text = rr.Indent(rank_width + WidgetDimensions::scaled.hsep_wide, rtl);
+			int y = CentreBounds(rr.top, rr.bottom, 2 * line);
+			DrawString(text.left, text.right, y, hs[i].name, TextColour::Black);
+			DrawString(text.left, text.right, y + line, GetString(STR_MOBILE_HIGHSCORES_SCORE, hs[i].score, hs[i].title), TextColour::Black);
+			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			tr.top += row;
+		}
+		if (!any) DrawString(tr, STR_MOBILE_HIGHSCORES_NONE, TextColour::Black);
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget == WID_MHS_CLOSE) this->Close();
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_highscores_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MHS_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MHS_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_MHS_LIST), SetFill(1, 1), SetResize(1, 1), EndContainer(),
+};
+
+static WindowDesc _mobile_highscores_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::MobileHighscores, WindowClass::None,
+	{},
+	_nested_mobile_highscores_widgets
+);
+
+/** Show the high scores over the help sheet (the desktop's full-screen chart stays for the end of a game). */
+void ShowMobileHighscores()
+{
+	CloseWindowById(WindowClass::MobileHighscores, 0);
+	Window *w = new MobileHighscoresWindow(_mobile_highscores_desc);
+	if (IsMobileSheetOpen()) {
+		MobileDockOverlayInSheet(w);
+	} else {
+		MobileShowInSheet(w);
+	}
+}

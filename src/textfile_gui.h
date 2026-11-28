@@ -21,6 +21,7 @@ std::optional<std::string> GetTextfile(TextfileType type, Subdirectory dir, std:
 /** Window for displaying a textfile */
 struct TextfileWindow : public Window, BaseStringMissingGlyphSearcher {
 	TextfileType file_type{}; ///< Type of textfile to view.
+	bool mobile = false; ///< Mobile layout: the viewer over the visible map, text wrapped (round 5 design §14.2).
 	Scrollbar *vscroll = nullptr; ///< Vertical scrollbar.
 	Scrollbar *hscroll = nullptr; ///< Horizontal scrollbar.
 
@@ -31,6 +32,7 @@ struct TextfileWindow : public Window, BaseStringMissingGlyphSearcher {
 	bool OnTooltip([[maybe_unused]] Point pt, WidgetID widget, TooltipCloseCondition close_cond) override;
 	void DrawWidget(const Rect &r, WidgetID widget) const override;
 	void OnResize() override;
+	void FindWindowPlacementAndResize(int def_width, int def_height, bool allow_resize) override;
 	void OnInit() override;
 	void OnInvalidateData(int data = 0, bool gui_scope = true) override;
 	void OnDropdownSelect(WidgetID widget, int index, int) override;

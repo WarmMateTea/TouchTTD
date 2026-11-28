@@ -58,7 +58,7 @@ struct MobileSettingsSection {
 static void OpenNewGRFs() { ShowNewGRFSettings(!_networking && _settings_client.gui.UserIsAllowedToChangeNewGRFs(), true, true, _grfconfig); }
 static void OpenScripts() { ShowAIConfigWindow(); }
 static void OpenOnlineContent() { ShowNetworkContentListWindow(); }
-static void OpenBaseGraphicsContent() { ShowNetworkContentListWindow(nullptr, ContentType::BaseGraphics); }
+static void OpenBaseGraphicsContent() { ShowNetworkContentListWindow(nullptr, ContentType::BaseGraphics, ContentType::End, true); }
 static void OpenAllSettings() { ShowGameSettings(); }
 
 /** A row that isn't a setting of the tree: a Game Options control, or a link to a window (round 5 design, batch 2). */
@@ -598,7 +598,10 @@ struct MobileSettingsWindow : Window {
 				Rect list = nwid->GetCurrentRect().Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
 				Rect control = GetControl(list.WithY(row_top, row_top + ScaleGUITrad(SETTING_ROW) - 1));
 				if (row.option != nullptr && row.option->kind == MobileOption::Kind::Link) {
-					row.option->open();
+					/* Settings sits above every other window: close it, or what the link opens is hidden under it. */
+					auto open = row.option->open;
+					this->Close();
+					open();
 					break;
 				}
 				if (pt.x < control.left || pt.x > control.right) {

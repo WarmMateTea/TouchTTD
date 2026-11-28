@@ -17,6 +17,11 @@
 
 #include "widgets/help_widget.h"
 #include "widgets/misc_widget.h"
+#include "widgets/mobile_widget.h"
+#include "mobile_gui.h"
+#include "highscore.h"
+#include "strings_func.h"
+#include "window_func.h"
 
 #include "table/strings.h"
 
@@ -75,7 +80,8 @@ struct GameManualTextfileWindow : public TextfileWindow {
 
 		this->filepath = filepath.value();
 		this->LoadTextfile(this->filepath, Subdirectory::None);
-		this->OnClick({ 0, 0 }, WID_TF_WRAPTEXT, 1);
+		/* Wrapped (the mobile layout starts wrapped already). */
+		if (!this->IsWidgetLowered(WID_TF_WRAPTEXT)) this->OnClick({ 0, 0 }, WID_TF_WRAPTEXT, 1);
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
@@ -123,9 +129,11 @@ struct GameManualTextfileWindow : public TextfileWindow {
 /** Window class displaying the help window. */
 struct HelpWindow : public Window {
 
-	HelpWindow(WindowDesc &desc, WindowNumber number) : Window(desc)
+	HelpWindow(WindowDesc &desc, WindowNumber number, bool mobile = false) : Window(desc)
 	{
-		this->InitNested(number);
+		this->CreateNestedTree();
+		if (mobile) this->GetWidget<NWidgetStacked>(WID_MHW_SEL_HIDDEN)->SetDisplayedPlane(SZSP_HORIZONTAL);
+		this->FinishInitNested(number);
 
 		this->EnableTextfileButton(README_FILENAME, Subdirectory::Base, WID_HW_README);
 		this->EnableTextfileButton(CHANGELOG_FILENAME, Subdirectory::Base, WID_HW_CHANGELOG);
@@ -134,9 +142,26 @@ struct HelpWindow : public Window {
 		this->EnableTextfileButton(FONTS_FILENAME, Subdirectory::Docs, WID_HW_FONTS);
 	}
 
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget == WID_MHW_TITLE) DrawMobileTitle(r, GetString(STR_MOBILE_HELP_TITLE));
+	}
+
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		switch (widget) {
+			case WID_MHW_CLOSE:
+				this->Close();
+				break;
+
+			case WID_MHW_HIGHSCORES:
+				ShowMobileHighscores();
+				break;
+
+			case WID_MHW_ABOUT:
+				ShowAboutWindow();
+				break;
+
 			case WID_HW_README:
 				new GameManualTextfileWindow(README_FILENAME, Subdirectory::Base);
 				break;
@@ -208,7 +233,53 @@ static WindowDesc _helpwin_desc(
 	_nested_helpwin_widgets
 );
 
+/** The help window in the mobile layout: a sheet of rows (round 5 design §14.2); the web links aren't shown. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_helpwin_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MHW_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MHW_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_HW_README), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_HELP_README),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_HW_CHANGELOG), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_HELP_CHANGELOG),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_HW_KNOWN_BUGS), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_HELP_KNOWN_BUGS),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_HW_LICENSE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_HELP_LICENCE),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MHW_HIGHSCORES), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_HELP_HIGHSCORES),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MHW_ABOUT), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_HELP_ABOUT),
+			/* The constructor looks the fonts button up. */
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_MHW_SEL_HIDDEN),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_HW_FONTS), SetStringTip(STR_HELP_WINDOW_FONTS),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey), SetFill(1, 1), SetResize(1, 1), EndContainer(),
+};
+
+static WindowDesc _mobile_helpwin_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::Help, WindowClass::None,
+	{},
+	_nested_mobile_helpwin_widgets
+);
+
 void ShowHelpWindow()
 {
+	if (IsMobileLayout()) {
+		/* In the sheet slot, as the menu's other entries. */
+		Window *w = BringWindowToFrontById(WindowClass::Help, 0);
+		if (w == nullptr) {
+			HelpWindow *hw = new HelpWindow(_mobile_helpwin_desc, 0, true);
+			w = hw;
+		}
+		MobileShowInSheet(w);
+		return;
+	}
 	AllocateWindowDescFront<HelpWindow>(_helpwin_desc, 0);
+}
+
+/** Show the licence in the text viewer (the mobile About window's "Licence ›"). */
+void ShowLicenceTextfile()
+{
+	new GameManualTextfileWindow(LICENSE_FILENAME, Subdirectory::Base);
 }

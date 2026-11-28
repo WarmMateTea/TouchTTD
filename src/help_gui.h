@@ -11,5 +11,6 @@
 #define HELP_GUI_H
 
 void ShowHelpWindow();
+void ShowLicenceTextfile();
 
 #endif /* HELP_GUI_H */

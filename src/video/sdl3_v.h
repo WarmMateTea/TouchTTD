@@ -107,6 +107,7 @@ private:
 	 * This is true to indicate that keyboard input is in text input mode, and SDL_TEXTINPUT events are enabled.
 	 */
 	bool edit_box_focused = false;
+	bool edit_box_numeric = false; ///< Text input was started for a numeric edit box (number pad).
 
 	int startup_display = 0; ///< The display to show OpenTTD on when starting.
 };

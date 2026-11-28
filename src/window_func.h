@@ -80,4 +80,7 @@ Point GetCaretPosition();
  */
 constexpr StringID operator+(StringID string, WindowNumber window_number) noexcept { return string + static_cast<int32_t>(window_number); }
 
+extern bool _focused_editbox_numeric; ///< The edit box that last got the focus takes numbers only (mobile layout).
+void NotifyEditBoxGainedFocus(const struct Window *w);
+
 #endif /* WINDOW_FUNC_H */

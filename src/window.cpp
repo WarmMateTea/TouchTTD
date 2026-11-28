@@ -508,7 +508,7 @@ bool Window::SetFocusedWidget(WidgetID widget_index)
 	}
 
 	this->nested_focus = widget;
-	if (this->nested_focus->type == WWT_EDITBOX) VideoDriver::GetInstance()->EditBoxGainedFocus();
+	if (this->nested_focus->type == WWT_EDITBOX) NotifyEditBoxGainedFocus(this);
 	return true;
 }
 
@@ -518,12 +518,26 @@ std::string Window::GetWidgetString([[maybe_unused]] WidgetID widget, StringID s
 	return GetString(stringid);
 }
 
+bool _focused_editbox_numeric = false;
+
+/**
+ * Tell the video driver an edit box got the focus, noting first whether it takes numbers only (in the mobile layout
+ * the soft keyboard then shows a number pad).
+ * @param w The window whose focused widget is the edit box.
+ */
+void NotifyEditBoxGainedFocus(const Window *w)
+{
+	const QueryString *qs = w->GetQueryString(w->nested_focus->GetIndex());
+	_focused_editbox_numeric = IsMobileLayout() && qs != nullptr && qs->text.afilter == CS_NUMERAL;
+	VideoDriver::GetInstance()->EditBoxGainedFocus();
+}
+
 /**
  * Called when window gains focus
  */
 void Window::OnFocus()
 {
-	if (this->nested_focus != nullptr && this->nested_focus->type == WWT_EDITBOX) VideoDriver::GetInstance()->EditBoxGainedFocus();
+	if (this->nested_focus != nullptr && this->nested_focus->type == WWT_EDITBOX) NotifyEditBoxGainedFocus(this);
 }
 
 /**

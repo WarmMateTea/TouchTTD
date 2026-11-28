@@ -34,6 +34,13 @@
 #include "table/strings.h"
 #include "../table/sprites.h"
 
+#include "../widgets/mobile_widget.h"
+#include "../zoom_func.h"
+#include "../mobile_gui.h"
+#include "../dropdown_type.h"
+#include "../dropdown_func.h"
+#include "../window_func.h"
+
 #include "../safeguards.h"
 
 
@@ -363,6 +370,19 @@ class NetworkContentListWindow : public Window, ContentCallback {
 
 	static EnumIndexArray<std::string, ContentType, ContentType::End> content_type_strs; ///< Cached strings for all content types.
 
+	bool mobile = false; ///< Mobile layout (round 5 design §14.1).
+	bool updates_only = false; ///< Mobile layout: only content with an update available.
+	ContentType mobile_type = ContentType::End; ///< Mobile layout: the type filter; End for all.
+
+	static constexpr int MOBILE_ROW = 48; ///< Height of a mobile row, in GUI pixels at 1x.
+	static constexpr int MOBILE_DETAILS_LINES = 4; ///< Lines of the mobile details panel.
+
+	/** The mobile type dropdown's entries, in the design's order (End is All). */
+	static constexpr ContentType MOBILE_TYPES[] = {
+		ContentType::End, ContentType::BaseGraphics, ContentType::BaseSounds, ContentType::BaseMusic, ContentType::NewGRF,
+		ContentType::Ai, ContentType::Gs, ContentType::Scenario, ContentType::Heightmap,
+	};
+
 	/** Search external websites for content */
 	void OpenExternalSearch()
 	{
@@ -431,6 +451,8 @@ class NetworkContentListWindow : public Window, ContentCallback {
 
 		for (const ContentInfo &ci : _network_content_client.Info()) {
 			if (ci.state == ContentInfo::State::DoesNotExist) all_available = false;
+			/* Mobile layout's "Updates only": selected content stays, as with the type filter. */
+			if (this->updates_only && !ci.upgrade && !ci.IsSelected()) continue;
 			this->content.push_back(&ci);
 		}
 
@@ -560,20 +582,29 @@ public:
 	 *   other types are only shown when content that depend on them are
 	 *   selected.
 	 */
-	NetworkContentListWindow(WindowDesc &desc, bool select_all, ContentTypes types) :
+	NetworkContentListWindow(WindowDesc &desc, bool select_all, ContentTypes types, bool mobile = false, bool updates_only = false) :
 			Window(desc),
 			auto_select(select_all),
-			filter_editbox(EDITBOX_MAX_SIZE)
+			filter_editbox(EDITBOX_MAX_SIZE),
+			mobile(mobile),
+			updates_only(updates_only)
 	{
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_NCL_SCROLLBAR);
+		if (mobile) {
+			this->GetWidget<NWidgetStacked>(WID_MNCL_SEL_HIDDEN)->SetDisplayedPlane(SZSP_HORIZONTAL);
+			this->GetWidget<NWidgetStacked>(WID_MNCL_SEL_DETAILS)->SetDisplayedPlane(SZSP_HORIZONTAL);
+			this->SetWidgetLoweredState(WID_MNCL_UPDATES, updates_only);
+			if (types.Count() == 1) this->mobile_type = *types.GetNthSetBit(0);
+		}
 		this->FinishInitNested(NetworkWindowNumber::ContentList);
 
 		this->GetWidget<NWidgetStacked>(WID_NCL_SEL_ALL_UPDATE)->SetDisplayedPlane(select_all);
 
 		this->querystrings[WID_NCL_FILTER] = &this->filter_editbox;
 		this->filter_editbox.cancel_button = QueryString::ACTION_CLEAR;
-		this->SetFocusedWidget(WID_NCL_FILTER);
+		/* On a phone a focused box would raise the keyboard at once. */
+		if (!mobile) this->SetFocusedWidget(WID_NCL_FILTER);
 		this->SetWidgetDisabledState(WID_NCL_SEARCH_EXTERNAL, this->auto_select);
 		this->filter_data.types = types;
 
@@ -624,10 +655,171 @@ public:
 				break;
 
 			case WID_NCL_MATRIX:
+				if (this->mobile) {
+					fill.height = resize.height = ScaleGUITrad(MOBILE_ROW);
+					size.height = 2 * resize.height;
+					break;
+				}
 				fill.height = resize.height = std::max<uint>(std::max<uint>(this->checkbox_size.height, GetCharacterHeight(FontSize::Normal)), GetCharacterHeight(FontSize::Small)) + padding.height;
 				size.height = 10 * resize.height;
 				break;
+
+			case WID_MNCL_TITLE:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+				break;
+
+			case WID_NCL_DETAILS:
+				if (this->mobile) size.height = MOBILE_DETAILS_LINES * GetCharacterHeight(FontSize::Normal) + WidgetDimensions::scaled.framerect.Vertical();
+				break;
+
+			case WID_MNCL_STATUS:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+				break;
+
+			case WID_MNCL_TYPE: {
+				Dimension d = GetStringBoundingBox(STR_MOBILE_CONTENT_ALL);
+				for (ContentType ct : EnumRange(ContentType::Begin, ContentType::End)) d = maxdim(d, GetStringBoundingBox(GetContentTypeString(ct)));
+				size.width = std::max(size.width, d.width + padding.width);
+				break;
+			}
 		}
+	}
+
+	void FindWindowPlacementAndResize(int def_width, int def_height, bool allow_resize) override
+	{
+		if (!this->mobile) {
+			this->Window::FindWindowPlacementAndResize(def_width, def_height, allow_resize);
+			return;
+		}
+		/* Over the whole visible map, in whole rows (ResizeWindow() wants multiples of the resize step). */
+		Rect map = GetMobileVisibleMapRect();
+		int dx = map.Width() - this->width;
+		int dy = map.Height() - this->height;
+		if (this->nested_root->resize_x > 1) dx -= dx % static_cast<int>(this->nested_root->resize_x);
+		if (this->nested_root->resize_y > 1) dy -= dy % static_cast<int>(this->nested_root->resize_y);
+		ResizeWindow(this, dx, dy, false);
+		this->left = map.left;
+		this->top = map.top;
+		this->SetDirty();
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		switch (widget) {
+			case WID_MNCL_TYPE:
+				return this->mobile_type == ContentType::End ? GetString(STR_MOBILE_CONTENT_ALL) : GetString(GetContentTypeString(this->mobile_type));
+
+			case WID_MNCL_TOGGLE:
+				return GetString(this->selected != nullptr && this->selected->IsSelected() ? STR_MOBILE_CONTENT_UNSELECT : STR_MOBILE_CONTENT_SELECT);
+
+			case WID_MNCL_STATUS: {
+				uint selected = 0;
+				uint required = 0;
+				for (const ContentInfo &ci : _network_content_client.Info()) {
+					if (ci.state == ContentInfo::State::Selected) selected++;
+					if (ci.state == ContentInfo::State::Autoselected) required++;
+				}
+				if (selected + required == 0) return GetString(STR_MOBILE_CONTENT_NONE_SELECTED);
+				/* Dependencies are selected with what needs them; say so. */
+				if (required > 0) return GetString(STR_MOBILE_CONTENT_SELECTED_REQUIRED, selected, required, this->filesize_sum);
+				return GetString(STR_MOBILE_CONTENT_SELECTED, selected, this->filesize_sum);
+			}
+
+			default:
+				return this->Window::GetWidgetString(widget, stringid);
+		}
+	}
+
+	/**
+	 * The state icon of an item.
+	 * @param ci The item.
+	 * @param[out] pal Its palette.
+	 * @return The sprite: a box (empty or ticked), or a blot (green installed, yellow update, red missing).
+	 */
+	static SpriteID GetMobileStateSprite(const ContentInfo *ci, PaletteID &pal)
+	{
+		pal = PAL_NONE;
+		switch (ci->state) {
+			case ContentInfo::State::Selected:
+			case ContentInfo::State::Autoselected: return SPR_BOX_CHECKED;
+			case ContentInfo::State::AlreadyHere: pal = PALETTE_TO_GREEN; return SPR_BLOT;
+			case ContentInfo::State::DoesNotExist: pal = PALETTE_TO_RED; return SPR_BLOT;
+			default:
+				if (ci->upgrade) {
+					pal = PALETTE_TO_YELLOW;
+					return SPR_BLOT;
+				}
+				return SPR_BOX_EMPTY;
+		}
+	}
+
+	/**
+	 * Draw the mobile list: state icon, then name over "type · version · size".
+	 * @param r The matrix.
+	 */
+	void DrawMobileMatrix(const Rect &r) const
+	{
+		bool rtl = _current_text_dir == TD_RTL;
+		int line = GetCharacterHeight(FontSize::Normal);
+		int row = ScaleGUITrad(MOBILE_ROW);
+		Rect mr = r.WithHeight(row);
+		auto [first, last] = this->vscroll->GetVisibleRangeIterators(this->content);
+		if (first == last) {
+			DrawString(r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0), _network_content_client.Info().empty() ? STR_MOBILE_CONTENT_LOADING : STR_MOBILE_CONTENT_NONE, TextColour::Black);
+			return;
+		}
+		for (auto iter = first; iter != last; iter++) {
+			const ContentInfo *ci = *iter;
+			if (ci == this->selected) GfxFillRect(mr.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(Colours::Grey, Shade::Lighter));
+			PaletteID pal;
+			SpriteID sprite = GetMobileStateSprite(ci, pal);
+			Rect icon = mr.WithWidth(row, rtl);
+			DrawSpriteIgnorePadding(sprite, pal, icon, {AlignmentH::Centre, AlignmentV::Middle});
+			Rect text = mr.Indent(row, rtl).Shrink(0, 0, ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+			int y = CentreBounds(mr.top, mr.bottom, 2 * line);
+			DrawString(text.left, text.right, y, ci->name, TextColour::Black);
+			DrawString(text.left, text.right, y + line, GetString(STR_MOBILE_CONTENT_ROW, GetContentTypeString(ci->type), ci->version, ci->filesize), TextColour::Black);
+			GfxFillRect(r.left, mr.bottom, r.right, mr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			mr = mr.Translate(0, row);
+		}
+	}
+
+	/**
+	 * Draw the mobile details of the tapped item: what it is, its description and what it needs.
+	 * @param r The details panel.
+	 */
+	void DrawMobileDetails(const Rect &r) const
+	{
+		if (this->selected == nullptr) return;
+		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		std::string text;
+		if (this->selected->upgrade) text = GetString(STR_MOBILE_CONTENT_UPDATE_AVAILABLE) + "\n";
+		text += this->selected->description;
+		std::string deps;
+		for (auto &cid : this->selected->dependencies) {
+			for (const ContentInfo &ci : _network_content_client.Info()) {
+				if (ci.id != cid) continue;
+				if (!deps.empty()) deps += GetListSeparator();
+				deps += ci.name;
+				break;
+			}
+		}
+		if (!deps.empty()) text += "\n" + GetString(STR_MOBILE_CONTENT_REQUIRES, deps);
+		DrawStringMultiLineWithClipping(tr, text, TextColour::Black);
+	}
+
+	/** Mobile layout: show the details for the tapped item, or hide them. */
+	void UpdateMobileDetails()
+	{
+		if (!this->mobile) return;
+		NWidgetStacked *sel = this->GetWidget<NWidgetStacked>(WID_MNCL_SEL_DETAILS);
+		if (sel->SetDisplayedPlane(this->selected != nullptr ? 0 : SZSP_HORIZONTAL)) {
+			this->ReInit();
+			/* ReInit() sizes it from scratch: back over the visible map. */
+			this->FindWindowPlacementAndResize(0, 0, false);
+		}
+		bool can_toggle = this->selected != nullptr && (this->selected->state == ContentInfo::State::Unselected || this->selected->IsSelected());
+		this->SetWidgetDisabledState(WID_MNCL_TOGGLE, !can_toggle);
 	}
 
 
@@ -635,11 +827,23 @@ public:
 	{
 		switch (widget) {
 			case WID_NCL_DETAILS:
-				this->DrawDetails(r);
+				if (this->mobile) {
+					this->DrawMobileDetails(r);
+				} else {
+					this->DrawDetails(r);
+				}
 				break;
 
 			case WID_NCL_MATRIX:
-				this->DrawMatrix(r);
+				if (this->mobile) {
+					this->DrawMobileMatrix(r);
+				} else {
+					this->DrawMatrix(r);
+				}
+				break;
+
+			case WID_MNCL_TITLE:
+				DrawMobileTitle(r, GetString(STR_MOBILE_CONTENT_TITLE));
 				break;
 		}
 	}
@@ -651,7 +855,8 @@ public:
 		}
 
 		this->DrawWidgets();
-		this->DrawSortButton(this->content.SortType() + WID_NCL_CHECKBOX, this->content.IsDescSortOrder());
+		/* The mobile layout has no sort buttons (the header is hidden). */
+		if (!this->mobile) this->DrawSortButton(this->content.SortType() + WID_NCL_CHECKBOX, this->content.IsDescSortOrder());
 	}
 
 	/**
@@ -807,12 +1012,44 @@ public:
 		}
 
 		switch (widget) {
+			case WID_MNCL_BACK:
+				this->Close();
+				break;
+
+			case WID_MNCL_TYPE: {
+				DropDownList list;
+				for (ContentType ct : MOBILE_TYPES) {
+					list.push_back(MakeDropDownListStringItem(ct == ContentType::End ? STR_MOBILE_CONTENT_ALL : GetContentTypeString(ct), to_underlying(ct)));
+				}
+				ShowDropDownList(this, std::move(list), to_underlying(this->mobile_type), widget);
+				break;
+			}
+
+			case WID_MNCL_UPDATES:
+				this->updates_only = !this->updates_only;
+				this->SetWidgetLoweredState(WID_MNCL_UPDATES, this->updates_only);
+				this->content.ForceRebuild();
+				this->InvalidateData();
+				break;
+
+			case WID_MNCL_TOGGLE:
+				if (this->selected == nullptr) break;
+				_network_content_client.ToggleSelectedState(*this->selected);
+				this->content.ForceResort();
+				this->content.ForceRebuild();
+				this->InvalidateData();
+				break;
+
 			case WID_NCL_MATRIX: {
 				auto it = this->vscroll->GetScrolledItemFromWidget(this->content, pt.y, this, WID_NCL_MATRIX);
 				if (it == this->content.end()) return; // click out of bounds
 
 				const NWidgetBase *checkbox = this->GetWidget<NWidgetBase>(WID_NCL_CHECKBOX);
-				if (click_count > 1 || IsInsideBS(pt.x, checkbox->pos_x, checkbox->current_x)) {
+				/* Mobile layout: the state icon at the start of the row toggles; elsewhere the row shows its details. */
+				const NWidgetBase *matrix = this->GetWidget<NWidgetBase>(WID_NCL_MATRIX);
+				int icon = ScaleGUITrad(MOBILE_ROW);
+				bool on_icon = this->mobile ? (_current_text_dir == TD_RTL ? pt.x >= matrix->pos_x + static_cast<int>(matrix->current_x) - icon : pt.x < matrix->pos_x + icon) : IsInsideBS(pt.x, checkbox->pos_x, checkbox->current_x);
+				if (click_count > 1 || on_icon) {
 					_network_content_client.ToggleSelectedState(**it);
 					this->content.ForceResort();
 					this->content.ForceRebuild();
@@ -945,6 +1182,17 @@ public:
 		this->vscroll->SetCapacityFromWidget(this, WID_NCL_MATRIX);
 	}
 
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget != WID_MNCL_TYPE) return;
+		this->mobile_type = static_cast<ContentType>(index);
+		this->filter_data.types = {};
+		if (this->mobile_type != ContentType::End) this->filter_data.types.Set(this->mobile_type);
+		this->UpdateFilterState();
+		this->content.ForceRebuild();
+		this->InvalidateData();
+	}
+
 	void OnReceiveContentInfo(const ContentInfo &rci) override
 	{
 		if (this->auto_select && !rci.IsSelected()) _network_content_client.ToggleSelectedState(rci);
@@ -1006,6 +1254,8 @@ public:
 		this->SetWidgetDisabledState(WID_NCL_SELECT_ALL, !show_select_all);
 		this->SetWidgetDisabledState(WID_NCL_SELECT_UPDATE, !show_select_upgrade || !this->filter_data.string_filter.IsEmpty());
 		this->SetWidgetDisabledState(WID_NCL_OPEN_URL, this->selected == nullptr || this->selected->url.empty());
+		this->UpdateMobileDetails();
+		if (this->mobile) this->GetWidget<NWidgetCore>(WID_NCL_DOWNLOAD)->colour = this->IsWidgetDisabled(WID_NCL_DOWNLOAD) ? Colours::Grey : Colours::Green;
 		for (TextfileType tft : EnumRange(TextfileType::ContentBegin, TextfileType::ContentEnd)) {
 			this->SetWidgetDisabledState(WID_NCL_TEXTFILE + tft, this->selected == nullptr || this->selected->state != ContentInfo::State::AlreadyHere || !this->selected->GetTextfile(tft).has_value());
 		}
@@ -1113,6 +1363,67 @@ static constexpr std::initializer_list<NWidgetPart> _nested_network_content_list
 	EndContainer(),
 };
 
+/** The content list in the mobile layout (round 5 design §14.1). */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_network_content_list_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey, WID_NCL_BACKGROUND),
+		NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MNCL_BACK), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_BACK, STR_TOOLTIP_CLOSE_WINDOW),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MNCL_TITLE), SetMinimalSize(150, 40),
+			NWidget(WWT_EDITBOX, Colours::Grey, WID_NCL_FILTER), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_LIST_FILTER_OSKTITLE, STR_LIST_FILTER_TOOLTIP),
+		EndContainer(),
+		NWidget(NWID_HORIZONTAL), SetPadding(0, 4, 4, 4), SetPIP(0, 4, 0),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_MNCL_TYPE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_CONTENT_TYPE_TOOLTIP),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_MNCL_UPDATES), SetMinimalSize(110, 32), SetStringTip(STR_MOBILE_CONTENT_UPDATES_ONLY, STR_MOBILE_CONTENT_UPDATES_ONLY_TOOLTIP),
+		EndContainer(),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_MATRIX, Colours::Grey, WID_NCL_MATRIX), SetResize(1, 1), SetFill(1, 1), SetScrollbar(WID_NCL_SCROLLBAR), SetMatrixDataTip(1, 0, STR_MOBILE_CONTENT_LIST_TOOLTIP),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_NCL_SCROLLBAR),
+	EndContainer(),
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MNCL_SEL_DETAILS),
+		NWidget(WWT_PANEL, Colours::Grey),
+			NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_NCL_DETAILS), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MNCL_TOGGLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_MNCL_STATUS), SetFill(1, 1), SetResize(1, 0), SetTextStyle(TextColour::Black), SetAlignment({AlignmentH::Start, AlignmentV::Middle}),
+			NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_NCL_DOWNLOAD), SetMinimalSize(120, 40), SetStringTip(STR_MOBILE_CONTENT_DOWNLOAD, STR_CONTENT_DOWNLOAD_CAPTION_TOOLTIP),
+		EndContainer(),
+	EndContainer(),
+	/* The desktop parts the window code looks up; never shown. */
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MNCL_SEL_HIDDEN),
+		NWidget(NWID_VERTICAL),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_NCL_FILTER_CAPT),
+			NWidget(NWID_HORIZONTAL),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_CHECKBOX),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_TYPE),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_NAME),
+			EndContainer(),
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_NCL_SEL_ALL_UPDATE),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_SELECT_UPDATE),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_SELECT_ALL),
+			EndContainer(),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_UNSELECT),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_OPEN_URL),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_TEXTFILE + TextfileType::Readme),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_TEXTFILE + TextfileType::Changelog),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_TEXTFILE + TextfileType::License),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCL_SEARCH_EXTERNAL),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_network_content_list_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::Network, WindowClass::None,
+	{},
+	_nested_mobile_network_content_list_widgets
+);
+
 /** Window description of the content list */
 static WindowDesc _network_content_list_desc(
 	WindowPosition::Center, "list_content", 630, 460,
@@ -1128,7 +1439,7 @@ static WindowDesc _network_content_list_desc(
  * @param type2 the second type to (only) show in addition to type1. If type2 is != #ContentType::End, then also type1 should be != #ContentType::End.
  *   If type2 != #ContentType::End, then type1 != type2 must be true.
  */
-void ShowNetworkContentListWindow(ContentVector *cv, ContentType type1, ContentType type2)
+void ShowNetworkContentListWindow(ContentVector *cv, ContentType type1, ContentType type2, bool updates_only)
 {
 #if defined(WITH_ZLIB)
 	ContentTypes types{};
@@ -1146,6 +1457,11 @@ void ShowNetworkContentListWindow(ContentVector *cv, ContentType type1, ContentT
 	}
 
 	CloseWindowById(WindowClass::Network, NetworkWindowNumber::ContentList);
+	if (IsMobileLayout()) {
+		new NetworkContentListWindow(_mobile_network_content_list_desc, cv != nullptr, types, true, updates_only);
+		return;
+	}
+	(void)updates_only;
 	new NetworkContentListWindow(_network_content_list_desc, cv != nullptr, types);
 #else
 	ShowErrorMessage(
