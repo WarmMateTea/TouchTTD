@@ -255,6 +255,37 @@ enum MobileContentWidgets : WidgetID {
 	WID_MNCL_SEL_HIDDEN, ///< Selection hiding the desktop parts the window expects.
 };
 
+/** Widgets of the mobile company choice in multiplayer (round 5 design, batch 13). */
+enum MobileCompanyChoiceWidgets : WidgetID {
+	WID_MCC_TITLE, ///< Title.
+	WID_MCC_CLOSE, ///< Close.
+	WID_MCC_LIST, ///< Companies, New company, Spectate.
+};
+
+/** Widgets of the mobile chat sheet (round 5 design, batch 13). */
+enum MobileChatWidgets : WidgetID {
+	WID_MCH_TITLE, ///< Title.
+	WID_MCH_COMPANIES, ///< Choose a company.
+	WID_MCH_CLOSE, ///< Close.
+	WID_MCH_LIST, ///< The messages.
+	WID_MCH_SCROLL, ///< Scrollbar of the messages.
+	WID_MCH_TEXT, ///< The message to send.
+	WID_MCH_SEND, ///< Send.
+};
+
+/** Widgets of the mobile chat button (round 5 design, batch 13). */
+enum MobileChatButtonWidgets : WidgetID {
+	WID_MCB_BUTTON, ///< The button, with the unread count.
+};
+
+/** Widgets the server list adds in the mobile layout (round 5 design, batch 13); above #NetworkGameWidgets. */
+enum MobileServerListWidgets : WidgetID {
+	WID_MSV_BACK = 100, ///< Back (closes the list).
+	WID_MSV_TITLE, ///< Title.
+	WID_MSV_SEARCH, ///< Refresh: search the internet and the LAN again.
+	WID_MSV_SEL_HIDDEN, ///< Selection hiding the desktop parts the window expects.
+};
+
 /** Widgets of the first-run tips (round 5 design, batch 13). */
 enum MobileTipsWidgets : WidgetID {
 	WID_MTIP_TEXT, ///< The tip.

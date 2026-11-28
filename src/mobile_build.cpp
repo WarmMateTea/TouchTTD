@@ -54,6 +54,8 @@
 #include "economy_func.h"
 #include "timer/timer.h"
 #include "timer/timer_window.h"
+#include "network/network.h"
+#include "network/network_func.h"
 
 #include "table/strings.h"
 
@@ -167,6 +169,7 @@ static struct {
 	Money done_cost = 0; ///< Cost of the last construction.
 	PendingSelection undo; ///< What to remove to undo it.
 	bool undo_available = false; ///< Whether undo is offered.
+	bool undo_after_build = false; ///< Multiplayer: Undo is estimated once the server has built it.
 	Money undo_cost = 0; ///< Estimated cost of undoing.
 	bool undo_keep_rail = false; ///< Undoing a station keeps the track that was there before.
 
@@ -1422,6 +1425,8 @@ static bool SelectionHasStation(const PendingSelection &sel)
 }
 
 /** Build the pending selection. */
+static void EstimateUndo();
+
 void MobileBuildConfirm()
 {
 	if (!MobileBuildCanConfirm()) return;
@@ -1446,7 +1451,8 @@ void MobileBuildConfirm()
 	}
 
 	_mb.done_tiles = sel.TileCount();
-	_mb.done_cost = result.cost;
+	/* Multiplayer: the command was only sent, so its result has no cost yet; the review's estimate does. */
+	_mb.done_cost = (IsMobileBuildWaiting() && result.cost == 0) ? _mb.estimate.cost : result.cost;
 	_mb.undo_available = false;
 	_mb.undo_keep_rail = false;
 	if ((sel.tunnel || sel.depot || sel.tap_post != nullptr) && result.valid) {
@@ -1466,7 +1472,29 @@ void MobileBuildConfirm()
 		_mb.undo = sel;
 		_mb.undo.remove = true;
 	}
-	if (offer_undo) {
+	_mb.undo_after_build = false;
+	if (offer_undo && IsMobileBuildWaiting()) {
+		/* Multiplayer: the server builds it a moment later; Undo can only be estimated then. */
+		_mb.undo_after_build = true;
+	} else if (offer_undo) {
+		EstimateUndo();
+	}
+	SetState(MobileBuildState::Done);
+}
+
+/**
+ * Are our commands still on their way to the server (multiplayer)? The status line says "Building..." meanwhile.
+ * @return \c true while waiting.
+ */
+bool IsMobileBuildWaiting()
+{
+	return _networking && NetworkOwnCommandsPending() > 0;
+}
+
+/** Work out whether Undo can remove what was just built, and its cost. */
+static void EstimateUndo()
+{
+	{
 		BuildResult undo_estimate;
 		if (_mb.undo.tunnel) {
 			CommandResultCapture capture(true);
@@ -1484,8 +1512,15 @@ void MobileBuildConfirm()
 		_mb.undo_available = !undo_estimate.failed;
 		_mb.undo_cost = undo_estimate.cost;
 	}
-	SetState(MobileBuildState::Done);
 }
+
+/** Multiplayer: once the server has built it, offer Undo. */
+static const IntervalTimer<TimerWindow> _mobile_build_wait = {std::chrono::milliseconds(100), [](auto) {
+	if (_mb.state != MobileBuildState::Done || !_mb.undo_after_build || IsMobileBuildWaiting()) return;
+	_mb.undo_after_build = false;
+	EstimateUndo();
+	SetMobileBuildDirty();
+}};
 
 /** Cancel the pending selection, keeping the tool. */
 void MobileBuildCancel()
@@ -1619,6 +1654,7 @@ std::string GetMobileBuildStatus(TextColour &colour)
 			return GetSelectionCostText(_mb.sel, _mb.estimate.cost);
 
 		case MobileBuildState::Done: {
+			if (IsMobileBuildWaiting()) return GetString(STR_MOBILE_BUILD_STATUS_BUILDING);
 			std::string money = _mb.done_cost < 0 ? GetString(STR_MOBILE_BUILD_REFUND, -_mb.done_cost) : GetString(STR_JUST_CURRENCY_LONG, _mb.done_cost);
 			if (_mb.sel.station && _mb.sel.IsRoadStop()) return GetString(STR_MOBILE_BUILD_STATUS_DONE, money);
 			if (_mb.sel.station) return GetString(STR_MOBILE_BUILD_STATUS_BUILT_STATION, money);
@@ -1642,7 +1678,7 @@ std::string GetMobileBuildStatus(TextColour &colour)
 
 bool MobileBuildCanConfirm()
 {
-	return _mb.state == MobileBuildState::Pending && _mb.estimate.valid && !_mb.estimate.failed;
+	return _mb.state == MobileBuildState::Pending && _mb.estimate.valid && !_mb.estimate.failed && !IsMobileBuildWaiting();
 }
 
 bool MobileBuildCanCancel()

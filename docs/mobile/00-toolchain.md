@@ -100,3 +100,12 @@ tools/mobile/run_headless.sh 1920 1080 200 false # desktop layout at 200%
 ### First-run tips in headless runs
 
 `tools/mobile/run_headless.sh` writes `mobile_show_tips = false` into its private config, so the tips never cover scripted taps. Run with `TIPS=1` to see them.
+
+### Multiplayer tests headless
+
+```
+tools/mobile/local_server.sh                         # dedicated server on 127.0.0.1:3979
+START=menu tools/mobile/run_headless.sh 2714 1222    # client; Multiplayer > Add server > 127.0.0.1:3979 > Join
+tools/mobile/local_server.sh stop
+tools/mobile/stop_headless.sh                        # also stops every Xvfb run_headless.sh started
+```

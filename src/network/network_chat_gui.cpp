@@ -29,6 +29,8 @@
 
 #include "table/strings.h"
 
+#include "../mobile_network_gui.h"
+
 #include "../safeguards.h"
 
 /** Spacing between chat lines. */
@@ -90,6 +92,7 @@ void CDECL NetworkAddChatMessage(ExtendedTextColour colour, uint duration, const
 	}
 
 	_chatmsg_list.emplace_front(message, colour, std::chrono::steady_clock::now() + std::chrono::seconds(duration));
+	MobileAddChatMessage(colour, message);
 	_chatmessage_dirty_time = std::chrono::steady_clock::now();
 	_chatmessage_dirty = true;
 }
@@ -107,6 +110,7 @@ void NetworkInitChatMessage()
 	MAX_CHAT_MESSAGES    = _settings_client.gui.network_chat_box_height;
 
 	_chatmsg_list.clear();
+	MobileClearChat();
 	_chatmsg_box.x       = ScaleGUITrad(10);
 	_chatmsg_box.width   = _settings_client.gui.network_chat_box_width_pct * _screen.width / 100;
 	NetworkReInitChatBoxSize();

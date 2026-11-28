@@ -851,6 +851,24 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileTips,
 
+	/**
+	 * Mobile layout: choosing a company in multiplayer; %Window numbers:
+	 *   - 0 = #MobileCompanyChoiceWidgets
+	 */
+	MobileCompanyChoice,
+
+	/**
+	 * Mobile layout: the chat sheet; %Window numbers:
+	 *   - 0 = #MobileChatWidgets
+	 */
+	MobileChat,
+
+	/**
+	 * Mobile layout: the chat button beside the status pill; %Window numbers:
+	 *   - 0 = #MobileChatButtonWidgets
+	 */
+	MobileChatButton,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 
