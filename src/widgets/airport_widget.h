@@ -30,6 +30,11 @@ enum AirportPickerWidgets : WidgetID {
 	WID_AP_BTN_DONTHILIGHT, ///< Don't show the coverage button.
 	WID_AP_BTN_DOHILIGHT,   ///< Show the coverage button.
 	WID_AP_ACCEPTANCE,      ///< Acceptance info.
+	WID_AP_MOBILE_TITLE,    ///< Mobile layout: title.
+	WID_AP_MOBILE_CLOSE,    ///< Mobile layout: close.
+	WID_AP_MOBILE_COVERAGE, ///< Mobile layout: show catchment area, on or off.
+	WID_AP_MOBILE_SEL_LAYOUT, ///< Mobile layout: selection showing the layout row when the airport has several.
+	WID_AP_MOBILE_SEL_HIDDEN, ///< Mobile layout: selection hiding the desktop parts the window expects.
 };
 
 #endif /* WIDGETS_AIRPORT_WIDGET_H */

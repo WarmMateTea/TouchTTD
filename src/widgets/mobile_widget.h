@@ -301,6 +301,17 @@ enum MobileTipsWidgets : WidgetID {
 	WID_MTIP_NEXT, ///< Next, or Got it on the last tip.
 };
 
+/** Widgets the tree picker adds in the mobile layout (round 6 design, 4.2); far above the tree type buttons. */
+enum MobileTreeWidgets : WidgetID {
+	WID_MTP_TITLE = 1000, ///< Title.
+	WID_MTP_CLOSE, ///< Close.
+};
+
+/** Widgets the download progress window adds in the mobile layout (round 6 design, 4.3); above the desktop's. */
+enum MobileContentDownloadWidgets : WidgetID {
+	WID_MNCD_TITLE = 50, ///< Title.
+};
+
 /** Widgets of the mobile high scores (round 5 design, batch 12). */
 enum MobileHighscoreWidgets : WidgetID {
 	WID_MHS_TITLE, ///< Title.
