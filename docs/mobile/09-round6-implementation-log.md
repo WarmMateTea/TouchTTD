@@ -7,7 +7,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | # | Item (handoff §6) | Status |
 |---|---|---|
 | 1 | Round 5 review fixes (§1) | done, headless |
-| 2 | Footprints for pending HQ and industries (§2.4) | |
+| 2 | Footprints for pending HQ and industries (§2.4) | done, headless |
 | 3 | Refused-join dialog (§2.2) | |
 | 4 | Airport and tree pickers, download progress (§4.1–4.3) | |
 | 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | |
@@ -39,3 +39,14 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 
 ### Not done
 - Persistence of the tip reached is untested headless: `run_headless.sh` runs with `-x` (never saves the config).
+
+## 2. Footprints for pending headquarters and industries (§2.4)
+
+### Steps
+- **A frozen rectangle highlight** (`SetFrozenTileHighlight()`, `ClearFrozenTileHighlight()`, `viewport.cpp`, declared in `viewport_func.h`): sets `_thd` to an `HT_RECT` at a tile and size and freezes it (`_thd.freeze`), so `UpdateTileSelection()` leaves it alone whatever the cursor or finger does.
+- **Headquarters** (`MobileCompanyWindow`, `mobile_company_gui.cpp`): a tap shows the 2×2 outline at the pending tile; it clears on Cancel, after building, when placing is aborted and when the window closes. `L04`.
+- **Industries** (`MobileBuildIndustryWindow::ShowFootprint()`, `mobile_industry_gui.cpp`): the bounding box of the layout chosen at the tap (the one the build uses, `this->layout`), from the layout's smallest x/y offset; cleared on the same exits. A failed Fund keeps it for another try. `L05` (a factory, 4×4).
+
+### Findings
+- Every exit from a pending placement must clear the frozen highlight: nothing else resets `_thd.freeze`, and a stuck one stops all tile highlighting.
+- The industry estimate (`CommandResultCapture` in test mode) passes when the company can't afford it; only the real build says "not enough cash". The status line shows the cost, so the player sees why, but a check against the bank balance would warn earlier (backlog).

@@ -67,6 +67,8 @@ void EndSpriteCombine();
 bool HandleViewportClicked(const Viewport &vp, int x, int y);
 void SetRedErrorSquare(TileIndex tile);
 void SetTileSelectSize(int w, int h);
+void SetFrozenTileHighlight(TileIndex tile, uint w, uint h);
+void ClearFrozenTileHighlight();
 void SetTileSelectBigSize(int ox, int oy, int sx, int sy);
 
 void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom);

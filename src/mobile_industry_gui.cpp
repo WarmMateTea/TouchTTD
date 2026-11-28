@@ -518,6 +518,7 @@ struct MobileBuildIndustryWindow : Window {
 
 	void Close(int data = 0) override
 	{
+		if (this->pending != INVALID_TILE) ClearFrozenTileHighlight();
 		if (_thd.GetCallbackWnd() == this) ResetObjectToPlace();
 		this->Window::Close(data);
 	}
@@ -715,11 +716,33 @@ struct MobileBuildIndustryWindow : Window {
 		this->seed = InteractiveRandom();
 		this->layout = InteractiveRandomRange(static_cast<uint32_t>(indsp->layouts.size()));
 		this->Estimate();
+		this->ShowFootprint();
 		this->UpdatePlanes();
+	}
+
+	/**
+	 * Highlight the bounding box of the layout the build will use, from the tapped tile (round 6 design §2.4): a
+	 * one-tile highlight lets players fund something that doesn't fit where they think.
+	 */
+	void ShowFootprint()
+	{
+		const IndustrySpec *indsp = GetIndustrySpec(this->placing);
+		if (this->pending == INVALID_TILE || this->layout >= indsp->layouts.size()) return;
+		int min_x = 0, min_y = 0, max_x = 0, max_y = 0;
+		for (const IndustryTileLayoutTile &it : indsp->layouts[this->layout]) {
+			min_x = std::min<int>(min_x, it.ti.x);
+			min_y = std::min<int>(min_y, it.ti.y);
+			max_x = std::max<int>(max_x, it.ti.x);
+			max_y = std::max<int>(max_y, it.ti.y);
+		}
+		TileIndex corner = TileAddWrap(this->pending, min_x, min_y);
+		if (corner == INVALID_TILE) corner = this->pending;
+		SetFrozenTileHighlight(corner, max_x - min_x + 1, max_y - min_y + 1);
 	}
 
 	void OnPlaceObjectAbort() override
 	{
+		ClearFrozenTileHighlight();
 		this->placing = IT_INVALID;
 		this->pending = INVALID_TILE;
 		this->UpdatePlanes();
@@ -757,6 +780,7 @@ struct MobileBuildIndustryWindow : Window {
 			case WID_MBI_CANCEL:
 				if (this->pending != INVALID_TILE) {
 					this->pending = INVALID_TILE;
+					ClearFrozenTileHighlight();
 					this->UpdatePlanes();
 				} else {
 					ResetObjectToPlace();
@@ -767,6 +791,7 @@ struct MobileBuildIndustryWindow : Window {
 				if (Command<Commands::BuildIndustry>::Post(STR_ERROR_CAN_T_CONSTRUCT_THIS_INDUSTRY, this->pending, this->placing, this->layout, false, this->seed)) {
 					/* Done: keep the tool for another, as other construction does. */
 					this->pending = INVALID_TILE;
+					ClearFrozenTileHighlight();
 					this->UpdatePlanes();
 				}
 				break;
