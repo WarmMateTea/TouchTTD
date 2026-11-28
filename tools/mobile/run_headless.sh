@@ -7,7 +7,8 @@
 #   tools/mobile/run_headless.sh 1920 1080 200 false  # desktop layout at 200%
 #
 # Environment: DISPLAY_NUM (default 99), WORK (default /tmp/ttd-headless), OPENTTD (default build/openttd),
-#              START=menu to start at the main menu instead of a new game.
+#              START=menu to start at the main menu instead of a new game,
+#              TIPS=1 to show the first-run tips (off otherwise, so they don't cover test taps).
 # Drive it with:  DISPLAY=:99 xdotool mousemove X Y click 1
 # Screenshot:     DISPLAY=:99 import -window root shot.png
 # Stop:           tools/mobile/stop_headless.sh
@@ -30,6 +31,7 @@ gui_scale = $SCALE
 mobile_layout = $MOBILE
 scroll_mode = 3
 autosave = off
+mobile_show_tips = $([ "${TIPS:-0}" = 1 ] && echo true || echo false)
 [network]
 participate_survey = no
 CFG

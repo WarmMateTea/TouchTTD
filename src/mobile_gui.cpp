@@ -173,6 +173,9 @@ static SheetState _sheet;
 /** Fixed sizes from the design, in GUI pixels at 1x. */
 static constexpr int MOBILE_MARGIN = 4; ///< Gap between the shell windows and the screen edges.
 static constexpr int MOBILE_SIDE_PANEL_WIDTH = 300; ///< Width of the landscape side panel.
+static constexpr int MOBILE_SIDE_PANEL_WIDE = 360; ///< Width of the side panel on a screen at least #MOBILE_WIDE_SCREEN wide.
+static constexpr int MOBILE_WIDE_SCREEN = 1100; ///< Screen width (GUI pixels) from which the side panel is wider (tablets).
+static constexpr int MOBILE_TABLET_SHORT_SIDE = 520; ///< Short side (GUI pixels) from which portrait uses the landscape arrangement.
 static constexpr int MOBILE_HALF_SHEET_HEIGHT = 400; ///< Height of the portrait half sheet.
 static constexpr int MOBILE_MAP_STRIP = 48; ///< Map left visible above a full-height portrait sheet.
 static constexpr int MOBILE_NEWS_WIDTH = 310; ///< Width of the landscape news banner.
@@ -225,7 +228,19 @@ bool IsMobileShellWindow(WindowClass cls)
 
 static bool IsLandscape()
 {
-	return _screen.width > _screen.height;
+	return IsMobileLandscapeLayout();
+}
+
+/**
+ * Does the mobile layout use its landscape arrangement (side panel, dock on the left)? In landscape, and also in
+ * portrait on a big tablet: when the short side is at least 520 GUI pixels the bottom sheet would be too wide
+ * (round 5 design §15.1).
+ * @return \c true for the landscape arrangement.
+ */
+bool IsMobileLandscapeLayout()
+{
+	if (_screen.width > _screen.height) return true;
+	return _screen.width * 100 / std::max(_gui_scale, 1) >= MOBILE_TABLET_SHORT_SIDE;
 }
 
 /**
@@ -488,7 +503,8 @@ static Rect GetSheetSlot()
 	Rect safe = GetSafeArea();
 	if (IsLandscape()) {
 		int dock_right = dock != nullptr ? dock->left + dock->width : safe.left;
-		int width = std::min(ScaleGUITrad(MOBILE_SIDE_PANEL_WIDTH), safe.right + 1 - dock_right);
+		int panel = _screen.width * 100 / std::max(_gui_scale, 1) >= MOBILE_WIDE_SCREEN ? MOBILE_SIDE_PANEL_WIDE : MOBILE_SIDE_PANEL_WIDTH;
+		int width = std::min(ScaleGUITrad(panel), safe.right + 1 - dock_right);
 		return {safe.right + 1 - width, safe.top, safe.right, safe.bottom};
 	}
 
@@ -1516,6 +1532,98 @@ bool IsMobileNewsBannerShown()
 	return FindWindowById(WindowClass::MobileNews, 0) != nullptr;
 }
 
+/* --- First-run tips --- */
+
+/** The tips of a first game, in order (round 5 design §15.2). */
+static const StringID _mobile_tips[] = {STR_MOBILE_TIP_1, STR_MOBILE_TIP_2, STR_MOBILE_TIP_3, STR_MOBILE_TIP_4};
+
+/** A first-run tip in the news banner's place: Next (Got it on the last) and Skip tips. */
+struct MobileTipsWindow : Window {
+	uint tip = 0; ///< The tip shown.
+
+	MobileTipsWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->CreateNestedTree();
+		this->UpdateLabel();
+		this->FinishInitNested(0);
+		this->flags.Reset(WindowFlag::WhiteBorder);
+	}
+
+	/** Next, or Got it on the last tip. */
+	void UpdateLabel()
+	{
+		this->GetWidget<NWidgetCore>(WID_MTIP_NEXT)->SetString(this->tip + 1 < std::size(_mobile_tips) ? STR_MOBILE_TIP_NEXT : STR_MOBILE_TIP_GOT_IT);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		if (widget != WID_MTIP_TEXT) return;
+		/* Room for the longest tip wrapped to the banner's narrowest width. */
+		int width = ScaleGUITrad(MOBILE_NEWS_WIDTH - 2 * MOBILE_TEXT_INSET - 8);
+		uint height = 0;
+		for (StringID str : _mobile_tips) height = std::max<uint>(height, GetStringHeight(GetString(STR_MOBILE_TIP_TEXT, 1, std::size(_mobile_tips), str), width));
+		size.height = std::max(size.height, height + WidgetDimensions::scaled.framerect.Vertical());
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget != WID_MTIP_TEXT) return;
+		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		DrawStringMultiLine(tr, GetString(STR_MOBILE_TIP_TEXT, this->tip + 1, std::size(_mobile_tips), _mobile_tips[this->tip]), TextColour::Black, {AlignmentH::Start, AlignmentV::Middle});
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		switch (widget) {
+			case WID_MTIP_SKIP:
+				_settings_client.gui.mobile_show_tips = false;
+				this->Close();
+				break;
+
+			case WID_MTIP_NEXT:
+				if (this->tip + 1 >= std::size(_mobile_tips)) {
+					/* Seen them all: first game only. */
+					_settings_client.gui.mobile_show_tips = false;
+					this->Close();
+					break;
+				}
+				this->tip++;
+				this->UpdateLabel();
+				this->SetDirty();
+				break;
+		}
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_tips_widgets = {
+	NWidget(WWT_PANEL, Colours::LightBlue),
+		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MTIP_TEXT), SetFill(1, 0), SetResize(1, 0),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::LightBlue, WID_MTIP_SKIP), SetMinimalSize(100, 40), SetStringTip(STR_MOBILE_TIP_SKIP, STR_MOBILE_TIP_SKIP_TOOLTIP),
+				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::Blue, WID_MTIP_NEXT), SetMinimalSize(100, 40), SetStringTip(STR_MOBILE_TIP_NEXT),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_tips_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::MobileTips, WindowClass::None,
+	{WindowDefaultFlag::NoFocus},
+	_nested_mobile_tips_widgets
+);
+
+/** Show the first-run tips, unless turned off (Settings › Phone › Show tips). */
+void ShowMobileTips()
+{
+	if (!IsMobileLayout() || !_settings_client.gui.mobile_show_tips || _game_mode != GameMode::Normal) return;
+	if (FindWindowById(WindowClass::MobileTips, 0) != nullptr) return;
+	new MobileTipsWindow(_mobile_tips_desc);
+	RelocateMobileWindows();
+}
+
 /* --- Layout pass --- */
 
 /** Create the windows of the mobile shell, in place of the main toolbar and the status bar. */
@@ -1525,6 +1633,7 @@ void ShowMobileVitalWindows()
 	if (FindWindowById(WindowClass::MobileStatus, 0) == nullptr) new MobileStatusWindow(_mobile_status_desc);
 	if (FindWindowById(WindowClass::MobileMinimap, 0) == nullptr) new MobileMinimapWindow(_mobile_minimap_desc);
 	RelocateMobileWindows();
+	ShowMobileTips();
 }
 
 /** Height of the sheet filler's panel; the layout pass resizes it. */
@@ -1702,17 +1811,20 @@ void RelocateMobileWindows()
 		MoveWindowTo(minimap, x, GetTopChromeY(x, x + minimap->width - 1, safe));
 	}
 
-	for (WindowClass cls : {WindowClass::MobileNews, WindowClass::MobileError}) {
+	/* The banners stack in that place: news, an error, then a tip. */
+	int banner_top = landscape ? safe.top + margin : safe.top + ScaleGUITrad(MOBILE_NEWS_TOP_PORTRAIT);
+	for (WindowClass cls : {WindowClass::MobileNews, WindowClass::MobileError, WindowClass::MobileTips}) {
 		Window *banner = FindWindowById(cls, 0);
 		if (banner == nullptr) continue;
 		if (landscape) {
 			int width = std::min(ScaleGUITrad(MOBILE_NEWS_WIDTH), map_right - map_left - ScaleGUITrad(16));
 			FitWindowTo(banner, width, banner->height);
-			MoveWindowTo(banner, CentreBounds(map_left, map_right, banner->width), safe.top + margin);
+			MoveWindowTo(banner, CentreBounds(map_left, map_right, banner->width), banner_top);
 		} else {
 			FitWindowTo(banner, safe.Width() - 2 * margin, banner->height);
-			MoveWindowTo(banner, safe.left + margin, safe.top + ScaleGUITrad(MOBILE_NEWS_TOP_PORTRAIT));
+			MoveWindowTo(banner, safe.left + margin, banner_top);
 		}
+		banner_top += banner->height + margin;
 	}
 
 	/* The floating Cancel: bottom right of the visible map. */
@@ -1982,7 +2094,7 @@ void PlaceMobileMenuBanner(Window *w)
 	Rect safe = VideoDriver::GetInstance() != nullptr ? VideoDriver::GetInstance()->GetSafeArea() : Rect{0, 0, _screen.width - 1, _screen.height - 1};
 	int left = safe.left;
 	/* Landscape: beside the menu panel, which sits on the left. */
-	if (const Window *menu = FindWindowById(WindowClass::SelectGame, 0); menu != nullptr && _screen.width > _screen.height) left = menu->left + menu->width;
+	if (const Window *menu = FindWindowById(WindowClass::SelectGame, 0); menu != nullptr && IsMobileLandscapeLayout()) left = menu->left + menu->width;
 	int margin = ScaleGUITrad(MOBILE_MARGIN);
 	int width = std::min(ScaleGUITrad(480), safe.right + 1 - left - 2 * margin);
 	FitWindowTo(w, width, w->height);

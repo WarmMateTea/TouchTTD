@@ -255,6 +255,13 @@ enum MobileContentWidgets : WidgetID {
 	WID_MNCL_SEL_HIDDEN, ///< Selection hiding the desktop parts the window expects.
 };
 
+/** Widgets of the first-run tips (round 5 design, batch 13). */
+enum MobileTipsWidgets : WidgetID {
+	WID_MTIP_TEXT, ///< The tip.
+	WID_MTIP_SKIP, ///< Skip tips (turns them off).
+	WID_MTIP_NEXT, ///< Next, or Got it on the last tip.
+};
+
 /** Widgets of the mobile high scores (round 5 design, batch 12). */
 enum MobileHighscoreWidgets : WidgetID {
 	WID_MHS_TITLE, ///< Title.

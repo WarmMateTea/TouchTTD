@@ -635,7 +635,7 @@ Window *ShowTerraformToolbar(Window *link)
 		if (Window *w = FindWindowById(WindowClass::ScenarioGenerateLandscape, 0); w != nullptr && dynamic_cast<MobileToolbarWindow *>(w) != nullptr) return w;
 		CloseWindowByClass(WindowClass::BuildToolbar);
 		CloseWindowById(WindowClass::ScenarioGenerateLandscape, 0, true);
-		bool landscape = _screen.width > _screen.height;
+		bool landscape = IsMobileLandscapeLayout();
 		return new MobileTerraformToolbarWindow(landscape ? _mobile_terraform_landscape_desc : _mobile_terraform_portrait_desc, landscape);
 	}
 

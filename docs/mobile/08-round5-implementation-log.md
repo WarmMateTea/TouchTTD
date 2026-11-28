@@ -18,7 +18,7 @@ Design input: [`handoffs/10-design-to-impl-round5.md`](handoffs/10-design-to-imp
 | 10. Details, timetable, autoreplace, groups | done, headless (landscape and portrait) |
 | 11. Company, league, graphs | done, headless (landscape and portrait) |
 | 12. Online content, help, text input | done, headless (numeric keyboard needs the phone) |
-| 13. Tablets, first run, multiplayer | next |
+| 13. Tablets, first run, multiplayer | tablets and tips done, headless; multiplayer next |
 
 ## Batch 1: fonts, main menu, cells, fixes, leftovers (§2, §3)
 
@@ -291,3 +291,19 @@ Design input: [`handoffs/10-design-to-impl-round5.md`](handoffs/10-design-to-imp
 - Text in the edit box isn't preselected (OpenTTD's edit box has no selection); the ⌫ button clears it. The verb is always OK, not "Rename"/"Save".
 - The numeric keyboard is untested on the phone.
 - The download progress window is the desktop one (centred, works). Row details are a panel under the list rather than an inline expansion. The text viewer keeps the monospace font.
+
+## Batch 13, part A: tablets and first-run tips (§15.1, §15.2)
+
+### Steps
+- **One orientation rule** (`IsMobileLandscapeLayout()`, `mobile_gui.cpp`): the landscape arrangement (side panel, dock on the left) in landscape, and in portrait when the short side is at least 520 GUI pixels (`MOBILE_TABLET_SHORT_SIDE`). The 16 places in the mobile code that compared `_screen.width > _screen.height` (toolbars, pickers, dropdowns, queries, main menu, settings, new game) use it.
+- **Wider side panel**: 360 instead of 300 when the screen is at least 1100 GUI pixels wide (`GetSheetSlot()`).
+- **Automatic GUI scale** (`GetAutomaticScale()`, `gfx.cpp`): with the mobile layout, the short side divided by 400, down to a multiple of 25 (1280×800 → 200 %, the reference phone → 300 %).
+- **First-run tips** (`MobileTipsWindow`, `ShowMobileTips()`, new `WindowClass::MobileTips`, `WID_MTIP_*`): four tips in a light blue banner in the news banner's place ("Tip 1 of 4: …"), Skip tips and Next / Got it. Shown when the shell opens in a game (`ShowMobileVitalWindows()`) while the new setting `gui.mobile_show_tips` (Settings › Phone › Show tips, on by default) is on; Skip and Got it turn it off. The banners now stack in that place: news, error, tip.
+- `tools/mobile/run_headless.sh` turns the tips off unless `TIPS=1`, so they don't cover test taps.
+- Screenshots `L58`, `L59`, `T01`–`T03`.
+
+### Tips
+- Test tablet sizes headless with `tools/mobile/run_headless.sh 1280 800 -1` (automatic scale) or a fixed scale: `1600 2560 250` is a portrait tablet with a 640 GUI pixel short side.
+
+### Not done
+- If the game is left before the last tip, the next game starts the tips again from the first (no tip index is saved).

@@ -1120,7 +1120,7 @@ struct QueryStringWindow : public Window
 		 * landscape centred and at most 360 wide, portrait full width. */
 		Rect map = GetMobileVisibleMapRect();
 		int margin = ScaleGUITrad(8);
-		bool landscape = _screen.width > _screen.height;
+		bool landscape = IsMobileLandscapeLayout();
 		int width = landscape ? std::min(ScaleGUITrad(360), map.Width() - 2 * margin) : map.Width() - 2 * margin;
 		ResizeWindow(this, std::max(0, width - this->width), 0, false);
 		this->left = landscape ? CentreBounds(map.left, map.right + 1, this->width) : map.left + margin;
@@ -1354,7 +1354,7 @@ struct QueryWindow : public Window {
 			/* Landscape: centred in the visible map, at most 320 wide; portrait: along its bottom, full width. */
 			Rect map = IsMobileLayout() ? GetMobileVisibleMapRect() : Rect{0, 0, _screen.width - 1, _screen.height - 1};
 			int margin = ScaleGUITrad(8);
-			bool landscape = _screen.width > _screen.height;
+			bool landscape = IsMobileLandscapeLayout();
 			int width = landscape ? std::min(ScaleGUITrad(320), map.Width() - 2 * margin) : map.Width() - 2 * margin;
 			ResizeWindow(this, std::max(0, width - this->width), 0, false);
 			this->left = landscape ? CentreBounds(map.left, map.right + 1, this->width) : map.left + margin;

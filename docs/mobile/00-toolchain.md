@@ -96,3 +96,7 @@ tools/mobile/run_headless.sh 1920 1080 200 false # desktop layout at 200%
 - **Xvfb "Server is already active for display N"** right after `stop_headless.sh`: the old server is still shutting down. Wait a few seconds or use another display: `DISPLAY_NUM=96 tools/mobile/run_headless.sh ...` (and `DISPLAY=:96` for xdotool).
 - **Changing `command_func.h`, `settings_type.h` or a `widgets/*.h` enum rebuilds most of the game** (several minutes; the script API is regenerated). Run long builds in the background.
 - **Android-only rebuild after Java/resource changes** is quick: `os/android/build.sh` reuses the native build when no C++ changed.
+
+### First-run tips in headless runs
+
+`tools/mobile/run_headless.sh` writes `mobile_show_tips = false` into its private config, so the tips never cover scripted taps. Run with `TIPS=1` to see them.

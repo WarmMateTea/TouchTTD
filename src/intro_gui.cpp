@@ -259,7 +259,7 @@ struct SelectGameWindow : public Window {
 		int margin = ScaleGUITrad(12);
 		Rect safe{0, 0, _screen.width - 1, _screen.height - 1};
 		if (VideoDriver::GetInstance() != nullptr) safe = VideoDriver::GetInstance()->GetSafeArea();
-		bool landscape = _screen.width > _screen.height;
+		bool landscape = IsMobileLandscapeLayout();
 		int width = landscape ? ScaleGUITrad(380) : safe.Width() - 2 * margin;
 		int height = this->nested_root->smallest_y;
 		ResizeWindow(this, width - this->width, std::max<int>(0, height - this->height), false);
@@ -595,7 +595,7 @@ void RelocateMobileMainMenu()
 {
 	SelectGameWindow *w = dynamic_cast<SelectGameWindow *>(FindWindowById(WindowClass::SelectGame, 0));
 	if (w == nullptr || !w->mobile) return;
-	bool landscape = _screen.width > _screen.height;
+	bool landscape = IsMobileLandscapeLayout();
 	if ((&w->window_desc == &_mobile_select_game_landscape_desc) != landscape) {
 		w->Close();
 		ShowSelectGameWindow();
@@ -607,7 +607,7 @@ void RelocateMobileMainMenu()
 void ShowSelectGameWindow()
 {
 	if (IsMobileMenus()) {
-		bool landscape = _screen.width > _screen.height;
+		bool landscape = IsMobileLandscapeLayout();
 		SelectGameWindow *w = new SelectGameWindow(landscape ? _mobile_select_game_landscape_desc : _mobile_select_game_portrait_desc, true);
 		w->PlaceMobile();
 		return;
