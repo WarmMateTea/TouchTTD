@@ -307,9 +307,19 @@ void VideoDriver_SDL_Base::ClaimMousePointer()
  */
 void VideoDriver_SDL_Base::EditBoxGainedFocus()
 {
+	/* Moving from a text box to a number box (or back) restarts text input with the other keyboard. */
+	if (this->edit_box_focused && this->edit_box_numeric != _focused_editbox_numeric) {
+		SDL_StopTextInput(this->sdl_window);
+		this->edit_box_focused = false;
+	}
 	if (!this->edit_box_focused) {
-		SDL_StartTextInput(this->sdl_window);
+		/* Soft keyboards (Android) show a number pad for numeric boxes; desktops ignore the type. */
+		SDL_PropertiesID props = SDL_CreateProperties();
+		SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_TYPE_NUMBER, _focused_editbox_numeric ? SDL_TEXTINPUT_TYPE_NUMBER : SDL_TEXTINPUT_TYPE_TEXT);
+		SDL_StartTextInputWithProperties(this->sdl_window, props);
+		SDL_DestroyProperties(props);
 		this->edit_box_focused = true;
+		this->edit_box_numeric = _focused_editbox_numeric;
 	}
 }
 

@@ -42,6 +42,10 @@
 
 #include "table/strings.h"
 
+#include "help_gui.h"
+
+#include "widgets/mobile_widget.h"
+
 #include "safeguards.h"
 
 
@@ -491,11 +495,19 @@ struct AboutWindow : public Window {
 	int line_height = 0; ///< The height of a single line
 	static const int num_visible_lines = 19; ///< The number of lines visible simultaneously
 
-	AboutWindow() : Window(_about_desc)
+	bool mobile = false; ///< Mobile layout: a sheet with the logo, the version, the credits and Licence (round 5 §14.2).
+
+	AboutWindow(WindowDesc &desc, bool mobile) : Window(desc), mobile(mobile)
 	{
 		this->InitNested(GameOptionsWindowNumber::About);
 
 		this->text_position = this->GetWidget<NWidgetBase>(WID_A_SCROLLING_TEXT)->pos_y + this->GetWidget<NWidgetBase>(WID_A_SCROLLING_TEXT)->current_y;
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget == WID_MAB_CLOSE) this->Close();
+		if (widget == WID_MAB_LICENCE) ShowLicenceTextfile();
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
@@ -505,24 +517,65 @@ struct AboutWindow : public Window {
 		return this->Window::GetWidgetString(widget, stringid);
 	}
 
+	/** @return The mobile layout's text lines: version, copyright, original copyright. */
+	std::vector<std::string> GetMobileLines() const
+	{
+		return {GetString(STR_ABOUT_VERSION), GetString(STR_ABOUT_COPYRIGHT_OPENTTD, _openttd_revision_year), GetString(STR_ABOUT_ORIGINAL_COPYRIGHT)};
+	}
+
+	/** The logo's letters, as on the main menu. */
+	static constexpr SpriteID LOGO_LETTERS[] = {SPR_OTTD_O, SPR_OTTD_P, SPR_OTTD_E, SPR_OTTD_N, SPR_OTTD_T, SPR_OTTD_T, SPR_OTTD_D};
+
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
 	{
+		if (widget == WID_MAB_TITLE) size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+		if (widget == WID_MAB_LOGO) {
+			Dimension d{};
+			for (SpriteID letter : LOGO_LETTERS) {
+				Dimension ld = GetSpriteSize(letter);
+				d.width += ld.width;
+				d.height = std::max(d.height, ld.height);
+			}
+			size = maxdim(size, d);
+		}
+		if (widget == WID_MAB_TEXT) {
+			/* Wrapped to about the width the sheet gives it. */
+			int width = ScaleGUITrad(280);
+			size.height = 0;
+			for (const std::string &line : this->GetMobileLines()) size.height += GetStringHeight(line, width);
+		}
 		if (widget != WID_A_SCROLLING_TEXT) return;
 
 		this->line_height = GetCharacterHeight(FontSize::Normal);
 
 		Dimension d;
-		d.height = this->line_height * num_visible_lines;
+		/* A phone's sheet has room for fewer lines. */
+		d.height = this->line_height * (this->mobile ? 6 : num_visible_lines);
 
 		d.width = 0;
-		for (const auto &str : _credits) {
-			d.width = std::max(d.width, GetStringBoundingBox(str).width);
+		/* The mobile sheet clips long credit lines rather than growing past the screen. */
+		if (!this->mobile) {
+			for (const auto &str : _credits) {
+				d.width = std::max(d.width, GetStringBoundingBox(str).width);
+			}
 		}
 		size = maxdim(size, d);
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
+		if (widget == WID_MAB_TITLE) DrawMobileTitle(r, GetString(STR_ABOUT_OPENTTD));
+		if (widget == WID_MAB_TEXT) {
+			int y = r.top;
+			for (const std::string &line : this->GetMobileLines()) y = DrawStringMultiLine(r.left, r.right, y, r.bottom, line, TextColour::Black, AlignmentH::Centre);
+		}
+		if (widget == WID_MAB_LOGO) {
+			int x = r.left;
+			for (SpriteID letter : LOGO_LETTERS) {
+				DrawSprite(letter, PAL_NONE, x, r.top);
+				x += GetSpriteSize(letter).width;
+			}
+		}
 		if (widget != WID_A_SCROLLING_TEXT) return;
 
 		int y = this->text_position;
@@ -551,10 +604,52 @@ struct AboutWindow : public Window {
 	}};
 };
 
+/** The about window in the mobile layout. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_about_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MAB_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MAB_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey), SetFill(1, 1), SetResize(1, 1),
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 4, 0),
+			NWidget(NWID_HORIZONTAL),
+				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MAB_LOGO), SetFill(0, 0),
+				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+			EndContainer(),
+			/* Version and copyright lines, wrapped: as labels they would make the sheet wider than the screen. */
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MAB_TEXT), SetFill(1, 0), SetResize(1, 0),
+			NWidget(WWT_FRAME, Colours::Grey), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_A_SCROLLING_TEXT), SetFill(1, 0), SetResize(1, 0),
+			EndContainer(),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MAB_LICENCE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_ABOUT_LICENCE),
+			NWidget(NWID_SPACER), SetFill(1, 1), SetResize(1, 1), /* (1, 1): a 0 horizontal step would stop the whole column widening. */
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_about_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::GameOptions, WindowClass::None,
+	{},
+	_nested_mobile_about_widgets
+);
+
 void ShowAboutWindow()
 {
+	if (IsMobileLayout()) {
+		/* Over the help sheet when it is open, else in the sheet slot. */
+		CloseWindowByClass(WindowClass::GameOptions);
+		Window *w = new AboutWindow(_mobile_about_desc, true);
+		if (FindWindowById(WindowClass::Help, 0) != nullptr && IsMobileSheetOpen()) {
+			MobileDockOverlayInSheet(w);
+		} else {
+			MobileShowInSheet(w);
+		}
+		return;
+	}
 	CloseWindowByClass(WindowClass::GameOptions);
-	new AboutWindow();
+	new AboutWindow(_about_desc, false);
 }
 
 /**
@@ -982,8 +1077,10 @@ struct QueryStringWindow : public Window
 
 	WidgetID last_user_action = INVALID_WIDGET; ///< Last started user action.
 
-	QueryStringWindow(std::string_view str, StringID caption, uint max_bytes, uint max_chars, WindowDesc &desc, Window *parent, CharSetFilter afilter, QueryStringFlags flags) :
-			Window(desc), editbox(max_bytes, max_chars)
+	bool mobile = false; ///< Mobile layout: title, a tall edit box, Cancel and a green OK, above the soft keyboard (round 5 §14.3).
+
+	QueryStringWindow(std::string_view str, StringID caption, uint max_bytes, uint max_chars, WindowDesc &desc, Window *parent, CharSetFilter afilter, QueryStringFlags flags, bool mobile = false) :
+			Window(desc), editbox(max_bytes, max_chars), mobile(mobile)
 	{
 		this->editbox.text.Assign(str);
 
@@ -1011,6 +1108,37 @@ struct QueryStringWindow : public Window
 		if (widget == WID_QS_CAPTION) return GetString(this->editbox.caption);
 
 		return this->Window::GetWidgetString(widget, stringid);
+	}
+
+	void FindWindowPlacementAndResize(int def_width, int def_height, bool allow_resize) override
+	{
+		if (!this->mobile) {
+			this->Window::FindWindowPlacementAndResize(def_width, def_height, allow_resize);
+			return;
+		}
+		/* Near the top of the visible map, where the soft keyboard (which rises from the bottom) never covers it:
+		 * landscape centred and at most 360 wide, portrait full width. */
+		Rect map = GetMobileVisibleMapRect();
+		int margin = ScaleGUITrad(8);
+		bool landscape = _screen.width > _screen.height;
+		int width = landscape ? std::min(ScaleGUITrad(360), map.Width() - 2 * margin) : map.Width() - 2 * margin;
+		ResizeWindow(this, std::max(0, width - this->width), 0, false);
+		this->left = landscape ? CentreBounds(map.left, map.right + 1, this->width) : map.left + margin;
+		this->top = map.top + margin;
+		this->SetDirty();
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		if (!this->mobile) return;
+		if (widget == WID_QS_CAPTION) size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+		/* The edit box's own size ignores SetMinimalSize. */
+		if (widget == WID_QS_TEXT) size.height = std::max<uint>(size.height, ScaleGUITrad(40));
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (this->mobile && widget == WID_QS_CAPTION) DrawMobileTitle(r, GetString(this->editbox.caption));
 	}
 
 	void OnOk()
@@ -1125,6 +1253,34 @@ static constexpr std::initializer_list<NWidgetPart> _nested_query_string_widgets
 	EndContainer(),
 };
 
+/** The string query in the mobile layout: title, a tall edit box, then Default, Move, Cancel and a green OK. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_query_string_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 6, 0),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_QS_CAPTION), SetMinimalSize(0, 24), SetFill(1, 0), SetResize(1, 0),
+			NWidget(WWT_EDITBOX, Colours::Grey, WID_QS_TEXT), SetMinimalSize(200, 40), SetFill(1, 0), SetResize(1, 0),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
+				NWidget(NWID_SELECTION, Colours::Invalid, WID_QS_DEFAULT_SEL),
+					NWidget(WWT_TEXTBTN, Colours::Grey, WID_QS_DEFAULT), SetMinimalSize(80, 40), SetStringTip(STR_BUTTON_DEFAULT),
+				EndContainer(),
+				NWidget(NWID_SELECTION, Colours::Invalid, WID_QS_MOVE_SEL),
+					NWidget(WWT_TEXTBTN, Colours::Grey, WID_QS_MOVE), SetMinimalSize(80, 40), SetStringTip(STR_BUTTON_MOVE),
+				EndContainer(),
+				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_TEXTBTN, Colours::Grey, WID_QS_CANCEL), SetMinimalSize(90, 40), SetStringTip(STR_BUTTON_CANCEL),
+				NWidget(WWT_TEXTBTN, Colours::Green, WID_QS_OK), SetMinimalSize(100, 40), SetStringTip(STR_BUTTON_OK),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_query_string_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::QueryString, WindowClass::None,
+	{},
+	_nested_mobile_query_string_widgets
+);
+
 /** Window definition for the string query window. */
 static WindowDesc _query_string_desc(
 	WindowPosition::Center, {}, 0, 0,
@@ -1147,7 +1303,8 @@ void ShowQueryString(std::string_view str, StringID caption, uint maxsize, Windo
 	assert(parent != nullptr);
 
 	CloseWindowByClass(WindowClass::QueryString);
-	new QueryStringWindow(str, caption, (flags.Test(QueryStringFlag::LengthIsInChars) ? MAX_CHAR_LENGTH : 1) * maxsize, maxsize, _query_string_desc, parent, afilter, flags);
+	bool mobile = IsMobileLayout();
+	new QueryStringWindow(str, caption, (flags.Test(QueryStringFlag::LengthIsInChars) ? MAX_CHAR_LENGTH : 1) * maxsize, maxsize, mobile ? _mobile_query_string_desc : _query_string_desc, parent, afilter, flags, mobile);
 }
 
 /**

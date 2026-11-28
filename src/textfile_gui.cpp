@@ -36,6 +36,10 @@
 
 #include <regex>
 
+#include "widgets/mobile_widget.h"
+#include "mobile_gui.h"
+#include "window_func.h"
+
 #include "safeguards.h"
 
 /** Widgets for the textfile window. */
@@ -74,6 +78,40 @@ static constexpr std::initializer_list<NWidgetPart> _nested_textfile_widgets = {
 	EndContainer(),
 };
 
+/** The text viewer in the mobile layout: ‹ and the title, the text wrapped, the history arrows and the jump list (round 5 §14.2). */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_textfile_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTF_BACK), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_BACK, STR_TOOLTIP_CLOSE_WINDOW),
+		NWidget(WWT_PANEL, Colours::Grey, WID_TF_CAPTION), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHARROWBTN, Colours::Grey, WID_TF_NAVBACK), SetMinimalSize(40, 40), SetArrowWidgetTypeTip(ArrowWidgetType::Decrease, STR_TEXTFILE_NAVBACK_TOOLTIP),
+		NWidget(WWT_PUSHARROWBTN, Colours::Grey, WID_TF_NAVFORWARD), SetMinimalSize(40, 40), SetArrowWidgetTypeTip(ArrowWidgetType::Increase, STR_TEXTFILE_NAVFORWARD_TOOLTIP),
+	EndContainer(),
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_TF_SEL_JUMPLIST),
+		NWidget(WWT_PANEL, Colours::Grey),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_TF_JUMPLIST), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetPadding(4), SetStringTip(STR_TEXTFILE_JUMPLIST, STR_TEXTFILE_JUMPLIST_TOOLTIP),
+		EndContainer(),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_TF_BACKGROUND), SetMinimalSize(200, 125), SetResize(1, 12), SetScrollbar(WID_TF_VSCROLLBAR),
+		EndContainer(),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_TF_VSCROLLBAR),
+	EndContainer(),
+	/* Wrapped text has no horizontal scrolling; the code looks these up. */
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MTF_SEL_HIDDEN),
+		NWidget(NWID_HORIZONTAL),
+			NWidget(NWID_HSCROLLBAR, Colours::Grey, WID_TF_HSCROLLBAR),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_TF_WRAPTEXT), SetStringTip(STR_TEXTFILE_WRAP_TEXT),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_textfile_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::Textfile, WindowClass::None,
+	{},
+	_nested_mobile_textfile_widgets
+);
+
 /** Window definition for the textfile window */
 static WindowDesc _textfile_desc(
 	WindowPosition::Center, "textfile", 630, 460,
@@ -82,7 +120,7 @@ static WindowDesc _textfile_desc(
 	_nested_textfile_widgets
 );
 
-TextfileWindow::TextfileWindow(Window *parent, TextfileType file_type) : Window(_textfile_desc), file_type(file_type)
+TextfileWindow::TextfileWindow(Window *parent, TextfileType file_type) : Window(IsMobileLayout() ? _mobile_textfile_desc : _textfile_desc), file_type(file_type), mobile(IsMobileLayout())
 {
 	/* Init of nested tree is deferred.
 	 * TextfileWindow::ConstructWindow must be called by the inheriting window. */
@@ -96,6 +134,11 @@ void TextfileWindow::ConstructWindow()
 	this->hscroll = this->GetScrollbar(WID_TF_HSCROLLBAR);
 	this->GetWidget<NWidgetCore>(WID_TF_CAPTION)->SetStringTip(STR_TEXTFILE_README_CAPTION + to_underlying(this->file_type), STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS);
 	this->GetWidget<NWidgetStacked>(WID_TF_SEL_JUMPLIST)->SetDisplayedPlane(SZSP_HORIZONTAL);
+	if (this->mobile) {
+		/* Wrapped, with nothing to scroll sideways. */
+		this->GetWidget<NWidgetStacked>(WID_MTF_SEL_HIDDEN)->SetDisplayedPlane(SZSP_HORIZONTAL);
+		this->LowerWidget(WID_TF_WRAPTEXT);
+	}
 	this->FinishInitNested(this->file_type);
 
 	this->DisableWidget(WID_TF_NAVBACK);
@@ -502,6 +545,10 @@ void TextfileWindow::AfterLoadMarkdown()
 
 /* virtual */ void TextfileWindow::OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count)
 {
+	if (widget == WID_MTF_BACK) {
+		this->Close();
+		return;
+	}
 	switch (widget) {
 		case WID_TF_WRAPTEXT:
 			this->ToggleWidgetLoweredState(WID_TF_WRAPTEXT);
@@ -555,8 +602,32 @@ void TextfileWindow::AfterLoadMarkdown()
 	return true;
 }
 
+void TextfileWindow::FindWindowPlacementAndResize(int def_width, int def_height, bool allow_resize)
+{
+	if (!this->mobile) {
+		this->Window::FindWindowPlacementAndResize(def_width, def_height, allow_resize);
+		return;
+	}
+	/* Over the whole visible map, in whole steps of the text's resizing (a line), as ResizeWindow() requires. */
+	Rect map = GetMobileVisibleMapRect();
+	int dx = map.Width() - this->width;
+	int dy = map.Height() - this->height;
+	if (this->nested_root->resize_x > 1) dx -= dx % static_cast<int>(this->nested_root->resize_x);
+	if (this->nested_root->resize_y > 1) dy -= dy % static_cast<int>(this->nested_root->resize_y);
+	ResizeWindow(this, dx, dy, false);
+	this->left = map.left;
+	this->top = map.top;
+	this->SetDirty();
+}
+
 /* virtual */ void TextfileWindow::DrawWidget(const Rect &r, WidgetID widget) const
 {
+	if (this->mobile && widget == WID_TF_CAPTION) {
+		const NWidgetCore *nwid = this->GetWidget<NWidgetCore>(WID_TF_CAPTION);
+		DrawMobileTitle(r, this->GetWidgetString(WID_TF_CAPTION, nwid->GetString()));
+		return;
+	}
+
 	if (widget == WID_TF_CAPTION && std::size(this->lines) > 0 && this->reflow_iter != this->reflow_end) {
 		/* Draw a progress bar in the caption. */
 		Rect fr = r.Shrink(WidgetDimensions::scaled.captiontext).WithHeight(WidgetDimensions::scaled.vsep_normal, true);

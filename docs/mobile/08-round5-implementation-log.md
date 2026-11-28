@@ -17,7 +17,8 @@ Design input: [`handoffs/10-design-to-impl-round5.md`](handoffs/10-design-to-imp
 | 9. Landscape, water and air | done, headless (locks, docks, buoys, aqueducts untested: no coast in the test area) |
 | 10. Details, timetable, autoreplace, groups | done, headless (landscape and portrait) |
 | 11. Company, league, graphs | done, headless (landscape and portrait) |
-| 12. Online content, help, text input | next |
+| 12. Online content, help, text input | done, headless (numeric keyboard needs the phone) |
+| 13. Tablets, first run, multiplayer | next |
 
 ## Batch 1: fonts, main menu, cells, fixes, leftovers (§2, §3)
 
@@ -263,3 +264,30 @@ Design input: [`handoffs/10-design-to-impl-round5.md`](handoffs/10-design-to-imp
 - While placing the headquarters the 2×2 highlight follows the pointer, not the pending tile (on the phone the finger leaves it where it tapped).
 - The town cargo graph and industry production graph keep the desktop layout (they have range and scale matrices).
 - The performance detail window is the desktop one, docked in the sheet.
+
+## Batch 12: Online content, help, text input (§14)
+
+### Steps
+- **Text input** (`QueryStringWindow`, `misc_gui.cpp`): a mobile desc (`_nested_mobile_query_string_widgets`): bold title, a 40-tall edit box, then Default/Move (when the query offers them), Cancel and a green OK, all 40 tall. Placed near the **top** of the visible map (full width in portrait, centred and at most 360 wide in landscape), where the soft keyboard can't cover it.
+- **Numeric soft keyboard** instead of a custom keypad (the design's preferred option): `NotifyEditBoxGainedFocus()` (`window.cpp`) records in `_focused_editbox_numeric` whether the focused box takes `CS_NUMERAL` (mobile layout only) before calling the driver; `VideoDriver_SDL_Base::EditBoxGainedFocus()` (`sdl3_v.cpp`) starts text input with `SDL_StartTextInputWithProperties()` and `SDL_PROP_TEXTINPUT_TYPE_NUMBER` = `SDL_TEXTINPUT_TYPE_NUMBER`, restarting it when focus moves between a text and a number box.
+- **Help** (`HelpWindow`, `help_gui.cpp`): a mobile desc in the sheet slot: Readme ›, Changelog ›, Known bugs ›, Licence ›, High scores ›, About ›; the web links aren't shown. The fonts button the constructor looks up sits in a hidden selection.
+- **Text viewer** (`TextfileWindow`, `textfile_gui.cpp`): a mobile desc (‹ · title · history arrows; the jump list; the text, wrapped from the start; no horizontal scrollbar) chosen in the constructor; `FindWindowPlacementAndResize()` puts it over the visible map. Used by every text file (readmes, changelogs, NewGRF and content readmes).
+- **About** (`AboutWindow`, `misc_gui.cpp`): a mobile desc: the OpenTTD logo (the main menu's letter sprites), version and copyright wrapped, the scrolling credits (6 lines), "Licence ›" (`ShowLicenceTextfile()`, new in `help_gui.cpp`). Over the Help sheet when it is open.
+- **High scores** (`MobileHighscoresWindow`, `highscore_gui.cpp`, new `WindowClass::MobileHighscores`): rank · company / "N points · title" for the custom difficulty. The end-of-game chart stays the desktop full-screen window.
+- **Online content** (`NetworkContentListWindow`, `network/network_content_gui.cpp`): a mobile desc over the visible map: ‹ · "Online content" · search; a type dropdown (All · Base graphics · Base sounds · Base music · NewGRF · AI · Game scripts · Scenarios · Heightmaps) and "Updates only"; rows of 48 (state icon: box, ticked box, green blot installed, yellow blot update, red blot missing; name; type · version · size). A tap on the icon selects (dependencies follow, as on desktop); a tap on the name shows a details panel (update note, description, "Requires: …", Select/Unselect). Footer: "1 selected · 254 KiB" (or "n selected, m required"), and a green Download. Settings › Check for updates opens it on Base graphics with Updates only on (`ShowNetworkContentListWindow(..., updates_only)`).
+- **Settings links close Settings first** (`mobile_settings_gui.cpp`): Settings has a z-priority above other windows, so NewGRF, scripts and online content opened from it were hidden under it.
+- Screenshots `L52`–`L57`.
+
+### Findings
+- The script API generator breaks on **non-ASCII characters in widget enum comments** again (a "·" this time): keep `mobile_widget.h` comments ASCII.
+- `ResizeWindow()` asserts that a resize is a multiple of the window's resize step: windows whose text sets the step (text viewer: a monospace line; content list: a row) must round the size they want.
+- `GameManualTextfileWindow` turns wrapping on by *toggling* it after loading: with the mobile layout starting wrapped, the toggle turned it off. It now only toggles when off.
+- The vertical-container gotcha (one child with horizontal step 0 stops the whole column widening) hit the About sheet through a spacer with `SetResize(0, 1)`.
+- `TextfileWindow` takes its `WindowDesc` in its constructor, so the layout is chosen there; the same goes for every window class that hard-codes its desc.
+- There is no keyboard-height tracking in the project (the design assumed one from round 3); placing text input at the top avoids needing it.
+- The headless server reaches the content server: the list, details and a real download work there.
+
+### Not done
+- Text in the edit box isn't preselected (OpenTTD's edit box has no selection); the ⌫ button clears it. The verb is always OK, not "Rename"/"Save".
+- The numeric keyboard is untested on the phone.
+- The download progress window is the desktop one (centred, works). Row details are a panel under the list rather than an inline expansion. The text viewer keeps the monospace font.

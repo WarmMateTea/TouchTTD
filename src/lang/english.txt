@@ -1362,6 +1362,34 @@ STR_MOBILE_COMPANY_HQ_MOVE_VERB                                 :Move
 STR_MOBILE_LEAGUE_RANK                                          :{COMMA}.
 STR_MOBILE_LEAGUE_TITLE                                         :{STRING} · {COMMA} points
 STR_MOBILE_LEAGUE_RATING                                        :Performance rating {RIGHT_ARROW}
+STR_MOBILE_HELP_TITLE                                           :Help and manuals
+STR_MOBILE_HELP_README                                          :Readme {RIGHT_ARROW}
+STR_MOBILE_HELP_CHANGELOG                                       :Changelog {RIGHT_ARROW}
+STR_MOBILE_HELP_KNOWN_BUGS                                      :Known bugs {RIGHT_ARROW}
+STR_MOBILE_HELP_LICENCE                                         :Licence {RIGHT_ARROW}
+STR_MOBILE_HELP_HIGHSCORES                                      :High scores {RIGHT_ARROW}
+STR_MOBILE_HELP_ABOUT                                           :About {RIGHT_ARROW}
+STR_MOBILE_ABOUT_LICENCE                                        :Licence {RIGHT_ARROW}
+STR_MOBILE_HIGHSCORES_TITLE                                     :High scores
+STR_MOBILE_HIGHSCORES_SCORE                                     :{COMMA} points · {STRING}
+STR_MOBILE_HIGHSCORES_NONE                                      :No high scores yet
+STR_MOBILE_CONTENT_TITLE                                        :Online content
+STR_MOBILE_CONTENT_ALL                                          :All
+STR_MOBILE_CONTENT_TYPE_TOOLTIP                                 :{BLACK}Show one kind of content
+STR_MOBILE_CONTENT_UPDATES_ONLY                                 :Updates only
+STR_MOBILE_CONTENT_UPDATES_ONLY_TOOLTIP                         :{BLACK}Show only content you have that has a newer version
+STR_MOBILE_CONTENT_LIST_TOOLTIP                                 :{BLACK}Tap the box to select for download; tap the name for details
+STR_MOBILE_CONTENT_ROW                                          :{STRING} · {RAW_STRING} · {BYTES}
+STR_MOBILE_CONTENT_LOADING                                      :Asking the content server...
+STR_MOBILE_CONTENT_NONE                                         :Nothing matches
+STR_MOBILE_CONTENT_UPDATE_AVAILABLE                             :A newer version is available
+STR_MOBILE_CONTENT_REQUIRES                                     :Requires: {RAW_STRING}
+STR_MOBILE_CONTENT_SELECT                                       :Select
+STR_MOBILE_CONTENT_UNSELECT                                     :Unselect
+STR_MOBILE_CONTENT_NONE_SELECTED                                :Nothing selected
+STR_MOBILE_CONTENT_SELECTED                                     :{COMMA} selected · {BYTES}
+STR_MOBILE_CONTENT_SELECTED_REQUIRED                            :{COMMA} selected, {COMMA} required · {BYTES}
+STR_MOBILE_CONTENT_DOWNLOAD                                     :Download
 STR_MOBILE_REFIT_TITLE                                          :Refit {RAW_STRING}
 STR_MOBILE_REFIT_WHOLE_TRAIN                                    :Whole train
 STR_MOBILE_REFIT_ONLY_THIS                                      :Only this vehicle

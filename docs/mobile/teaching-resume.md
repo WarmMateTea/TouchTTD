@@ -59,6 +59,8 @@ The original path still holds. The new code adds examples that are **closer to y
 
 - **A mobile layout for an existing window family:** `graph_gui.cpp` (batch 11). Instead of new windows, the six graph classes get a second `WindowDesc` with other widgets; the shared base class `BaseGraphWindow` checks whether its window has the mobile widgets (`IsMobileGraphLayout()`) and two virtuals let each subclass fill the legend. A good read on reusing drawing code (`DrawGraph()`) across layouts.
 
+- **Passing a hint down to a driver:** `NotifyEditBoxGainedFocus()` (`window.cpp`) and `VideoDriver_SDL_Base::EditBoxGainedFocus()` (`sdl3_v.cpp`). The driver interface has no parameter for "numbers only", so the window code leaves the answer in a global just before calling it. Compare with changing the virtual's signature in every video driver.
+
 ## Tools you can use while learning
 
 - `tools/mobile/run_headless.sh` and `shot.sh` (see [`00-toolchain.md`](00-toolchain.md)) if you're working on the server without a screen.

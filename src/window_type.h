@@ -839,6 +839,12 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileCompanies,
 
+	/**
+	 * Mobile layout: the high scores; %Window numbers:
+	 *   - 0 = #MobileHighscoreWidgets
+	 */
+	MobileHighscores,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

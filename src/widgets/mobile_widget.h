@@ -219,6 +219,49 @@ enum MobileGraphWidgets : WidgetID {
 	WID_MGRAPH_SEL_HIDDEN, ///< Selection hiding the desktop parts the graph code expects.
 };
 
+/** Widgets the help window adds in the mobile layout (round 5 design, batch 12); above the desktop's #HelpWindowWidgets. */
+enum MobileHelpWidgets : WidgetID {
+	WID_MHW_TITLE = 50, ///< Title.
+	WID_MHW_CLOSE, ///< Close.
+	WID_MHW_HIGHSCORES, ///< High scores.
+	WID_MHW_ABOUT, ///< About.
+	WID_MHW_SEL_HIDDEN, ///< Selection hiding the desktop parts the window expects.
+};
+
+/** Widgets the text file viewer adds in the mobile layout (round 5 design, batch 12); above the desktop's #TextfileWidgets. */
+enum MobileTextfileWidgets : WidgetID {
+	WID_MTF_BACK = 50, ///< Back (closes the viewer).
+	WID_MTF_SEL_HIDDEN, ///< Selection hiding the horizontal scrollbar.
+};
+
+/** Widgets the about window adds in the mobile layout (round 5 design, batch 12); above the desktop's #AboutWidgets. */
+enum MobileAboutWidgets : WidgetID {
+	WID_MAB_TITLE = 50, ///< Title.
+	WID_MAB_CLOSE, ///< Close.
+	WID_MAB_LOGO, ///< The OpenTTD logo.
+	WID_MAB_LICENCE, ///< Licence (the text viewer).
+	WID_MAB_TEXT, ///< Version and copyright, wrapped.
+};
+
+/** Widgets the online content list adds in the mobile layout (round 5 design, batch 12); above #NetworkContentListWidgets. */
+enum MobileContentWidgets : WidgetID {
+	WID_MNCL_BACK = 50, ///< Back (closes the window).
+	WID_MNCL_TITLE, ///< Title.
+	WID_MNCL_TYPE, ///< Content type filter.
+	WID_MNCL_UPDATES, ///< Updates only, on or off.
+	WID_MNCL_SEL_DETAILS, ///< Selection showing the details of the tapped item.
+	WID_MNCL_TOGGLE, ///< Select or unselect the tapped item.
+	WID_MNCL_STATUS, ///< How many are selected, and their size.
+	WID_MNCL_SEL_HIDDEN, ///< Selection hiding the desktop parts the window expects.
+};
+
+/** Widgets of the mobile high scores (round 5 design, batch 12). */
+enum MobileHighscoreWidgets : WidgetID {
+	WID_MHS_TITLE, ///< Title.
+	WID_MHS_CLOSE, ///< Close.
+	WID_MHS_LIST, ///< The scores.
+};
+
 /** Widgets of the mobile group manager (round 5 design, batch 10). */
 enum MobileGroupsWidgets : WidgetID {
 	WID_MGR_TITLE, ///< Title.
