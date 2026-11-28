@@ -97,7 +97,32 @@ struct MobileSkinDesc {
 	bool mono_icons; ///< Mono icon sheet tinted with button_text (until it exists, classic sprites).
 };
 
+/** What is drawn on: decides the background token of a frame and the colour of text drawn on it. */
+enum class MobileSkinSurface : uint8_t {
+	Unknown, ///< Not set by the widget code: decided from the frame's flags.
+	Panel, ///< Sheets, bars, the dock.
+	Button, ///< A button face.
+	Select, ///< A lowered button: the active tool, chosen tab or option.
+	Go, ///< A green button: the primary action.
+	Stop, ///< A red button: destructive.
+	Inset, ///< Status line, edit box, list well.
+	Title, ///< A title bar.
+	News, ///< The news banner (yellow).
+	Tip, ///< The tips banner (blue).
+};
+
+/** Sets the surface widgets are drawn on for a scope (the widget code; restores the previous one). */
+struct MobileSkinSurfaceScope {
+	MobileSkinSurface previous; ///< The enclosing widget's surface, to restore.
+	MobileSkinSurfaceScope(MobileSkinSurface surface);
+	~MobileSkinSurfaceScope();
+};
+
+extern bool _mobile_skin_viewport;
+
 const MobileSkinDesc &GetMobileSkin();
+void MobileSkinRemapText(uint8_t &palette_index, TextColour colour);
+void MobileSkinTextAt(int left, int right, int top);
 bool IsMobileSkinned();
 bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colour, FrameFlags flags);
 TextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic);

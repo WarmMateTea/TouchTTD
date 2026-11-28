@@ -12,7 +12,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | 4 | Airport and tree pickers, download progress (§4.1–4.3) | done, headless |
 | 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | done, headless (story pages and docks untested: no game script, no coast) |
 | 6 | Skin hooks + Classic, pixel-identical (§5.3.1) | done, verified pixel-identical headless |
-| 7 | Slate (§5.3.2) | |
+| 7 | Slate (§5.3.2) | done, headless; Classic re-verified pixel-identical |
 | 8 | Flat, with radius and TTF (§5.3.3) | |
 | 9 | Glass, with alpha and margin (§5.3.4) | |
 | 10 | Ghost signals (§2.3) | |
@@ -112,3 +112,21 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 ### Tips
 - Running an **older binary** for a comparison: it needs the language file it was built with (a changed `english.txt` gives "No available language packs"). Make a directory with links to the build's `ai`, `baseset`, `game`, `media`, `bin`, copy the old binary in as `openttd`, and generate its `lang/english.lng` from the old `english.txt` with `build/src/strgen/strgen -s <dir with english.txt> -d <dir>/lang <english.txt>`. A binary copied anywhere without its data starts to a black screen.
 - Headless screenshots of a paused game are deterministic in the interface but not on the map (animations run while paused); compare UI regions with `compare -metric AE` on crops.
+
+## 7. Slate (§5.3.2) and the Interface style setting
+
+### Steps
+- **Setting** `gui.mobile_skin` (Settings › Phone › "Interface style", a dropdown; `MarkWholeScreenDirty()` on change, so it switches live). Only Classic and Slate are offered until Flat and Glass are built (`max = 1`).
+- **Frames** (`MobileSkinDrawFrame()`): the background token of what the frame is, then for FlatBorder a 1 GUI px border in `panel.edge`, and Slate's `panel.highlight` line along the top inside of panels. What a frame is comes from:
+  - its colour where the colour means something: green → `go`, red → `stop`, yellow → `banner.news`, (light) blue → `banner.tip`;
+  - otherwise the widget being drawn, set by the widget code (`MobileSkinSurfaceScope`): `NWidgetBackground::Draw()` sets Panel (Inset for `WWT_INSET`), `NWidgetLeaf::Draw()` sets Button for buttons and dropdowns, Inset for matrices and edit boxes, Title for captions; empty widgets, labels and text keep their container's;
+  - a lowered button is `select`; a lowered frame drawn by a window's own code (a list well, a chosen row) is `inset`.
+- **Text** (`MobileSkinRemapText()`, called from `SetColourRemap()` in `gfx.cpp`): black, white and grey text takes the text token of the surface it is on; colours that carry meaning (red, yellow, orange, cream, the company colours) stay. `DrawLayoutLine()` tells the skin where the text is (`MobileSkinTextAt()`): text inside the last frame drawn is on that frame (a label on a button), otherwise on the widget itself. Without the position, text drawn after a green "On" took the dark `go.text` for the rest of the panel.
+- **Tokens to palette**: UI drawing is palette based, so every token becomes its nearest palette colour (`GetNearestColourIndex()`, cached).
+- **The map is never skinned**: `ViewportDoDraw()` sets `_mobile_skin_viewport` for its duration.
+- Screenshots (both orientations, the designer's scenes): `screenshots/round6/skins/slate-{L,P}-{shell,towns,rail,menu}.png`, `slate-L-confirm.png`, `slate-L-settings.png`. `tools/mobile/skin_scenes.sh SKIN OUTPREFIX` takes them for any skin.
+
+### Findings
+- **Nearest palette colours aren't the token values**: Slate's `#1E2530` panel comes out a dark blue-grey of the DOS palette (`L-shell`). Exact RGB needs either a 32 bpp fill path for the skin or palette entries of its own; for the designer to judge on the phone.
+- The main menu's Continue keeps its cream second line on the green `go` background: cream isn't a token. Either a `go.text.secondary` token, or that line follows `go.text`.
+- Classic re-verified after the text hook: the interface regions are pixel-identical to the binary from before the skins.

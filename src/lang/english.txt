@@ -2795,6 +2795,8 @@ STR_CONFIG_SETTING_MOBILE_CONFIRM_BUILD                         :Mobile layout: 
 STR_CONFIG_SETTING_MOBILE_CONFIRM_BUILD_HELPTEXT                :When on, track and tunnels stay selected on the map after you lift your finger, with their cost, until you tap Build. When off, they are built when you lift your finger. Removing, demolishing and converting always ask
 STR_CONFIG_SETTING_MOBILE_SHOW_NAVIGATION_BAR                   :Android: keep the navigation bar on screen: {STRING2}
 STR_CONFIG_SETTING_MOBILE_SHOW_NAVIGATION_BAR_HELPTEXT          :Keep Android's navigation bar (back, home and recent apps) visible below the game. When off, the bar is hidden and can be swiped in from the bottom edge. Only has an effect on Android
+STR_CONFIG_SETTING_MOBILE_SKIN                                  :Interface style: {STRING2}
+STR_CONFIG_SETTING_MOBILE_SKIN_HELPTEXT                         :How the panels, buttons and text of the touch layout look. Classic is the original look
 STR_CONFIG_SETTING_MOBILE_SHOW_TIPS                             :Show tips: {STRING2}
 STR_CONFIG_SETTING_MOBILE_SHOW_TIPS_HELPTEXT                    :Show four short tips at the start of a game. They turn themselves off once you have seen them or tapped Skip tips
 STR_CONFIG_SETTING_MOBILE_PAUSE_IN_BACKGROUND                   :Phones: pause the game when leaving the app: {STRING2}
