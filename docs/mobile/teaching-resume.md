@@ -63,6 +63,9 @@ The original path still holds. The new code adds examples that are **closer to y
 
 - **Thinking about latency:** "Building..." (`NetworkOwnCommandsPending()` in `network/network_command.cpp`, `IsMobileBuildWaiting()` in `mobile_build.cpp`). In single player a command runs at once; in multiplayer it goes to the server and comes back a few frames later. Follow one track-building command from `MobileBuildConfirm()` through `NetworkSendCommand()` to `NetworkExecuteLocalCommandQueue()`.
 
+- **Hooks that must change nothing by default:** the skins (`src/mobile_skin.cpp`). Each hook (`MobileSkinDrawFrame()` at the top of `DrawFrameRect()`, `MobileSkinRemapText()` in `SetColourRemap()`) returns early for Classic, and a screenshot diff proved the interface pixel-identical. A good pattern to study before touching shared drawing code: make the hook a no-op first, prove it, then add behaviour behind a setting.
+- **Recording what a command would do:** ghost signals (`_mobile_ghost_recorder` in `mobile_build.cpp`, `RecordGhostSignal()` in `rail_cmd.cpp`). Instead of re-implementing where a row of signals goes, the estimate (a command run in test mode) records it. Compare with duplicating `CmdSignalTrackHelper()`'s rules in the GUI.
+
 ## Tools you can use while learning
 
 - `tools/mobile/run_headless.sh` and `shot.sh` (see [`00-toolchain.md`](00-toolchain.md)) if you're working on the server without a screen.

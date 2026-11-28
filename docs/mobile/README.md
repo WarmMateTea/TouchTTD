@@ -41,6 +41,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 11. `10-design-to-impl-round5.md`: design round 5, every remaining group in 13 batches (fonts, settings, signals, road, vehicles, finances, industries, towns/news, landscape/water/air, details/timetable/groups, company/graphs, content/help/text input, tablets/tips/multiplayer)
 12. `11-impl-to-design-round6.md`: round 5 results (all 13 batches, headless only), differences from the spec, what fought, untested items, questions for round 6 (keyboard tracking, refused company joins, ghost signals, what a skin may change)
 13. `12-design-to-impl-round6.md`: design round 6: review fixes, footprints, refused-join dialog, the remaining desktop windows ranked, a device test script, and the skins (what a skin may change, tokens for Classic / Slate / Flat / Glass, build order)
+14. `13-impl-to-design-round7.md`: round 6 results (items 1-11, skins with screenshots in both orientations), token findings (palette mapping), questions (map labels and the skin font, Glass bar transparency), the device pass still to run
 
 ## Code map
 
