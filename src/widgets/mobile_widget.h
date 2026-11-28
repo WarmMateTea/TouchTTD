@@ -230,6 +230,7 @@ enum MobileGraphWidgets : WidgetID {
 	WID_MGRAPH_TYPE, ///< Which graph.
 	WID_MGRAPH_LEGEND, ///< The companies or cargoes, as chips that toggle.
 	WID_MGRAPH_SEL_HIDDEN, ///< Selection hiding the desktop parts the graph code expects.
+	WID_MGRAPH_BACK, ///< Back to the town or industry (town cargo and industry production graphs).
 };
 
 /** Widgets the help window adds in the mobile layout (round 5 design, batch 12); above the desktop's #HelpWindowWidgets. */
