@@ -30,6 +30,9 @@
 #include "table/strings.h"
 #include "table/sprites.h"
 
+#include "mobile_gui.h"
+#include "zoom_func.h"
+
 #include "safeguards.h"
 
 static CursorID TranslateStoryPageButtonCursor(StoryPageButtonCursor cursor);
@@ -52,6 +55,7 @@ protected:
 	};
 
 	Scrollbar *vscroll = nullptr; ///< Scrollbar of the page text.
+	bool mobile = false; ///< Mobile layout: ‹ page › on top, story buttons at least 40 tall (round 5 design, 10.3).
 	mutable LayoutCache layout_cache{}; ///< Cached element layout.
 
 	GUIStoryPageList story_pages{}; ///< Sorted list of pages.
@@ -335,7 +339,9 @@ protected:
 			case StoryPageElementType::ButtonTile:
 			case StoryPageElementType::ButtonVehicle: {
 				Dimension dim = GetStringBoundingBox(pe.text.GetDecodedString(), FontSize::Normal);
-				return dim.height + WidgetDimensions::scaled.framerect.Vertical() + WidgetDimensions::scaled.frametext.Vertical();
+				uint height = dim.height + WidgetDimensions::scaled.framerect.Vertical() + WidgetDimensions::scaled.frametext.Vertical();
+				/* Tap targets on a phone are at least 40 tall. */
+				return this->mobile ? std::max<uint>(height, ScaleGUITrad(40)) : height;
 			}
 
 			default:
@@ -590,6 +596,8 @@ public:
 	StoryBookWindow(WindowDesc &desc, WindowNumber window_number) : Window(desc)
 	{
 		this->CreateNestedTree();
+		/* The mobile layout has no caption; the sheet's tabs say what it is. */
+		this->mobile = this->GetWidget<NWidgetBase>(WID_SB_CAPTION) == nullptr;
 		this->vscroll = this->GetScrollbar(WID_SB_SCROLLBAR);
 		this->vscroll->SetStepSize(GetCharacterHeight(FontSize::Normal));
 
@@ -677,7 +685,11 @@ public:
 		if (widget != WID_SB_PAGE_PANEL) return;
 
 		StoryPage *page = this->GetSelPage();
-		if (page == nullptr) return;
+		if (page == nullptr) {
+			/* Only game scripts write story pages: say so rather than show a blank page. */
+			if (this->mobile) DrawStringMultiLine(r.Shrink(WidgetDimensions::scaled.frametext), STR_MOBILE_STORY_EMPTY, TextColour::Black);
+			return;
+		}
 
 		Rect fr = r.Shrink(WidgetDimensions::scaled.frametext);
 
@@ -738,6 +750,13 @@ public:
 
 					DrawFrameRect(ce.bounds.left, ce.bounds.top - scrollpos, ce.bounds.right, ce.bounds.bottom - scrollpos - 1, bgcolour, frame);
 
+					if (this->mobile) {
+						/* Centred in the taller mobile button. */
+						DrawString(ce.bounds.left + WidgetDimensions::scaled.bevel.left, ce.bounds.right - WidgetDimensions::scaled.bevel.right,
+							CentreBounds(ce.bounds.top, ce.bounds.bottom, line_height) - scrollpos,
+							ce.pe->text.GetDecodedString(), TextColour::White, {AlignmentH::Centre, AlignmentV::Middle});
+						break;
+					}
 					DrawString(ce.bounds.left + WidgetDimensions::scaled.bevel.left, ce.bounds.right - WidgetDimensions::scaled.bevel.right, ce.bounds.top + tmargin - scrollpos,
 						ce.pe->text.GetDecodedString(), TextColour::White, {AlignmentH::Centre, AlignmentV::Middle});
 					break;
@@ -967,6 +986,28 @@ static WindowDesc _story_book_desc(
 	_nested_story_book_widgets
 );
 
+/** The story book in the mobile layout (round 5 design, 10.3): ‹ · the page dropdown · › over the page. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_story_book_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_SB_PREV_PAGE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_BACK, STR_STORY_BOOK_PREV_PAGE_TOOLTIP),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_SB_SEL_PAGE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STORY_BOOK_SEL_PAGE_TOOLTIP),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_SB_NEXT_PAGE), SetMinimalSize(40, 40), SetStringTip(STR_JUST_RIGHT_ARROW, STR_STORY_BOOK_NEXT_PAGE_TOOLTIP),
+		EndContainer(),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_SB_PAGE_PANEL), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_SB_SCROLLBAR), EndContainer(),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_SB_SCROLLBAR),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_story_book_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::StoryBook, WindowClass::None,
+	{},
+	_nested_mobile_story_book_widgets
+);
+
 /** Window definition for the game script window. */
 static WindowDesc _story_book_gs_desc(
 	WindowPosition::Center, "view_story_gs", 400, 300,
@@ -1047,6 +1088,8 @@ void ShowStoryBook(CompanyID company, StoryPageID page_id, bool centered)
 {
 	if (!Company::IsValidID(company)) company = (CompanyID)CompanyID::Invalid();
 
-	StoryBookWindow *w = AllocateWindowDescFront<StoryBookWindow, true>(centered ? _story_book_gs_desc : _story_book_desc, company);
+	/* The mobile layout shows the book in the World hub's Story tab; a game script's centred book still opens as a window. */
+	WindowDesc &desc = centered ? _story_book_gs_desc : (IsMobileLayout() ? _mobile_story_book_desc : _story_book_desc);
+	StoryBookWindow *w = AllocateWindowDescFront<StoryBookWindow, true>(desc, company);
 	if (page_id != StoryPageID::Invalid()) w->SetSelectedPage(page_id);
 }
