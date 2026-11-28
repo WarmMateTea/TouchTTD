@@ -2890,6 +2890,38 @@ void UpdateTileSelection()
 }
 
 /**
+ * Mobile layout: highlight a fixed rectangle, e.g. a pending headquarters or industry, until
+ * ClearFrozenTileHighlight(), whatever the cursor does. On a touch screen a tap leaves no highlight otherwise.
+ * @param tile The rectangle's north corner.
+ * @param w Its width in tiles (along X).
+ * @param h Its height in tiles (along Y).
+ */
+void SetFrozenTileHighlight(TileIndex tile, uint w, uint h)
+{
+	_thd.freeze = false;
+	if ((_thd.drawstyle & HT_DRAG_MASK) != HT_NONE) SetSelectionTilesDirty();
+	_thd.drawstyle = HT_RECT;
+	_thd.pos = {static_cast<int>(TileX(tile) * TILE_SIZE), static_cast<int>(TileY(tile) * TILE_SIZE)};
+	_thd.size = {static_cast<int>(w * TILE_SIZE), static_cast<int>(h * TILE_SIZE)};
+	_thd.new_pos = _thd.pos;
+	_thd.new_size = _thd.size;
+	_thd.outersize = {0, 0};
+	_thd.new_outersize = {0, 0};
+	_thd.diagonal = false;
+	_thd.dirty = 0xff;
+	SetSelectionTilesDirty();
+	_thd.freeze = true;
+}
+
+/** Let the highlight follow the cursor again after SetFrozenTileHighlight(). */
+void ClearFrozenTileHighlight()
+{
+	if (!_thd.freeze) return;
+	_thd.freeze = false;
+	UpdateTileSelection();
+}
+
+/**
  * Displays the measurement tooltips when selecting multiple tiles
  * @param text String to be displayed
  */

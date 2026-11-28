@@ -37,4 +37,5 @@ Left over: a "Continue" entry on the main menu (the menus are in design round 4)
 - **Text input leftovers** (round 5 §14.3): preselect the text so typing replaces it (needs a selection in `Textbuf`); a verb per query ("Rename", "Save") instead of OK; move the box above the keyboard instead of to the top (needs the keyboard height from SDL: `SDL_GetTextInputArea`/screen keyboard events).
 - **Multiplayer leftovers** (round 5 §15.3): a ping per server (needs the coordinator's data), team and private chat, the start-server window in a mobile layout, company passwords/allow lists in the company choice.
 - **First-run tips resume** (round 5 §15.2): remember the tip reached, so leaving mid-way doesn't restart them.
+- **Estimates don't check money**: an industry (and probably any) estimate in test mode succeeds when the company can't afford it; only the real build fails with "not enough cash". Compare the estimate's cost with `Company::money` (plus the loan headroom) before offering Fund/Build.
 - **Depot entrance arrow** is the white one-way road arrow; `PALETTE_TO_YELLOW` doesn't recolour it. A real yellow arrow needs a sprite.

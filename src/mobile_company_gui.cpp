@@ -677,6 +677,7 @@ struct MobileCompanyWindow : Window {
 
 	void Close(int data = 0) override
 	{
+		if (this->pending != INVALID_TILE) ClearFrozenTileHighlight();
 		if (this->placing) ResetObjectToPlace();
 		this->Window::Close(data);
 	}
@@ -806,14 +807,16 @@ struct MobileCompanyWindow : Window {
 
 	void OnPlaceObject([[maybe_unused]] Point pt, TileIndex tile) override
 	{
-		/* A tap puts the headquarters in review: its cost or error, then Build. */
+		/* A tap puts the headquarters in review: its 2×2 footprint, its cost or error, then Build (round 6 §2.4). */
 		this->pending = tile;
 		this->Estimate();
+		SetFrozenTileHighlight(tile, 2, 2);
 		this->UpdatePlanes();
 	}
 
 	void OnPlaceObjectAbort() override
 	{
+		ClearFrozenTileHighlight();
 		this->placing = false;
 		this->pending = INVALID_TILE;
 		this->UpdatePlanes();
@@ -824,6 +827,7 @@ struct MobileCompanyWindow : Window {
 	{
 		if (Command<Commands::BuildObject>::Post(STR_ERROR_CAN_T_BUILD_COMPANY_HEADQUARTERS, this->pending, OBJECT_HQ, 0)) {
 			this->pending = INVALID_TILE;
+			ClearFrozenTileHighlight();
 			ResetObjectToPlace();
 		}
 	}
@@ -865,6 +869,7 @@ struct MobileCompanyWindow : Window {
 			case WID_MCO_CANCEL:
 				if (this->pending != INVALID_TILE) {
 					this->pending = INVALID_TILE;
+					ClearFrozenTileHighlight();
 					this->UpdatePlanes();
 				} else {
 					ResetObjectToPlace();
