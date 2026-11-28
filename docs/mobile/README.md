@@ -13,6 +13,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 | [`06-round3-implementation-log.md`](06-round3-implementation-log.md) | Background survival and auto-pause on Android (part A); round 3: stations, depots, waypoints, info windows in the sheet, design fixes (part B) |
 | [`07-round4-implementation-log.md`](07-round4-implementation-log.md) | Round 4: design fixes, touch dropdown, depot → train → orders (part A), the menus (part B) |
 | [`08-round5-implementation-log.md`](08-round5-implementation-log.md) | Round 5: the big one, batch by batch |
+| [`09-round6-implementation-log.md`](09-round6-implementation-log.md) | Round 6: polish, the remaining windows, skins |
 | [`backlog.md`](backlog.md) | Things for later steps, with context |
 | [`teaching-resume.md`](teaching-resume.md) | Where the learning stands and how to continue it with the new code |
 | `handoffs/` | Documents passed between sessions (mentor, design, implementation), numbered in order |
@@ -21,6 +22,8 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 | `screenshots/android/` | From the user's phone |
 | `screenshots/round3/` | Round 3 (L = landscape, P = portrait headless; A = phone crops) |
 | `screenshots/round4/` | Round 4, headless (L = landscape, P = portrait) |
+| `screenshots/round5/` | Round 5, headless (L = landscape, P = portrait, T = tablet) |
+| `screenshots/round6/` | Round 6, headless (L = landscape, P = portrait, T = tablet) |
 | `screenshots/round2-reference/` | Desktop reference shots the designer asked for (rounds 2–4) |
 
 ## Handoffs, in order
@@ -37,6 +40,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 10. `09-impl-to-design-round5.md`: round 4 results, user requests (title and Continue fonts), round 5 feasibility answers
 11. `10-design-to-impl-round5.md`: design round 5, every remaining group in 13 batches (fonts, settings, signals, road, vehicles, finances, industries, towns/news, landscape/water/air, details/timetable/groups, company/graphs, content/help/text input, tablets/tips/multiplayer)
 12. `11-impl-to-design-round6.md`: round 5 results (all 13 batches, headless only), differences from the spec, what fought, untested items, questions for round 6 (keyboard tracking, refused company joins, ghost signals, what a skin may change)
+13. `12-design-to-impl-round6.md`: design round 6: review fixes, footprints, refused-join dialog, the remaining desktop windows ranked, a device test script, and the skins (what a skin may change, tokens for Classic / Slate / Flat / Glass, build order)
 
 ## Code map
 

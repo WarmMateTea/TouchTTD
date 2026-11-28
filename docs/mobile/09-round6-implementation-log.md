@@ -1,0 +1,41 @@
+# Round 6 implementation log
+
+Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-impl-round6.md): polish, the remaining desktop windows, and the skins. Built in the order of its ranked list (§6); the device pass (§3) waits for the phone.
+
+## Progress
+
+| # | Item (handoff §6) | Status |
+|---|---|---|
+| 1 | Round 5 review fixes (§1) | done, headless |
+| 2 | Footprints for pending HQ and industries (§2.4) | |
+| 3 | Refused-join dialog (§2.2) | |
+| 4 | Airport and tree pickers, download progress (§4.1–4.3) | |
+| 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | |
+| 6 | Skin hooks + Classic, pixel-identical (§5.3.1) | |
+| 7 | Slate (§5.3.2) | |
+| 8 | Flat, with radius and TTF (§5.3.3) | |
+| 9 | Glass, with alpha and margin (§5.3.4) | |
+| 10 | Ghost signals (§2.3) | |
+| 11 | Infrastructure, newspaper picture, "Random face" (§4.9–4.12) | |
+| 12 | Mono icon sheet (§5.3.5) | artwork, not code |
+| – | Device pass (§3) | waits for the phone (Tailscale down) |
+
+## 1. Round 5 review fixes (§1)
+
+### Steps
+- **Finances compare year (§1.1)** (`MobileFinancesWindow`, `mobile_company_gui.cpp`): `GetPastYears()` counts the years the company has figures for (from `inaugurated_year`, at most the two the game keeps). In the first year the compare dropdown (now in `WID_MFIN_SEL_COMPARE`) and the second value column are gone; later the dropdown offers only years with figures, and `UpdateCompare()` keeps the choice valid when a new year starts (`OnInvalidateData()`). `L01`.
+- **Floating finances (§1.2)**: `P07` of round 5 was taken before the fix in round 5 batch 10: every `ShowCompanyFinances()` for the local company now opens the Company hub's Finances tab (`MobileShowFinancesInHub()`), the year-end popup included (round 5 `L44`).
+- **Chat button (§1.3)** (`MobileChatButtonWindow`, `mobile_network_gui.cpp`): a text button, "Chat" or "Chat 3" with unread lines, sized for "Chat 99" so it doesn't jump; the base set's `SPR_CHAT` drew as a dash. `L03`.
+- **Big tablet (§1.4)**: no change needed. Round 5's `T03` was run with a fixed 200 % (`run_headless.sh 2560 1600 200`); the automatic scale (`-1`) picks 400 % on 2560×1600 (short side ÷ 400). `T01` shows it.
+- **Autofill label (§1.5)**: already "Autofill: Off/On" since round 5 batch 10 (round 5 `P06`); `L38` was taken before.
+- **Newspaper (§1.6)** (`MobileNewspaperWindow`, `news_gui.cpp`): on the white paper, the date line, the headline in the large font (at most 3 lines), then the body in the normal font, left-aligned. `SplitText()` splits the news text at its first line break (news texts start with a short line such as "Service subsidy offered:"); a one-line text that needs more than 3 large lines is all body. The title bar says "News". `L02`.
+- **Pickers in portrait (§1.7)** (`GetSheetSlot()`, `mobile_gui.cpp`): construction pickers (`IsSheetPicker()`: signals, stations, road stops, depots, waypoints, trees) get a sheet as tall as their smallest layout, at most the half sheet, when no hub is open. `P01`.
+- **First-run tips (§1.9)**: a new hidden setting `gui.mobile_tip_next` (on no settings page) keeps the tip reached; the next game continues there. Skip and Got it reset it, so turning tips back on starts from tip 1.
+
+### Findings
+- **`UpdateTileSelection()` highlights nothing once a touch finger lifts** (`viewport.cpp`): pickers that place by a tap (headquarters, industries) show no footprint at all on the phone. Item 2 needs a frozen highlight of its own.
+- A sheet's content keeps the size the layout pass gives it; for a picker the only useful height is `nested_root->smallest_y` (its widgets stretch to fill whatever it gets).
+- `tools/mobile/local_server.sh` (round 5) never started: with `set -o pipefail`, `ps -C openttd` exits 1 when no game runs, and `[ -n "$P" ] && kill` fails under `set -e`. Both are guarded now.
+
+### Not done
+- Persistence of the tip reached is untested headless: `run_headless.sh` runs with `-x` (never saves the config).

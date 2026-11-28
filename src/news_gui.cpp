@@ -731,6 +731,28 @@ struct MobileNewspaperWindow : Window {
 		this->FinishInitNested(0);
 	}
 
+	/**
+	 * Split the news text into its headline and body: news texts start with a short line ("Citizens celebrate . . .")
+	 * and continue on the next. A text of one line is all headline, unless it needs more than 3 large lines.
+	 * @return The headline and the body.
+	 */
+	std::pair<std::string, std::string> SplitText() const
+	{
+		std::string text = this->ni->headline.GetDecodedString();
+		auto nl = text.find('\n');
+		if (nl != std::string::npos) {
+			std::string body = StrMakeValid(text.substr(nl + 1), StringValidationSetting::ReplaceTabCrNlWithSpace);
+			/* The second line starts with a space in many news texts. */
+			body.erase(0, body.find_first_not_of(' '));
+			return {StrMakeValid(text.substr(0, nl), StringValidationSetting::ReplaceTabCrNlWithSpace), body};
+		}
+		std::string line = StrMakeValid(text, StringValidationSetting::ReplaceTabCrNlWithSpace);
+		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MNP_TEXT);
+		int width = static_cast<int>(nwid->current_x) - WidgetDimensions::scaled.framerect.Horizontal() - 2 * ScaleGUITrad(MOBILE_TEXT_INSET);
+		if (width > 0 && GetStringHeight(line, width, FontSize::Large) > 3 * GetCharacterHeight(FontSize::Large)) return {std::string{}, line};
+		return {line, std::string{}};
+	}
+
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
 	{
 		switch (widget) {
@@ -746,15 +768,24 @@ struct MobileNewspaperWindow : Window {
 	{
 		switch (widget) {
 			case WID_MNP_TITLE:
-				DrawMobileTitle(r, GetString(STR_JUST_DATE_LONG, this->ni->date));
+				DrawMobileTitle(r, GetString(STR_MOBILE_NEWS_TITLE));
 				break;
 
 			case WID_MNP_TEXT: {
-				/* The headline, large, on newspaper white. */
+				/* On newspaper white: the date line, the headline large (at most 3 lines), the body in the normal font
+				 * (round 6 design §1.6). */
 				GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), PC_WHITE);
 				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), ScaleGUITrad(8));
-				std::string text = StrMakeValid(this->ni->headline.GetDecodedString(), StringValidationSetting::ReplaceTabCrNlWithSpace);
-				DrawStringMultiLine(tr, text, ExtendedTextColour{TextColour::Black, ExtendedTextColourFlag::Forced}, AlignmentH::Centre, false, FontSize::Large);
+				const ExtendedTextColour black{TextColour::Black, ExtendedTextColourFlag::Forced};
+				tr.top = DrawStringMultiLine(tr, GetString(STR_JUST_DATE_LONG, this->ni->date), black, AlignmentH::Start) + ScaleGUITrad(4);
+				auto [headline, body] = this->SplitText();
+				int large = GetCharacterHeight(FontSize::Large);
+				Rect hr = tr.WithHeight(std::min(tr.Height(), 3 * large));
+				if (!headline.empty()) {
+					DrawStringMultiLineWithClipping(hr, headline, black, AlignmentH::Start, false, FontSize::Large);
+					tr.top += std::min(hr.Height(), GetStringHeight(headline, hr.Width(), FontSize::Large)) + ScaleGUITrad(4);
+				}
+				if (!body.empty() && tr.top < tr.bottom) DrawStringMultiLineWithClipping(tr, body, black, AlignmentH::Start);
 				break;
 			}
 		}

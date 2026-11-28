@@ -453,6 +453,7 @@ enum MobileFinancesWidgets : WidgetID {
 	WID_MFIN_LOAN, ///< Loan and bank balance.
 	WID_MFIN_BORROW, ///< Borrow dropdown.
 	WID_MFIN_REPAY, ///< Repay dropdown.
+	WID_MFIN_SEL_COMPARE, ///< Selection hiding the compared year in the company's first year.
 };
 
 /** Widgets of the mobile refit window (round 5 design, 7.3). */

@@ -1415,12 +1415,14 @@ STR_MOBILE_MP_PLAYERS                                           :{COMMA} player{
 STR_MOBILE_MP_NEW_COMPANY                                       :+ New company
 STR_MOBILE_MP_SPECTATE                                          :Spectate
 STR_MOBILE_MP_CHAT                                              :Chat
+STR_MOBILE_MP_CHAT_UNREAD                                       :Chat {COMMA}
 STR_MOBILE_MP_CHAT_TOOLTIP                                      :{BLACK}Chat with the other players
 STR_MOBILE_MP_CHAT_TEXT_TOOLTIP                                 :{BLACK}Type a message to everyone
 STR_MOBILE_MP_CHAT_EMPTY                                        :No messages yet
 STR_MOBILE_MP_SEND                                              :Send
 STR_MOBILE_MP_COMPANIES                                         :Companies
 STR_MOBILE_MP_COMPANIES_TOOLTIP                                 :{BLACK}Join another company, start one, or spectate
+STR_MOBILE_NEWS_TITLE                                           :News
 STR_MOBILE_REFIT_TITLE                                          :Refit {RAW_STRING}
 STR_MOBILE_REFIT_WHOLE_TRAIN                                    :Whole train
 STR_MOBILE_REFIT_ONLY_THIS                                      :Only this vehicle

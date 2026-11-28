@@ -327,7 +327,7 @@ void ToggleMobileChat()
 
 /* --- Chat button --- */
 
-/** The chat button beside the status pill while online, with the unread count as a badge. */
+/** The chat button beside the status pill while online: "Chat", or "Chat 3" with unread lines. */
 struct MobileChatButtonWindow : Window {
 	MobileChatButtonWindow(WindowDesc &desc) : Window(desc)
 	{
@@ -335,19 +335,17 @@ struct MobileChatButtonWindow : Window {
 		this->flags.Reset(WindowFlag::WhiteBorder);
 	}
 
-	void DrawWidget(const Rect &r, WidgetID widget) const override
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
 	{
-		if (widget != WID_MCB_BUTTON) return;
-		Dimension d = GetSpriteSize(SPR_CHAT);
-		DrawSprite(SPR_CHAT, PAL_NONE, CentreBounds(r.left, r.right, d.width), CentreBounds(r.top, r.bottom, d.height));
-		if (_mobile_chat_unread == 0) return;
-		/* The badge: the count in a small red box at the top right. */
-		std::string count = _mobile_chat_unread > 9 ? std::string{"9+"} : GetString(STR_JUST_INT, _mobile_chat_unread);
-		Dimension cd = GetStringBoundingBox(count, FontSize::Small);
-		int w = std::max<int>(cd.width + ScaleGUITrad(4), cd.height);
-		Rect badge{r.right - w + 1, r.top, r.right, r.top + static_cast<int>(cd.height) - 1};
-		GfxFillRect(badge, GetColourGradient(Colours::Red, Shade::Normal));
-		DrawString(badge.left, badge.right, badge.top, count, TextColour::White, AlignmentH::Centre, false, FontSize::Small);
+		/* The unread count in the label, "Chat 3" (round 6 design §1.3): the base set's chat sprite is a dash on a phone. */
+		if (widget == WID_MCB_BUTTON) return _mobile_chat_unread == 0 ? GetString(STR_MOBILE_MP_CHAT) : GetString(STR_MOBILE_MP_CHAT_UNREAD, std::min<uint>(_mobile_chat_unread, 99));
+		return this->Window::GetWidgetString(widget, stringid);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		/* Wide enough for "Chat 99", so the button doesn't change size as messages come in. */
+		if (widget == WID_MCB_BUTTON) size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_MOBILE_MP_CHAT_UNREAD, 99)).width + padding.width);
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
@@ -357,7 +355,7 @@ struct MobileChatButtonWindow : Window {
 };
 
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_chat_button_widgets = {
-	NWidget(WWT_PUSHBTN, Colours::Grey, WID_MCB_BUTTON), SetMinimalSize(40, 40), SetToolTip(STR_MOBILE_MP_CHAT_TOOLTIP),
+	NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MCB_BUTTON), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_MP_CHAT, STR_MOBILE_MP_CHAT_TOOLTIP),
 };
 
 static WindowDesc _mobile_chat_button_desc(

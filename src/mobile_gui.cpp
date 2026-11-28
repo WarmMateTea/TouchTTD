@@ -495,6 +495,27 @@ static int GetTopChromeY(int left, int right, const Rect &safe)
 }
 
 /**
+ * Is this one of the construction pickers shown in the sheet (signals, stations, stops, depots, waypoints, trees)?
+ * @param cls The window's class.
+ * @return \c true for a picker.
+ */
+static bool IsSheetPicker(WindowClass cls)
+{
+	switch (cls) {
+		case WindowClass::BuildSignal:
+		case WindowClass::BuildStation:
+		case WindowClass::BuildBusStation:
+		case WindowClass::BuildTruckStation:
+		case WindowClass::BuildDepot:
+		case WindowClass::BuildWaypoint:
+		case WindowClass::BuildTrees:
+			return true;
+		default:
+			return false;
+	}
+}
+
+/**
  * Get the rectangle of the sheet slot for the current orientation.
  * @return The slot, including the tab window at its top.
  */
@@ -514,6 +535,11 @@ static Rect GetSheetSlot()
 	int bottom = toolbar != nullptr ? toolbar->top : (dock != nullptr ? dock->top : safe.bottom + 1);
 	int full_height = bottom - safe.top - ScaleGUITrad(MOBILE_MAP_STRIP);
 	int height = _sheet.full ? full_height : std::min(ScaleGUITrad(MOBILE_HALF_SHEET_HEIGHT), full_height);
+	/* A construction picker gets a sheet only as tall as its controls, so more map stays visible
+	 * (round 6 design §1.7). Lists keep the half sheet: their smallest height is a few rows. */
+	if (const Window *content = GetSheetContent(); content != nullptr && !_sheet.full && FindWindowById(WindowClass::MobileHubTabs, 0) == nullptr && IsSheetPicker(content->window_class)) {
+		height = std::min(height, static_cast<int>(content->nested_root->smallest_y));
+	}
 	return {safe.left, bottom - height, safe.right, bottom - 1};
 }
 
@@ -1544,6 +1570,8 @@ struct MobileTipsWindow : Window {
 
 	MobileTipsWindow(WindowDesc &desc) : Window(desc)
 	{
+		/* Continue where the last game left them (round 6 design §1.9). */
+		this->tip = std::min<uint>(_settings_client.gui.mobile_tip_next, std::size(_mobile_tips) - 1);
 		this->CreateNestedTree();
 		this->UpdateLabel();
 		this->FinishInitNested(0);
@@ -1577,7 +1605,9 @@ struct MobileTipsWindow : Window {
 	{
 		switch (widget) {
 			case WID_MTIP_SKIP:
+				/* Turning them back on in Settings starts from the first tip. */
 				_settings_client.gui.mobile_show_tips = false;
+				_settings_client.gui.mobile_tip_next = 0;
 				this->Close();
 				break;
 
@@ -1585,10 +1615,12 @@ struct MobileTipsWindow : Window {
 				if (this->tip + 1 >= std::size(_mobile_tips)) {
 					/* Seen them all: first game only. */
 					_settings_client.gui.mobile_show_tips = false;
+					_settings_client.gui.mobile_tip_next = 0;
 					this->Close();
 					break;
 				}
 				this->tip++;
+				_settings_client.gui.mobile_tip_next = static_cast<uint8_t>(this->tip);
 				this->UpdateLabel();
 				this->SetDirty();
 				break;
