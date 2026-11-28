@@ -213,6 +213,17 @@ enum MobileLeagueWidgets : WidgetID {
 	WID_MLG_RATING, ///< Performance rating (the desktop window).
 };
 
+/** Widgets of the mobile performance rating (round 6 design, 4.5). */
+enum MobilePerformanceWidgets : WidgetID {
+	WID_MPR_TITLE, ///< Title.
+	WID_MPR_CLOSE, ///< Close.
+	WID_MPR_COMPANY, ///< Which company (when there are several).
+	WID_MPR_SEL_COMPANY, ///< Selection hiding the company dropdown with one company.
+	WID_MPR_LIST, ///< The criteria.
+	WID_MPR_SCROLL, ///< Scrollbar of the criteria.
+	WID_MPR_TOTAL, ///< The total.
+};
+
 /** Widgets the graph windows add in the mobile layout (round 5 design, batch 11); above the desktop's #GraphWidgets. */
 enum MobileGraphWidgets : WidgetID {
 	WID_MGRAPH_SEL_TYPE = 100, ///< Selection hiding the graph dropdown (graphs outside the Graphs tab).

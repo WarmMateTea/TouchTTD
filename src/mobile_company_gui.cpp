@@ -40,6 +40,7 @@
 #include "textbuf_gui.h"
 #include "highscore.h"
 #include "graph_gui.h"
+#include "economy_func.h"
 #include "vehicle_type.h"
 #include "sprite.h"
 #include "viewport_func.h"
@@ -1010,6 +1011,195 @@ void ShowMobileCompany(CompanyID company)
 	MobileShowInfoWindow(w);
 }
 
+/* --- Performance rating --- */
+
+/** The performance rating: a row per criterion with its points and a bar, and the total (round 6 design, 4.5). */
+struct MobilePerformanceWindow : Window {
+	static constexpr int ROW = 32; ///< Height of a criterion row, in GUI pixels at 1x.
+	CompanyID company; ///< The company shown.
+	Scrollbar *vscroll = nullptr;
+
+	MobilePerformanceWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->company = Company::IsValidID(_local_company) ? _local_company : CompanyID::Invalid();
+		if (this->company == CompanyID::Invalid()) {
+			for (const Company *c : Company::Iterate()) {
+				this->company = c->index;
+				break;
+			}
+		}
+		/* _score_part is not saved: work it out now, as the desktop window does. */
+		for (Company *c : Company::Iterate()) UpdateCompanyRatingAndValue(c, false);
+		this->CreateNestedTree();
+		this->vscroll = this->GetScrollbar(WID_MPR_SCROLL);
+		this->vscroll->SetCount(to_underlying(ScoreID::Total));
+		this->GetWidget<NWidgetStacked>(WID_MPR_SEL_COMPANY)->SetDisplayedPlane(Company::GetNumItems() > 1 ? 0 : SZSP_HORIZONTAL);
+		this->FinishInitNested(0);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
+	{
+		switch (widget) {
+			case WID_MPR_TITLE: size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal)); break;
+			case WID_MPR_LIST:
+				/* Scrolls: under the hub's tabs in landscape there is room for only a few of the nine rows. */
+				/* By the pixel, so the sheet is filled; whole rows are drawn (OnResize()). */
+				fill.height = resize.height = 1;
+				size.height = 3 * ScaleGUITrad(ROW);
+				break;
+			case WID_MPR_TOTAL: size.height = std::max<uint>(size.height, ScaleGUITrad(ROW)); break;
+		}
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		if (widget == WID_MPR_COMPANY) return Company::IsValidID(this->company) ? GetString(STR_COMPANY_NAME, this->company) : std::string{};
+		return this->Window::GetWidgetString(widget, stringid);
+	}
+
+	/**
+	 * Draw one criterion: its name and details, the points, and a bar in the company colour under it.
+	 * @param r The row.
+	 * @param type The criterion.
+	 */
+	void DrawCriterion(const Rect &r, ScoreID type) const
+	{
+		const Company *c = Company::GetIfValid(this->company);
+		if (c == nullptr) return;
+		int line = GetCharacterHeight(FontSize::Normal);
+		int64_t val = _score_part[this->company][type];
+		int64_t needed = _score_info[type].needed;
+		int max = _score_info[type].score;
+		if (type == ScoreID::Total) {
+			max = 0;
+			for (ScoreID i : EnumRange(ScoreID::End)) max += _score_info[i].score;
+			needed = SCORE_MAX;
+		}
+		int64_t clamped = Clamp<int64_t>(val, 0, needed);
+		int points = type == ScoreID::Total ? static_cast<int>(val) : static_cast<int>(clamped * max / std::max<int64_t>(needed, 1));
+
+		/* The amount against what is needed: money for some, a count for the others. The loan counts down. */
+		std::string detail;
+		int64_t shown = type == ScoreID::Loan ? needed - val : val;
+		switch (type) {
+			case ScoreID::Total: break;
+			case ScoreID::MinProfit: case ScoreID::MinIncome: case ScoreID::MaxIncome: case ScoreID::Money: case ScoreID::Loan:
+				detail = GetString(STR_MOBILE_PERFORMANCE_DETAIL_MONEY, shown, needed);
+				break;
+			default:
+				detail = GetString(STR_MOBILE_PERFORMANCE_DETAIL_COUNT, shown, needed);
+				break;
+		}
+		const ExtendedTextColour plain{TextColour::Black, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}};
+		Rect tr = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		int bar_height = ScaleGUITrad(5);
+		int y = CentreBounds(r.top, r.bottom, line + ScaleGUITrad(2) + bar_height);
+		std::string label = GetString(STR_PERFORMANCE_DETAIL_VEHICLES + to_underlying(type));
+		if (!detail.empty()) label += " " + detail;
+		int points_right = DrawString(tr.left, tr.right, y, GetString(STR_MOBILE_PERFORMANCE_POINTS, points, max), TextColour::Black, AlignmentH::End);
+		bool rtl = _current_text_dir == TD_RTL;
+		DrawString(rtl ? points_right : tr.left, rtl ? tr.right : points_right - WidgetDimensions::scaled.hsep_wide, y, label, plain);
+		/* The bar: filled in the company colour, the rest a dark well. */
+		Rect bar = tr.WithY(y + line + ScaleGUITrad(2), y + line + ScaleGUITrad(2) + bar_height - 1);
+		GfxFillRect(bar, GetColourGradient(Colours::Grey, Shade::Darker));
+		int filled = static_cast<int>(clamped * bar.Width() / std::max<int64_t>(needed, 1));
+		if (filled > 0) GfxFillRect(bar.WithWidth(filled, rtl), GetColourGradient(c->colour, Shade::Lighter));
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		switch (widget) {
+			case WID_MPR_TITLE:
+				DrawMobileTitle(r, GetString(STR_MOBILE_PERFORMANCE_TITLE));
+				break;
+			case WID_MPR_LIST: {
+				Rect row = r.WithHeight(ScaleGUITrad(ROW));
+				int index = 0;
+				for (ScoreID i : EnumRange(ScoreID::Begin, ScoreID::Total)) {
+					if (index++ < this->vscroll->GetPosition()) continue;
+					if (row.bottom > r.bottom) break;
+					this->DrawCriterion(row, i);
+					row = row.Translate(0, ScaleGUITrad(ROW));
+				}
+				break;
+			}
+			case WID_MPR_TOTAL:
+				this->DrawCriterion(r, ScoreID::Total);
+				break;
+		}
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		switch (widget) {
+			case WID_MPR_CLOSE: this->Close(); break;
+			case WID_MPR_COMPANY: {
+				DropDownList list;
+				for (const Company *c : Company::Iterate()) list.push_back(MakeDropDownListStringItem(GetString(STR_COMPANY_NAME, c->index), c->index.base()));
+				ShowDropDownList(this, std::move(list), this->company.base(), widget);
+				break;
+			}
+		}
+	}
+
+	void OnResize() override
+	{
+		this->vscroll->SetCapacity(static_cast<int>(this->GetWidget<NWidgetBase>(WID_MPR_LIST)->current_y) / ScaleGUITrad(ROW));
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget != WID_MPR_COMPANY) return;
+		this->company = static_cast<CompanyID>(index);
+		this->SetDirty();
+	}
+
+	const IntervalTimer<TimerWindow> refresh = {std::chrono::seconds(2), [this](auto) {
+		for (Company *c : Company::Iterate()) UpdateCompanyRatingAndValue(c, false);
+		if (!Company::IsValidID(this->company)) {
+			this->Close();
+			return;
+		}
+		this->SetDirty();
+	}};
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_performance_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MPR_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MPR_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MPR_SEL_COMPANY),
+		NWidget(WWT_PANEL, Colours::Grey),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_MPR_COMPANY), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetPadding(4), SetToolTip(STR_PERFORMANCE_DETAIL_SELECT_COMPANY_TOOLTIP),
+		EndContainer(),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MPR_LIST), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MPR_SCROLL), EndContainer(),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MPR_SCROLL),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_MPR_TOTAL), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+};
+
+static WindowDesc _mobile_performance_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::PerformanceDetail, WindowClass::None,
+	{},
+	_nested_mobile_performance_widgets
+);
+
+/** Show the performance rating over the League list. */
+void ShowMobilePerformance()
+{
+	CloseWindowById(WindowClass::PerformanceDetail, 0);
+	Window *w = new MobilePerformanceWindow(_mobile_performance_desc);
+	if (IsMobileSheetOpen()) {
+		MobileDockOverlayInSheet(w);
+	} else {
+		MobileShowInSheet(w);
+	}
+}
+
 /* --- League tab --- */
 
 /** The companies ranked by performance, with their titles (§13.2). */
@@ -1078,9 +1268,7 @@ struct MobileLeagueWindow : Window {
 	{
 		switch (widget) {
 			case WID_MLG_RATING:
-				/* The desktop window, over the list in the sheet. */
-				ShowPerformanceRatingDetail();
-				MobileDockOverlayInSheet(FindWindowById(WindowClass::PerformanceDetail, 0));
+				ShowMobilePerformance();
 				break;
 			case WID_MLG_LIST: {
 				auto it = this->vscroll->GetScrolledItemFromWidget(this->companies, pt.y, this, WID_MLG_LIST, WidgetDimensions::scaled.framerect.top, ScaleGUITrad(COMPANY_ROW));

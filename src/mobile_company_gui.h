@@ -18,6 +18,7 @@ struct Window *ShowMobileFinances(CompanyID company);
 void ShowMobileCompany(CompanyID company);
 void ShowMobileCompanies();
 void ShowMobileLeague();
+void ShowMobilePerformance();
 
 /* company_gui.cpp */
 DropDownList BuildCompanyColourDropDown(CompanyID company, bool primary);
