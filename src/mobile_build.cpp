@@ -307,12 +307,54 @@ static void ReplaySelection(const PendingSelection &sel)
  * @param estimate_only Only test, don't build.
  * @return The result.
  */
+std::vector<MobileGhostSignal> *_mobile_ghost_recorder = nullptr; ///< While estimating signals: where each new one goes.
+
+/** Signals the pending selection would build, drawn as ghosts on the map (round 6 design, 2.3). */
+static std::vector<MobileGhostSignal> _ghost_signals;
+
+/** Repaint the tiles of the ghost signals (they appear or disappear). */
+static void MarkGhostSignalsDirty()
+{
+	for (const MobileGhostSignal &g : _ghost_signals) MarkTileDirtyByTile(g.tile);
+}
+
+/** Forget the ghost signals, e.g. when the review ends. */
+static void ClearGhostSignals()
+{
+	MarkGhostSignalsDirty();
+	_ghost_signals.clear();
+}
+
+/**
+ * The ghost signals on a tile: those a pending selection would build where there is no signal yet.
+ * @param tile The tile.
+ * @return The ghost, or \c nullptr.
+ */
+const MobileGhostSignal *GetMobileGhostSignal(TileIndex tile)
+{
+	if (_ghost_signals.empty() || _mb.state != MobileBuildState::Pending) return nullptr;
+	for (const MobileGhostSignal &g : _ghost_signals) {
+		if (g.tile == tile) return &g;
+	}
+	return nullptr;
+}
+
 static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 {
 	CommandResultCapture capture(estimate_only);
 	/* Building a depot (or a road stop) also lays track or road to connect it where it can; whether that works doesn't matter. */
 	capture.first_only = sel.depot || sel.IsRoadStop();
+	/* The estimate of new signals records where each would go, to draw them as ghosts. */
+	bool record = estimate_only && sel.IsSignals() && !sel.remove;
+	if (record) {
+		ClearGhostSignals();
+		_mobile_ghost_recorder = &_ghost_signals;
+	}
 	ReplaySelection(sel);
+	if (record) {
+		_mobile_ghost_recorder = nullptr;
+		MarkGhostSignalsDirty();
+	}
 
 	BuildResult result;
 	result.valid = capture.any;
@@ -453,6 +495,7 @@ static void ClearUndo()
 
 static void SetState(MobileBuildState state)
 {
+	if (state != MobileBuildState::Pending) ClearGhostSignals();
 	_mb.state = state;
 	if (state != MobileBuildState::Dragging) CloseBuildLabel();
 	SetMobileBuildDirty();

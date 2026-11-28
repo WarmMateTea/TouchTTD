@@ -10,6 +10,7 @@
 #ifndef MOBILE_BUILD_H
 #define MOBILE_BUILD_H
 
+#include "signal_type.h"
 #include "window_type.h"
 #include "tile_type.h"
 #include "economy_type.h"
@@ -84,6 +85,17 @@ MobileBuildKind GetMobileBuildKind();
 std::string GetMobileBuildStatus(TextColour &colour);
 bool MobileBuildCanConfirm();
 bool IsMobileBuildWaiting();
+
+/** A signal a pending selection would build: drawn as a ghost on the map. */
+struct MobileGhostSignal {
+	TileIndex tile; ///< Its tile.
+	uint8_t bits; ///< The signal positions on the tile (as the tile's present-signal bits).
+	SignalType type; ///< Its type.
+	SignalVariant variant; ///< Electric or semaphore.
+};
+
+extern std::vector<MobileGhostSignal> *_mobile_ghost_recorder;
+const MobileGhostSignal *GetMobileGhostSignal(TileIndex tile);
 bool MobileBuildCanCancel();
 bool MobileBuildHasUndo();
 Money GetMobileBuildUndoCost();

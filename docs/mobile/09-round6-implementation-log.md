@@ -15,7 +15,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | 7 | Slate (§5.3.2) | done, headless; Classic re-verified pixel-identical |
 | 8 | Flat, with radius and TTF (§5.3.3) | done, headless; Classic re-verified |
 | 9 | Glass, with alpha and margin (§5.3.4) | done, headless; Classic re-verified |
-| 10 | Ghost signals (§2.3) | |
+| 10 | Ghost signals (§2.3) | done, headless |
 | 11 | Infrastructure, newspaper picture, "Random face" (§4.9–4.12) | |
 | 12 | Mono icon sheet (§5.3.5) | artwork, not code |
 | – | Device pass (§3) | waits for the phone (Tailscale down) |
@@ -163,3 +163,13 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 - At the design's 85 % the panels are nearly black over the map; the map shows through only at the edges and in bars. That's the value the design chose for readability over a busy town (§5.2); 72 % for button-only bars isn't separate yet (the frame hook doesn't know which window it draws; all panels use 85 %).
 - Palette mapping again: Glass's green `#2FB36B` becomes a pale grey-green. A 32 bpp fill path for skin colours would give exact values (backlog, with Slate's finding).
 - A static Manrope Medium would have needed a font tool (fontTools) that isn't installed here; setting the weight at load works for any variable font and keeps the official file.
+
+## 10. Ghost signals (§2.3)
+
+### Steps
+- **Where they go comes from the estimate**, not from a second copy of the placement rules: while `TrySelection()` estimates a signal selection (not a removal), `_mobile_ghost_recorder` points at the list of ghosts (`mobile_build.cpp`). `rail_cmd.cpp` records into it:
+  - `CmdSignalTrackHelper()` (dragging a row): only the signals it really places; its test placements (looking for spots to minimise gaps) aren't recorded (`_signal_track_helper_active`);
+  - `CmdBuildSingleSignal()` called directly (a tap);
+  - `RecordGhostSignal()` skips conversions and tracks that already have a signal, and works out the signal positions as the command would (the copied positions of the row, or the default: both sides, one for path signals).
+- **Drawing** (`DrawSignals()`, `DrawSingleSignal()`, `rail_cmd.cpp`): a tile with a ghost is drawn through the signal code even without signals of its own; the ghost uses the pending type and variant. The ghosts last while the review is pending (`SetState()` clears them) and their tiles are repainted when they change.
+- **Solid, not see-through**: the game's transparency drawing only darkens a sprite, which can't be seen on grass. The design's fallback applies: the real sprite, solid, over the pending stretch's white highlight. `L16` (ghosts, then the same three signals built).
