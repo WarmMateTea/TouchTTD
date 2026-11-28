@@ -1602,7 +1602,7 @@ Window *ShowBuildRailToolbar(RailType railtype)
 	CloseWindowByClass(WindowClass::BuildToolbar);
 	_remove_button_clicked = false;
 	if (IsMobileLayout()) {
-		bool landscape = _screen.width > _screen.height;
+		bool landscape = IsMobileLandscapeLayout();
 		return new BuildRailToolbarWindow(landscape ? _mobile_rail_landscape_desc : _mobile_rail_portrait_desc, railtype, true, landscape);
 	}
 	return new BuildRailToolbarWindow(_build_rail_desc, railtype);

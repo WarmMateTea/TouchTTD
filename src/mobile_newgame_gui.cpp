@@ -343,7 +343,7 @@ static WindowDesc _mobile_new_game_portrait_desc(
 void ShowMobileNewGame()
 {
 	CloseWindowByClass(WindowClass::GenerateLandscape);
-	bool landscape = _screen.width > _screen.height;
+	bool landscape = IsMobileLandscapeLayout();
 	Window *w = new MobileNewGameWindow(landscape ? _mobile_new_game_landscape_desc : _mobile_new_game_portrait_desc);
 	Rect safe = VideoDriver::GetInstance() != nullptr ? VideoDriver::GetInstance()->GetSafeArea() : Rect{0, 0, _screen.width - 1, _screen.height - 1};
 	ResizeWindow(w, std::max(0, safe.Width() - w->width), std::max(0, safe.Height() - w->height), false);

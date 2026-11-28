@@ -588,7 +588,7 @@ Window *ShowBuildDocksToolbar()
 	if (IsMobileLayout()) {
 		if (Window *w = FindWindowById(WindowClass::BuildToolbar, TransportType::Water); w != nullptr && dynamic_cast<MobileToolbarWindow *>(w) != nullptr) return w;
 		CloseWindowByClass(WindowClass::BuildToolbar);
-		bool landscape = _screen.width > _screen.height;
+		bool landscape = IsMobileLandscapeLayout();
 		return new MobileDocksToolbarWindow(landscape ? _mobile_docks_landscape_desc : _mobile_docks_portrait_desc, landscape);
 	}
 	CloseWindowByClass(WindowClass::BuildToolbar);

@@ -1818,6 +1818,11 @@ static int GetTargetScale(float width, float height)
  */
 int GetAutomaticScale()
 {
+	/* The mobile layout is designed for a short side of 400-450 GUI pixels: phones and tablets alike (round 5 §15.1). */
+	if (_settings_client.gui.mobile_layout) {
+		int short_side = std::min(_screen.width, _screen.height);
+		return Clamp((short_side * 100 / 400 / 25) * 25, MIN_INTERFACE_SCALE, GetMaximumScale());
+	}
 	return GetTargetScale(640, 480);
 }
 

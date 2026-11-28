@@ -183,7 +183,7 @@ static const MobileOption *GetMobileOption(std::string_view key)
 
 /** The sections; see the round 4 design, section 8, and the round 5 design, batch 2. */
 static const MobileSettingsSection _mobile_settings_sections[] = {
-	{STR_MOBILE_SETTINGS_PHONE, {"gui.mobile_layout", "gui.mobile_confirm_build", "gui.mobile_build_picker", "gui.mobile_pause_in_background", "gui.mobile_show_navigation_bar"}, nullptr},
+	{STR_MOBILE_SETTINGS_PHONE, {"gui.mobile_layout", "gui.mobile_confirm_build", "gui.mobile_build_picker", "gui.mobile_pause_in_background", "gui.mobile_show_navigation_bar", "gui.mobile_show_tips"}, nullptr},
 	{STR_MOBILE_SETTINGS_DISPLAY, {"opt.gui_scale", "opt.base_graphics", "opt.base_graphics_updates", "opt.base_sounds", "opt.base_music", "opt.music_volume", "opt.effect_volume"}, nullptr},
 	{STR_MOBILE_SETTINGS_LANGUAGE, {"opt.language", "opt.currency", "locale.units_velocity", "locale.units_velocity_nautical", "locale.units_power", "locale.units_weight",
 			"locale.units_volume", "locale.units_force", "locale.units_height"}, nullptr},
@@ -766,7 +766,7 @@ static void FitMobileSettings(Window *w)
 void ShowMobileSettings()
 {
 	CloseWindowByClass(WindowClass::MobileSettings);
-	bool landscape = _screen.width > _screen.height;
+	bool landscape = IsMobileLandscapeLayout();
 	FitMobileSettings(new MobileSettingsWindow(landscape ? _mobile_settings_landscape_desc : _mobile_settings_portrait_desc, landscape));
 }
 
@@ -775,7 +775,7 @@ void RelocateMobileSettings()
 {
 	MobileSettingsWindow *w = dynamic_cast<MobileSettingsWindow *>(FindWindowById(WindowClass::MobileSettings, 0));
 	if (w == nullptr) return;
-	bool landscape = _screen.width > _screen.height;
+	bool landscape = IsMobileLandscapeLayout();
 	if (w->landscape == landscape) {
 		FitMobileSettings(w);
 		return;

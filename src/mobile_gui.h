@@ -34,6 +34,8 @@ Rect GetMobileEdgeGaps();
 Point GetMobileMapCentreOffset();
 void MobileShowInSheet(Window *w);
 bool MobileShowFinancesInHub();
+bool IsMobileLandscapeLayout();
+void ShowMobileTips();
 bool MobileReopenHubTab();
 void MobileShowInfoWindow(Window *w);
 bool IsMobileSheetOpen();

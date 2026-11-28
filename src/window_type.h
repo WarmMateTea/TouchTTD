@@ -845,6 +845,12 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileHighscores,
 
+	/**
+	 * Mobile layout: the first-run tips; %Window numbers:
+	 *   - 0 = #MobileTipsWidgets
+	 */
+	MobileTips,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

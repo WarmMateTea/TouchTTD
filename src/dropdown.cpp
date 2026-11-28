@@ -397,7 +397,7 @@ struct DropdownWindow : Window {
 	{
 		Rect map = GetMobileVisibleMapRect();
 		uint max_rows_height = ScaleGUITrad(MOBILE_DROPDOWN_ROW_HEIGHT) * 8 + WidgetDimensions::scaled.dropdownlist.Vertical();
-		if (_screen.width > _screen.height) {
+		if (IsMobileLandscapeLayout()) {
 			widget_dim.width = std::min<uint>(widget_dim.width, std::max(map.Width() - ScaleGUITrad(16), 0));
 			widget_dim.height = std::min(widget_dim.height, max_rows_height);
 			return false;

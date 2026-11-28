@@ -1776,7 +1776,7 @@ Window *ShowBuildRoadToolbar(RoadType roadtype)
 		CloseWindowByClass(WindowClass::BuildToolbar);
 		_remove_button_clicked = false;
 		_one_way_button_clicked = false;
-		bool landscape = _screen.width > _screen.height;
+		bool landscape = IsMobileLandscapeLayout();
 		return new BuildRoadToolbarWindow(landscape ? _mobile_road_landscape_desc : _mobile_road_portrait_desc, TransportType::Road, true, landscape);
 	}
 

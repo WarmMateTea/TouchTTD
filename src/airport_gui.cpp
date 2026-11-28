@@ -395,7 +395,7 @@ Window *ShowBuildAirToolbar()
 	if (IsMobileLayout()) {
 		if (Window *w = FindWindowById(WindowClass::BuildToolbar, TransportType::Air); w != nullptr && dynamic_cast<MobileToolbarWindow *>(w) != nullptr) return w;
 		CloseWindowByClass(WindowClass::BuildToolbar);
-		bool landscape = _screen.width > _screen.height;
+		bool landscape = IsMobileLandscapeLayout();
 		return new MobileAirToolbarWindow(landscape ? _mobile_air_landscape_desc : _mobile_air_portrait_desc, landscape);
 	}
 
