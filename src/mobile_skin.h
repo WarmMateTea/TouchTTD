@@ -126,6 +126,7 @@ void MobileSkinTextAt(int left, int right, int top);
 std::string GetMobileSkinFont(FontSize fs);
 void ApplyMobileSkin();
 bool MobileSkinNoTextShadow();
+int GetMobileSkinFontWeight();
 bool IsMobileSkinned();
 bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colour, FrameFlags flags);
 ExtendedTextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic);
