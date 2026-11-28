@@ -43,6 +43,7 @@
 #include "table/strings.h"
 
 #include "help_gui.h"
+#include "mobile_skin.h"
 
 #include "widgets/mobile_widget.h"
 
@@ -923,7 +924,8 @@ void QueryString::DrawEditBox(const Window *w, WidgetID wid) const
 	if (this->text.GetText().empty()) GfxFillRect(cr.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(wi->colour, Shade::Darker), FillRectMode::Checker);
 
 	DrawFrameRect(fr, wi->colour, {FrameFlag::Lowered, FrameFlag::Darkened});
-	GfxFillRect(fr.Shrink(WidgetDimensions::scaled.bevel), PC_BLACK);
+	/* A skin's well already has its inset colour. */
+	if (!IsMobileSkinned()) GfxFillRect(fr.Shrink(WidgetDimensions::scaled.bevel), PC_BLACK);
 
 	fr = fr.Shrink(WidgetDimensions::scaled.framerect);
 	/* Limit the drawing of the string inside the widget boundaries */

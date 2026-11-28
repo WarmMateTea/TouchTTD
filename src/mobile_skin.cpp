@@ -14,6 +14,12 @@
 #include "settings_type.h"
 #include "gfx_func.h"
 #include "zoom_func.h"
+#include "fontcache.h"
+#include "fileio_func.h"
+#include "window_func.h"
+#include "strings_func.h"
+#include "viewport_func.h"
+#include "window_gui.h"
 
 #include "table/strings.h"
 
@@ -55,7 +61,7 @@ static const MobileSkinDesc _mobile_skins[] = {
 			.inset_bg = Rgb(0xFFFFFF), .inset_text = Rgb(0x1B2230),
 			.news_bg = Rgb(0xFFE58A), .news_text = Rgb(0x1B2230), .error_bg = Rgb(0xB42318), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x1F5FBF), .tip_text = Rgb(0xFFFFFF),
 		},
-		MobileFrameStyle::FlatBorder, 5, 5, 0, "Inter-Regular.ttf", true,
+		MobileFrameStyle::FlatBorder, 5, 5, 0, "Inter-Medium.ttf", true,
 	},
 	{
 		MobileSkinId::Glass, STR_MOBILE_SKIN_GLASS, {
@@ -68,7 +74,7 @@ static const MobileSkinDesc _mobile_skins[] = {
 			.inset_bg = Rgb(0x000000, 30), .inset_text = Rgb(0xEEF2F7),
 			.news_bg = Rgb(0xFFD34D), .news_text = Rgb(0x17130A), .error_bg = Rgb(0xE5484D), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x3D8BFF), .tip_text = Rgb(0xFFFFFF),
 		},
-		MobileFrameStyle::FlatBorder, 8, 7, 6, "Manrope-Regular.ttf", true,
+		MobileFrameStyle::FlatBorder, 8, 7, 6, "Manrope-Medium.ttf", true,
 	},
 };
 static_assert(std::size(_mobile_skins) == to_underlying(MobileSkinId::End));
@@ -212,15 +218,19 @@ void MobileSkinRemapText(uint8_t &palette_index, TextColour colour)
 	/* Text inside the last frame drawn is on that frame; elsewhere it is on the widget itself. */
 	MobileSkinSurface s = _mobile_skin_frame.Contains(_mobile_skin_text) ? _mobile_skin_surface : _mobile_skin_scope;
 	if (s == MobileSkinSurface::Unknown) return;
+	/* Colour is kept only where it means something (round 6 design, 2.5): red for negative money and warnings, in
+	 * the skin's own red. Decorative colours of the desktop (gold, orange, yellow, cream, white captions) follow the
+	 * surface's text token; grey is secondary or disabled. Money and company colours come as palette colours, which
+	 * don't pass through here. */
 	switch (colour) {
-		case TextColour::Black:
-		case TextColour::White:
-			palette_index = TokenIndex(GetSurfaceText(t, s));
+		case TextColour::Red:
+			palette_index = TokenIndex(s == MobileSkinSurface::Stop || s == MobileSkinSurface::Select ? GetSurfaceText(t, s) : t.text_negative);
 			break;
 		case TextColour::Grey:
 			palette_index = TokenIndex(s == MobileSkinSurface::Button ? t.button_text_disabled : t.text_secondary);
 			break;
 		default:
+			palette_index = TokenIndex(GetSurfaceText(t, s));
 			break;
 	}
 }
@@ -229,6 +239,28 @@ void MobileSkinRemapText(uint8_t &palette_index, TextColour colour)
 bool IsMobileSkinned()
 {
 	return IsMobileMenus() && GetMobileSkin().id != MobileSkinId::Classic;
+}
+
+/**
+ * Fill a rectangle with rounded corners: each of the first and last \a radius rows is inset by the circle.
+ * @param r The rectangle.
+ * @param radius The corner radius in pixels.
+ * @param colour The colour.
+ */
+static void FillRoundedRect(const Rect &r, int radius, PixelColour colour)
+{
+	if (radius <= 0) {
+		GfxFillRect(r, colour);
+		return;
+	}
+	for (int y = 0; y < radius; y++) {
+		/* Distance of this row's middle from the circle's centre. */
+		double dy = radius - y - 0.5;
+		int inset = radius - static_cast<int>(std::lround(std::sqrt(std::max(0.0, static_cast<double>(radius) * radius - dy * dy))));
+		GfxFillRect(r.left + inset, r.top + y, r.right - inset, r.top + y, colour);
+		GfxFillRect(r.left + inset, r.bottom - y, r.right - inset, r.bottom - y, colour);
+	}
+	if (r.top + radius <= r.bottom - radius) GfxFillRect(r.left, r.top + radius, r.right, r.bottom - radius, colour);
 }
 
 /**
@@ -255,12 +287,24 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	if (_cur_dpi != nullptr) _mobile_skin_frame = {left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
 
 	Rect r{left, top, right, bottom};
-	if (!flags.Test(FrameFlag::BorderOnly)) GfxFillRect(r, PixelColour{TokenIndex(GetSurfaceBackground(t, s))});
+	PixelColour bg{TokenIndex(GetSurfaceBackground(t, s))};
+	PixelColour edge{TokenIndex(t.panel_edge)};
+	int px = std::max(1, ScaleGUITrad(1));
+
+	/* Rounded corners: panels and titles take the panel radius, buttons and wells the button radius. */
+	bool panel = s == MobileSkinSurface::Panel || s == MobileSkinSurface::Title;
+	int radius = std::min({ScaleGUITrad(panel ? skin.radius : skin.button_radius), r.Width() / 2, r.Height() / 2});
+	if (radius > 0) {
+		bool border = skin.frame == MobileFrameStyle::FlatBorder;
+		FillRoundedRect(r, radius, border ? edge : bg);
+		if (border && !flags.Test(FrameFlag::BorderOnly)) FillRoundedRect(r.Shrink(px), std::max(0, radius - px), bg);
+		return true;
+	}
+
+	if (!flags.Test(FrameFlag::BorderOnly)) GfxFillRect(r, bg);
 
 	if (skin.frame == MobileFrameStyle::Flat) return true;
 	/* FlatBorder: a border of 1 GUI pixel in the edge token, and Slate's lighter line along the top inside. */
-	int px = std::max(1, ScaleGUITrad(1));
-	PixelColour edge{TokenIndex(t.panel_edge)};
 	GfxFillRect(r.WithHeight(px), edge);
 	GfxFillRect(r.WithHeight(px, true), edge);
 	GfxFillRect(r.WithWidth(px, false), edge);
@@ -277,9 +321,23 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
  * @param classic The colour Classic uses.
  * @return The colour to draw with.
  */
-TextColour MobileSkinTextColour([[maybe_unused]] MobileSkinText meaning, TextColour classic)
+ExtendedTextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic)
 {
-	return classic;
+	if (!IsMobileSkinned()) return classic;
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	const MobileSkinColour *token;
+	switch (meaning) {
+		case MobileSkinText::Primary: token = &t.text_primary; break;
+		case MobileSkinText::Secondary: token = &t.text_secondary; break;
+		case MobileSkinText::Money: token = &t.text_money; break;
+		case MobileSkinText::Negative: token = &t.text_negative; break;
+		case MobileSkinText::Warning: token = &t.text_warning; break;
+		case MobileSkinText::Button: token = &t.button_text; break;
+		case MobileSkinText::ButtonDisabled: token = &t.button_text_disabled; break;
+		default: token = &t.title_text; break;
+	}
+	/* A palette colour: the text hook leaves it alone. */
+	return ExtendedTextColour{PixelColour{TokenIndex(*token)}};
 }
 
 /**
@@ -290,6 +348,37 @@ TextColour MobileSkinTextColour([[maybe_unused]] MobileSkinText meaning, TextCol
 SpriteID MobileSkinIcon(SpriteID classic)
 {
 	return classic;
+}
+
+/** @return Whether text is drawn without its drop shadow: the skins are flat (never on the map). */
+bool MobileSkinNoTextShadow()
+{
+	return !_mobile_skin_viewport && IsMobileSkinned();
+}
+
+/**
+ * The TrueType font of the skin in use, for the font cache (GetFontCacheFontName()).
+ * @param fs The font size.
+ * @return The full path of the font file, or empty for the sprite font (Classic, Slate, the desktop layout, or a font
+ *         the player configured).
+ */
+std::string GetMobileSkinFont(FontSize fs)
+{
+	if (fs == FontSize::Monospace || !_settings_client.gui.mobile_layout) return {};
+	const MobileSkinDesc &skin = GetMobileSkin();
+	if (skin.font == nullptr) return {};
+	return FioFindFullPath(Subdirectory::Baseset, skin.font);
+}
+
+/** The interface style changed: reload the fonts (the skin may use another) and lay everything out again. */
+void ApplyMobileSkin()
+{
+	FontCache::LoadFontCaches(FONTSIZES_ALL);
+	FontCache::ClearFontCaches(FONTSIZES_ALL);
+	CheckForMissingGlyphs();
+	SetupWidgetDimensions();
+	UpdateAllVirtCoords();
+	ReInitAllWindows(true);
 }
 
 /** @return The skin's extra gap around floating chrome, in GUI pixels at 1x (Glass). */

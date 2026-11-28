@@ -18,6 +18,8 @@
 #include "window_func.h"
 #include "fileio_func.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 /** Default unscaled heights for the different sizes of fonts. */
@@ -207,6 +209,8 @@ static std::string GetFontCacheFontName(FontSize fs)
 {
 	const FontCacheSubSetting *settings = GetFontCacheSubSetting(fs);
 	if (!settings->font.empty()) return settings->font;
+	/* The mobile layout's skin may bring its own font (Flat, Glass). */
+	if (std::string skin_font = GetMobileSkinFont(fs); !skin_font.empty()) return skin_font;
 	if (_fcsettings.prefer_sprite) return {};
 	return GetDefaultTruetypeFontFile(fs);
 }
