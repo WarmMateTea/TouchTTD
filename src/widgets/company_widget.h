@@ -124,6 +124,7 @@ enum CompanyInfrastructureWidgets : WidgetID {
 	WID_CI_CAPTION, ///< Caption of window.
 	WID_CI_LIST, ///< Infrastructure list.
 	WID_CI_SCROLLBAR, ///< Infrastructure list scrollbar.
+	WID_CI_MOBILE_CLOSE, ///< Mobile layout: close.
 };
 
 /** Widgets of the #BuyCompanyWindow class. */

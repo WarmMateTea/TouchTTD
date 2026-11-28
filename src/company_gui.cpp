@@ -47,6 +47,7 @@
 #include "widgets/company_widget.h"
 #include "mobile_gui.h"
 #include "mobile_company_gui.h"
+#include "zoom_func.h"
 
 #include "table/strings.h"
 
@@ -1634,6 +1635,55 @@ struct CompanyInfrastructureWindow : Window
 
 	mutable std::vector<InfrastructureItem> list;
 
+	static constexpr int MOBILE_ROW = 32; ///< Mobile layout: height of a row, in GUI pixels at 1x.
+
+	/** @return Whether this window has the mobile layout (round 6 design, 4.9). */
+	bool IsMobile() const
+	{
+		return this->GetWidget<NWidgetBase>(WID_CI_MOBILE_CLOSE) != nullptr;
+	}
+
+	/**
+	 * Mobile layout: a row per item, label ··· "count · £x a year", headers in their own row, the total at the bottom.
+	 * @param r The list.
+	 */
+	void DrawMobileList(const Rect &r) const
+	{
+		int line = GetCharacterHeight(FontSize::Normal);
+		int row = ScaleGUITrad(MOBILE_ROW);
+		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		const ExtendedTextColour plain{TextColour::Black, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}};
+		auto [first, last] = this->GetScrollbar(WID_CI_SCROLLBAR)->GetVisibleRangeIterators(this->list);
+		for (auto it = first; it != last; ++it) {
+			Rect rr = tr.WithHeight(row);
+			int y = CentreBounds(rr.top, rr.bottom, line);
+			switch (it->type) {
+				case InfrastructureItemType::Header:
+					DrawString(rr.left, rr.right, y, GetString(it->label), ExtendedTextColour{TextColour::DarkGreen, ExtendedTextColourFlag::Forced});
+					break;
+				case InfrastructureItemType::Spacer:
+					break;
+				case InfrastructureItemType::Total:
+					GfxFillRect(r.left, rr.top, r.right, rr.top, GetColourGradient(Colours::Grey, Shade::Dark));
+					DrawString(rr.left, rr.right, y, STR_MOBILE_INFRASTRUCTURE_TOTAL, plain);
+					DrawString(rr.left, rr.right, y, GetString(TimerGameEconomy::UsingWallclockUnits() ? STR_COMPANY_INFRASTRUCTURE_VIEW_TOTAL_PERIOD : STR_COMPANY_INFRASTRUCTURE_VIEW_TOTAL_YEAR, it->cost * 12), plain, AlignmentH::End);
+					break;
+				case InfrastructureItemType::Value: {
+					std::string value = _settings_game.economy.infrastructure_maintenance ?
+							GetString(STR_MOBILE_INFRASTRUCTURE_VALUE, it->count, GetString(TimerGameEconomy::UsingWallclockUnits() ? STR_COMPANY_INFRASTRUCTURE_VIEW_TOTAL_PERIOD : STR_COMPANY_INFRASTRUCTURE_VIEW_TOTAL_YEAR, it->cost * 12)) :
+							GetString(STR_JUST_COMMA, it->count);
+					int value_width = GetStringBoundingBox(value).width;
+					bool rtl = _current_text_dir == TD_RTL;
+					Rect label = rr.Indent(ScaleGUITrad(12), rtl).Indent(value_width + WidgetDimensions::scaled.hsep_wide, !rtl);
+					DrawString(label.left, label.right, y, GetString(it->label), plain);
+					DrawString(rr.left, rr.right, y, value, plain, AlignmentH::End);
+					break;
+				}
+			}
+			tr.top += row;
+		}
+	}
+
 	CompanyInfrastructureWindow(WindowDesc &desc, WindowNumber window_number) : Window(desc)
 	{
 		this->InitNested(window_number);
@@ -1749,9 +1799,14 @@ struct CompanyInfrastructureWindow : Window
 		}
 	}
 
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget == WID_CI_MOBILE_CLOSE) this->Close();
+	}
+
 	void FindWindowPlacementAndResize(int def_width, int def_height, bool allow_resize) override
 	{
-		if (def_height == 0) {
+		if (def_height == 0 && !this->IsMobile()) {
 			/* Try to open the window with the exact required rows, but clamp to a reasonable limit. */
 			int rows = (this->GetWidget<NWidgetBase>(WID_CI_LIST)->current_y - WidgetDimensions::scaled.framerect.Vertical()) / GetCharacterHeight(FontSize::Normal);
 			int delta = std::min(20, static_cast<int>(std::size(this->list))) - rows;
@@ -1763,6 +1818,14 @@ struct CompanyInfrastructureWindow : Window
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
 	{
+		if (this->IsMobile()) {
+			if (widget == WID_CI_CAPTION) size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+			if (widget == WID_CI_LIST) {
+				fill.height = resize.height = ScaleGUITrad(MOBILE_ROW);
+				size.height = 3 * resize.height;
+			}
+			return;
+		}
 		if (widget != WID_CI_LIST) return;
 
 		uint max_count = 1000; // Some random number to reserve minimum space.
@@ -1813,6 +1876,11 @@ struct CompanyInfrastructureWindow : Window
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
+		if (this->IsMobile()) {
+			if (widget == WID_CI_CAPTION) DrawMobileTitle(r, GetString(STR_COMPANY_INFRASTRUCTURE_VIEW_CAPTION, this->window_number));
+			if (widget == WID_CI_LIST) this->DrawMobileList(r);
+			return;
+		}
 		if (widget != WID_CI_LIST) return;
 
 		bool rtl = _current_text_dir == TD_RTL; // We allocate space from end-to-start so the label fills.
@@ -1890,9 +1958,34 @@ static WindowDesc _company_infrastructure_desc(
  * Open the infrastructure window of a company.
  * @param company Company to show infrastructure of.
  */
+/** The infrastructure window in the mobile layout (round 6 design, 4.9). */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_company_infrastructure_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_CI_CAPTION), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_CI_MOBILE_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_CI_LIST), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_CI_SCROLLBAR), EndContainer(),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_CI_SCROLLBAR),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_company_infrastructure_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::CompanyInfrastructure, WindowClass::None,
+	{},
+	_nested_mobile_company_infrastructure_widgets
+);
+
 static void ShowCompanyInfrastructure(CompanyID company)
 {
 	if (!Company::IsValidID(company)) return;
+	if (IsMobileLayout()) {
+		/* Over the company window in the sheet. */
+		Window *w = AllocateWindowDescFront<CompanyInfrastructureWindow>(_mobile_company_infrastructure_desc, company);
+		if (IsMobileSheetOpen()) MobileDockOverlayInSheet(w); else MobileShowInSheet(w);
+		return;
+	}
 	AllocateWindowDescFront<CompanyInfrastructureWindow>(_company_infrastructure_desc, company);
 }
 
