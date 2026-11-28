@@ -20,7 +20,6 @@ Left over: a "Continue" entry on the main menu (the menus are in design round 4)
 
 ## Mobile UI
 - **Corner handles of a station footprint** don't show inside the white rectangle (neighbouring outlines cover them). Needs a marker sprite; asked the designer (handoff 07).
-- **Ghost signals** (round 5 design §5): pending signals show only as the highlighted stretch and a count. Drawing them needs the signal sprites added to the viewport's tile drawing at the pending positions (as `_vd.handle_sprites_to_draw` does for handles), computing the positions the way `CmdBuildSignalTrack` walks the track.
 - **Fund new industry: footprint highlight** (round 5 §9.3): the pending industry shows only the tapped tile. `IndustrySpec::layouts[layout]` gives the tiles; highlight their bounding box with `SetTileSelectSize()` after the tap.
 - **Newspaper picture** (round 5 §10.5): the mobile newspaper shows the headline only; the desktop `NewsWindow` draws vehicle and company pictures per `NewsStyle`.
 - **Rail and road toolbars on MobileToolbarWindow**: they predate the base class and keep their own copies of the status, Cancel and Build logic.

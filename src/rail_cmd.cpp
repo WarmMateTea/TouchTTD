@@ -37,6 +37,8 @@
 #include "table/railtypes.h"
 #include "table/track_land.h"
 
+#include "mobile_build.h"
+
 #include "safeguards.h"
 
 /** Helper type for lists/vectors of trains */
@@ -1067,6 +1069,24 @@ CommandCost CmdBuildTrainDepot(DoCommandFlags flags, TileIndex tile, RailType ra
  * @param signals_copy used for CmdBuildManySignals() to copy direction of first signal
  * @return the cost of this operation or an error
  */
+static bool _signal_track_helper_active = false; ///< CmdSignalTrackHelper() is placing signals (it records ghosts itself).
+
+/**
+ * Mobile layout: remember a new signal of a pending selection, to draw it as a ghost.
+ * @param tile Its tile.
+ * @param track Its track.
+ * @param sigtype Its type.
+ * @param sigvar Electric or semaphore.
+ * @param convert_signal Converting an existing signal (no ghost).
+ * @param signals_copy The signal positions asked for, or 0 for the default.
+ */
+static void RecordGhostSignal(TileIndex tile, Track track, SignalType sigtype, SignalVariant sigvar, bool convert_signal, uint8_t signals_copy)
+{
+	if (convert_signal || !IsPlainRailTile(tile) || !HasTrack(tile, track) || HasSignalOnTrack(tile, track)) return;
+	uint8_t bits = signals_copy != 0 ? (signals_copy & SignalOnTrack(track)) : (IsPbsSignal(sigtype) ? KillFirstBit(SignalOnTrack(track)) : SignalOnTrack(track));
+	_mobile_ghost_recorder->push_back({tile, bits, sigtype, sigvar});
+}
+
 CommandCost CmdBuildSingleSignal(DoCommandFlags flags, TileIndex tile, Track track, SignalType sigtype, SignalVariant sigvar, bool convert_signal, bool skip_existing_signals, bool ctrl_pressed, SignalType cycle_start, SignalType cycle_stop, uint8_t num_dir_cycle, uint8_t signals_copy)
 {
 	if (sigtype >= SignalType::End || sigvar >= SignalVariant::End) return CMD_ERROR;
@@ -1117,6 +1137,12 @@ CommandCost CmdBuildSingleSignal(DoCommandFlags flags, TileIndex tile, Track tra
 			/* it is free to change orientation or number of signals on the tile (for block/presignals which allow signals in both directions) */
 			cost = CommandCost();
 		}
+	}
+
+	/* Mobile layout: the estimate of a pending signal records where it would go, to draw a ghost. A row of signals
+	 * records in CmdSignalTrackHelper(), which also test-places signals it doesn't build. */
+	if (_mobile_ghost_recorder != nullptr && !_signal_track_helper_active && !flags.Test(DoCommandFlag::Execute)) {
+		RecordGhostSignal(tile, track, sigtype, sigvar, convert_signal, signals_copy);
 	}
 
 	if (flags.Test(DoCommandFlag::Execute)) {
@@ -1337,6 +1363,7 @@ static CommandCost CmdSignalTrackHelper(DoCommandFlags flags, TileIndex tile, Ti
 	Trackdir last_suitable_trackdir = Trackdir::Invalid;
 	CommandCost last_error = CMD_ERROR;
 	bool had_success = false;
+	AutoRestoreBackup helper_active(_signal_track_helper_active, true);
 	auto build_signal = [&](TileIndex tile, Trackdir trackdir, bool test_only) {
 		/* Pick the correct orientation for the track direction */
 		uint8_t signals = 0;
@@ -1349,6 +1376,8 @@ static CommandCost CmdSignalTrackHelper(DoCommandFlags flags, TileIndex tile, Ti
 		if (test_only) return ret.Succeeded();
 
 		if (ret.Succeeded()) {
+			/* Mobile layout: a signal the row really places (in an estimate). */
+			if (_mobile_ghost_recorder != nullptr && !remove && !flags.Test(DoCommandFlag::Execute)) RecordGhostSignal(tile, TrackdirToTrack(trackdir), sigtype, sigvar, false, signals);
 			had_success = true;
 			total_cost.AddCost(ret.GetCost());
 		} else {
@@ -1898,7 +1927,7 @@ static bool IsTrainSignalSideRight()
 	}
 }
 
-static void DrawSingleSignal(TileIndex tile, const RailTypeInfo *rti, Track track, SignalState condition, SignalOffsets image, uint pos)
+static void DrawSingleSignal(TileIndex tile, const RailTypeInfo *rti, Track track, SignalState condition, SignalOffsets image, uint pos, const MobileGhostSignal *ghost = nullptr)
 {
 	static const Point SignalPositions[2][12] = {
 		{ // Signals on the left side
@@ -1918,8 +1947,9 @@ static void DrawSingleSignal(TileIndex tile, const RailTypeInfo *rti, Track trac
 	uint x = TileX(tile) * TILE_SIZE + SignalPositions[signal_on_right][pos].x;
 	uint y = TileY(tile) * TILE_SIZE + SignalPositions[signal_on_right][pos].y;
 
-	SignalType type       = GetSignalType(tile, track);
-	SignalVariant variant = GetSignalVariant(tile, track);
+	/* A ghost (a signal in review in the mobile layout) has no type on the tile yet. */
+	SignalType type       = ghost != nullptr ? ghost->type : GetSignalType(tile, track);
+	SignalVariant variant = ghost != nullptr ? ghost->variant : GetSignalVariant(tile, track);
 
 	SpriteID sprite = GetCustomSignalSprite(rti, tile, type, variant, condition);
 	if (sprite != 0) {
@@ -1930,6 +1960,8 @@ static void DrawSingleSignal(TileIndex tile, const RailTypeInfo *rti, Track trac
 		sprite += to_underlying(type) * 16 + to_underlying(variant) * 64 + image * 2 + to_underlying(condition) + (type >= SignalType::Path ? 64 : 0);
 	}
 
+	/* Ghosts are drawn solid: the game's see-through drawing only darkens, which can't be seen over grass. The pending
+	 * stretch's white highlight under them says they aren't built yet (round 6 design, 2.3, the fallback). */
 	AddSortableSpriteToDraw(sprite, PAL_NONE, x, y, GetSafeSlopeZ(x, y, track), {{}, {1, 1, BB_HEIGHT_UNDER_BRIDGE}, {}});
 }
 
@@ -2435,8 +2467,14 @@ static void DrawTrackBits(TileInfo *ti, TrackBits track)
 
 static void DrawSignals(TileIndex tile, TrackBits rails, const RailTypeInfo *rti)
 {
+	const MobileGhostSignal *ghost = GetMobileGhostSignal(tile);
+	bool has_signals = HasSignals(tile);
 	auto MAYBE_DRAW_SIGNAL = [&](uint8_t signalbit, SignalOffsets image, uint pos, Track track) {
-		if (IsSignalPresent(tile, signalbit)) DrawSingleSignal(tile, rti, track, GetSingleSignalState(tile, signalbit), image, pos);
+		if (has_signals && IsSignalPresent(tile, signalbit)) {
+			DrawSingleSignal(tile, rti, track, GetSingleSignalState(tile, signalbit), image, pos);
+		} else if (ghost != nullptr && HasBit(ghost->bits, signalbit)) {
+			DrawSingleSignal(tile, rti, track, SignalState::Green, image, pos, ghost);
+		}
 	};
 
 	if (!rails.Test(Track::Y)) {
@@ -2483,7 +2521,7 @@ static void DrawTile_Rail(TileInfo *ti)
 
 		if (HasRailCatenaryDrawn(GetRailType(ti->tile))) DrawRailCatenary(ti);
 
-		if (HasSignals(ti->tile)) DrawSignals(ti->tile, rails, rti);
+		if (HasSignals(ti->tile) || GetMobileGhostSignal(ti->tile) != nullptr) DrawSignals(ti->tile, rails, rti);
 
 		if (IsBridgeAbove(ti->tile)) {
 			if (rails.Any(TRACK_BIT_3WAY_NE)) blocked_pillars.Set(BridgePillarFlag::EdgeNE);
