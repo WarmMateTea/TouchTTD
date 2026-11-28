@@ -29,6 +29,8 @@
 #include "table/string_colours.h"
 #include "table/sprites.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 ControlInputs _input_pressed; ///< Control inputs that are currently pressed.
@@ -478,6 +480,8 @@ static void SetColourRemap(ExtendedTextColour colour)
 	bool raw_colour = colour.flags.Test(ExtendedTextColourFlag::IsPaletteColour);
 
 	_string_colourremap[1] = raw_colour ? to_underlying(colour.colour) : _string_colourmap[to_underlying(colour.colour)].p;
+	/* Skins of the mobile layout: text takes the colour of the surface it is on (never on the map). */
+	if (!raw_colour) MobileSkinRemapText(_string_colourremap[1], colour.colour);
 	_string_colourremap[2] = no_shade ? 0 : 1;
 	_colour_remap_ptr = _string_colourremap;
 }
@@ -501,6 +505,8 @@ static void SetColourRemap(ExtendedTextColour colour)
 static int DrawLayoutLine(const ParagraphLayouter::Line &line, int y, int left, int right, Alignment align, bool underline, bool truncation, ExtendedTextColour default_colour)
 {
 	if (line.CountRuns() == 0) return 0;
+	/* Skins of the mobile layout pick the text colour by what it is drawn on: tell them where it is. */
+	MobileSkinTextAt(left, right, y);
 
 	int w = line.GetWidth();
 	int h = line.GetLeading();

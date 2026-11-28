@@ -2357,6 +2357,9 @@ void NWidgetBackground::Draw(const Window *w)
 {
 	if (this->current_x == 0 || this->current_y == 0) return;
 
+	/* Skins of the mobile layout: what this widget and its children are drawn on. */
+	MobileSkinSurfaceScope surface(this->type == WWT_INSET ? MobileSkinSurface::Inset : MobileSkinSurface::Panel);
+
 	Rect r = this->GetCurrentRect();
 
 	const DrawPixelInfo *dpi = _cur_dpi;
@@ -3031,6 +3034,18 @@ void NWidgetLeaf::Draw(const Window *w)
 	AutoRestoreBackup dpi_backup(_cur_dpi, &new_dpi);
 
 	Rect r = this->GetCurrentRect();
+
+	/* Skins of the mobile layout: what this widget is drawn on. */
+	MobileSkinSurface skin_surface;
+	switch (this->type & WWT_MASK) {
+		case WWT_MATRIX: case WWT_EDITBOX: skin_surface = MobileSkinSurface::Inset; break;
+		case WWT_CAPTION: skin_surface = MobileSkinSurface::Title; break;
+		case WWT_EMPTY: case WWT_LABEL: case WWT_TEXT: skin_surface = MobileSkinSurface::Unknown; break;
+		default: skin_surface = MobileSkinSurface::Button; break;
+	}
+	/* Empty widgets, labels and text keep the surface of what holds them. */
+	std::optional<MobileSkinSurfaceScope> surface;
+	if (skin_surface != MobileSkinSurface::Unknown) surface.emplace(skin_surface);
 
 	bool clicked = this->IsLowered();
 	switch (this->type) {

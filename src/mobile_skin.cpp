@@ -10,6 +10,10 @@
 #include "stdafx.h"
 #include "mobile_skin.h"
 #include "mobile_gui.h"
+#include "palette_func.h"
+#include "settings_type.h"
+#include "gfx_func.h"
+#include "zoom_func.h"
 
 #include "table/strings.h"
 
@@ -69,10 +73,156 @@ static const MobileSkinDesc _mobile_skins[] = {
 };
 static_assert(std::size(_mobile_skins) == to_underlying(MobileSkinId::End));
 
-/** @return The skin in use (Classic until the skins are switched on in Settings). */
+bool _mobile_skin_viewport = false; ///< A viewport (the map) is being drawn: no skin colours there.
+static MobileSkinSurface _mobile_skin_scope = MobileSkinSurface::Unknown; ///< What the widget being drawn is (set by the widget code).
+static MobileSkinSurface _mobile_skin_surface = MobileSkinSurface::Unknown; ///< The surface of the last frame drawn in the scope.
+static Rect _mobile_skin_frame{}; ///< Where the last frame was drawn (screen coordinates); text inside it takes its surface.
+static Point _mobile_skin_text{}; ///< The middle of the text being drawn (screen coordinates).
+
+/**
+ * Tell the skins where the next text is drawn (DrawLayoutLine()).
+ * @param left Left edge.
+ * @param right Right edge.
+ * @param top Top edge.
+ */
+void MobileSkinTextAt(int left, int right, int top)
+{
+	const DrawPixelInfo *dpi = _cur_dpi;
+	if (dpi == nullptr) return;
+	_mobile_skin_text = {(left + right) / 2 + dpi->left, top + GetCharacterHeight(FontSize::Normal) / 2 + dpi->top};
+}
+
+MobileSkinSurfaceScope::MobileSkinSurfaceScope(MobileSkinSurface surface) : previous(_mobile_skin_scope)
+{
+	_mobile_skin_scope = surface;
+	_mobile_skin_surface = surface;
+	_mobile_skin_frame = {};
+}
+
+MobileSkinSurfaceScope::~MobileSkinSurfaceScope()
+{
+	_mobile_skin_scope = this->previous;
+	_mobile_skin_surface = this->previous;
+	_mobile_skin_frame = {};
+}
+
+/** @return The skin in use (Settings › Phone › Interface style). */
 const MobileSkinDesc &GetMobileSkin()
 {
-	return _mobile_skins[to_underlying(MobileSkinId::Classic)];
+	uint8_t id = _settings_client.gui.mobile_skin;
+	if (id >= to_underlying(MobileSkinId::End)) id = 0;
+	return _mobile_skins[id];
+}
+
+/**
+ * The palette colour nearest to a token (UI drawing is palette based, in 8 bpp and 32 bpp alike).
+ * @param c The token.
+ * @return The palette index.
+ */
+static uint8_t TokenIndex(const MobileSkinColour &c)
+{
+	/* Every frame drawn asks: remember the answers (a skin has a few dozen colours). */
+	static std::unordered_map<uint32_t, uint8_t> cache;
+	auto it = cache.find(c.rgb);
+	if (it != cache.end()) return it->second;
+	uint8_t index = GetNearestColourIndex(static_cast<uint8_t>(c.rgb >> 16), static_cast<uint8_t>(c.rgb >> 8), static_cast<uint8_t>(c.rgb));
+	cache[c.rgb] = index;
+	return index;
+}
+
+/**
+ * The surface a frame stands for, from what the widget code set and the frame's colour and flags.
+ * @param colour The widget's colour scheme.
+ * @param flags The frame's flags.
+ * @return The surface.
+ */
+static MobileSkinSurface GetFrameSurface(Colours colour, FrameFlags flags)
+{
+	/* Colours that carry meaning: the primary action, destruction, the banners. */
+	switch (colour) {
+		case Colours::Green: return MobileSkinSurface::Go;
+		case Colours::Red: return MobileSkinSurface::Stop;
+		case Colours::Yellow: return MobileSkinSurface::News;
+		case Colours::LightBlue: case Colours::Blue: return MobileSkinSurface::Tip;
+		default: break;
+	}
+	/* The widget's own kind, not the last frame drawn: a window's DrawWidget() draws many frames in one panel. */
+	MobileSkinSurface s = _mobile_skin_scope;
+	if (s == MobileSkinSurface::Unknown || s == MobileSkinSurface::Panel) {
+		/* Frames drawn by a window's own code: a lowered frame is a well. */
+		s = flags.Test(FrameFlag::Lowered) ? MobileSkinSurface::Inset : MobileSkinSurface::Panel;
+	}
+	if (s == MobileSkinSurface::Button && flags.Test(FrameFlag::Lowered)) s = MobileSkinSurface::Select;
+	return s;
+}
+
+/**
+ * The background token of a surface.
+ * @param t The skin's tokens.
+ * @param s The surface.
+ * @return The token.
+ */
+static const MobileSkinColour &GetSurfaceBackground(const MobileSkinTokens &t, MobileSkinSurface s)
+{
+	switch (s) {
+		case MobileSkinSurface::Button: return t.button_bg;
+		case MobileSkinSurface::Select: return t.select_bg;
+		case MobileSkinSurface::Go: return t.go_bg;
+		case MobileSkinSurface::Stop: return t.stop_bg;
+		case MobileSkinSurface::Inset: return t.inset_bg;
+		case MobileSkinSurface::Title: return t.title_bg;
+		case MobileSkinSurface::News: return t.news_bg;
+		case MobileSkinSurface::Tip: return t.tip_bg;
+		default: return t.panel_bg;
+	}
+}
+
+/**
+ * The text token of a surface.
+ * @param t The skin's tokens.
+ * @param s The surface.
+ * @return The token.
+ */
+static const MobileSkinColour &GetSurfaceText(const MobileSkinTokens &t, MobileSkinSurface s)
+{
+	switch (s) {
+		case MobileSkinSurface::Button: return t.button_text;
+		case MobileSkinSurface::Select: return t.select_text;
+		case MobileSkinSurface::Go: return t.go_text;
+		case MobileSkinSurface::Stop: return t.stop_text;
+		case MobileSkinSurface::Inset: return t.inset_text;
+		case MobileSkinSurface::Title: return t.title_text;
+		case MobileSkinSurface::News: return t.news_text;
+		case MobileSkinSurface::Tip: return t.tip_text;
+		default: return t.text_primary;
+	}
+}
+
+/**
+ * Hook of the text colour (SetColourRemap() in gfx.cpp): on a skin, black, white and grey text takes the colour of the
+ * surface it is drawn on; colours that mean something (red, yellow, green...) stay. The map is never changed.
+ * @param palette_index The palette colour the text would get; replaced when the skin decides.
+ * @param colour The text colour asked for.
+ */
+void MobileSkinRemapText(uint8_t &palette_index, TextColour colour)
+{
+	/* Text drawn outside any widget surface (tooltips draw their own background) keeps its colour. */
+	if (_mobile_skin_viewport || !IsMobileSkinned()) return;
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	/* Text inside the last frame drawn is on that frame; elsewhere it is on the widget itself. */
+	MobileSkinSurface s = _mobile_skin_frame.Contains(_mobile_skin_text) ? _mobile_skin_surface : _mobile_skin_scope;
+	if (s == MobileSkinSurface::Unknown) return;
+	switch (colour) {
+		case TextColour::Black:
+		case TextColour::White:
+			palette_index = TokenIndex(GetSurfaceText(t, s));
+			break;
+		case TextColour::Grey:
+			palette_index = TokenIndex(s == MobileSkinSurface::Button ? t.button_text_disabled : t.text_secondary);
+			break;
+		default:
+			break;
+	}
 }
 
 /** @return Whether the mobile layout draws with a skin other than Classic (skins never apply to the desktop layout). */
@@ -91,10 +241,34 @@ bool IsMobileSkinned()
  * @param flags Lowered (pressed, inset), Darkened, Transparent, BorderOnly.
  * @return \c true when the skin drew it; \c false to draw the classic bevel.
  */
-bool MobileSkinDrawFrame([[maybe_unused]] int left, [[maybe_unused]] int top, [[maybe_unused]] int right, [[maybe_unused]] int bottom, [[maybe_unused]] Colours colour, [[maybe_unused]] FrameFlags flags)
+bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colour, FrameFlags flags)
 {
-	if (!IsMobileSkinned()) return false;
-	return false;
+	if (!IsMobileSkinned() || _mobile_skin_viewport) return false;
+	/* Transparent frames (the classic darkening recolour) stay as they are. */
+	if (flags.Test(FrameFlag::Transparent)) return false;
+
+	const MobileSkinDesc &skin = GetMobileSkin();
+	const MobileSkinTokens &t = skin.colours;
+	MobileSkinSurface s = GetFrameSurface(colour, flags);
+	/* Text drawn inside this frame afterwards takes its colours. */
+	_mobile_skin_surface = s;
+	if (_cur_dpi != nullptr) _mobile_skin_frame = {left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
+
+	Rect r{left, top, right, bottom};
+	if (!flags.Test(FrameFlag::BorderOnly)) GfxFillRect(r, PixelColour{TokenIndex(GetSurfaceBackground(t, s))});
+
+	if (skin.frame == MobileFrameStyle::Flat) return true;
+	/* FlatBorder: a border of 1 GUI pixel in the edge token, and Slate's lighter line along the top inside. */
+	int px = std::max(1, ScaleGUITrad(1));
+	PixelColour edge{TokenIndex(t.panel_edge)};
+	GfxFillRect(r.WithHeight(px), edge);
+	GfxFillRect(r.WithHeight(px, true), edge);
+	GfxFillRect(r.WithWidth(px, false), edge);
+	GfxFillRect(r.WithWidth(px, true), edge);
+	if (t.panel_highlight.alpha != 0 && s == MobileSkinSurface::Panel && r.Height() > 3 * px) {
+		GfxFillRect(r.Shrink(px).WithHeight(px), PixelColour{TokenIndex(t.panel_highlight)});
+	}
+	return true;
 }
 
 /**

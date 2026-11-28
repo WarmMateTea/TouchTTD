@@ -104,6 +104,8 @@
 #include "table/strings.h"
 #include "table/string_colours.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 Point _tile_fract_coords;
@@ -1859,6 +1861,8 @@ static void ViewportDrawStrings(ZoomLevel zoom, const StringSpriteToDrawVector *
 
 void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom)
 {
+	/* The skins of the mobile layout never change the map. */
+	AutoRestoreBackup skin_viewport(_mobile_skin_viewport, true);
 	_vd.dpi.zoom = vp.zoom;
 	int mask = ScaleByZoom(-1, vp.zoom);
 
