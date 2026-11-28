@@ -149,6 +149,8 @@ enum MobileTrainWidgets : WidgetID {
 	WID_MTR_MORE_TIMETABLE, ///< Timetable: the desktop timetable window.
 	WID_MTR_SERVICE, ///< Details: the service interval with - value +.
 	WID_MTR_DETAILS_SCROLL, ///< Scrollbar of the details.
+	WID_MTR_START_DATE, ///< Timetable: the start date dropdown.
+	WID_MTR_CLEAR_TIMETABLE, ///< Timetable: clear all times (asks).
 };
 
 /** Widgets of the mobile train list (#MobileTrainListWindow). */

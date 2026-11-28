@@ -1296,6 +1296,19 @@ STR_MOBILE_TIMETABLE_TRAVEL                                     :Travel {STRING1
 STR_MOBILE_TIMETABLE_TRAVEL_UNSET                               :Travel not set
 STR_MOBILE_TIMETABLE_WAIT                                       :wait {STRING1}
 STR_MOBILE_TIMETABLE_WAIT_UNSET                                 :wait not set
+STR_MOBILE_TIMETABLE_WAIT_CAPS                                  :Wait {STRING1}
+STR_MOBILE_TIMETABLE_WAIT_UNSET_CAPS                            :Wait not set
+STR_MOBILE_TIMETABLE_START_UNSET                                :Start: not set
+STR_MOBILE_TIMETABLE_STARTED                                    :Start: running
+STR_MOBILE_TIMETABLE_START_AT                                   :Start: {DATE_LONG}
+STR_MOBILE_TIMETABLE_START_NOW                                  :Now
+STR_MOBILE_TIMETABLE_START_NEXT_MONTH                           :Next month
+STR_MOBILE_TIMETABLE_START_CHOOSE                               :Choose...
+STR_MOBILE_TIMETABLE_CLEAR                                      :Clear
+STR_MOBILE_TIMETABLE_CLEAR_TITLE                                :Clear the timetable?
+STR_MOBILE_TIMETABLE_CLEAR_TEXT                                 :All travel and wait times of this vehicle are removed.
+STR_MOBILE_TIMETABLE_CLEAR_VERB                                 :Clear
+STR_MOBILE_TIMETABLE_MORE_SHORT                                 :More {RIGHT_ARROW}
 STR_MOBILE_TIMETABLE_NONE                                       :No timetable for this order
 STR_MOBILE_TIMETABLE_AUTOFILL                                   :Autofill: {STRING}
 STR_MOBILE_TIMETABLE_MORE                                       :More timetable options {RIGHT_ARROW}
