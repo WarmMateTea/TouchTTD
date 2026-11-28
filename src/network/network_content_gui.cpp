@@ -121,6 +121,28 @@ static constexpr std::initializer_list<NWidgetPart> _nested_network_content_down
 	EndContainer(),
 };
 
+/** The download window in the mobile layout (round 6 design, 4.3): title, a bar, "x of y", the file, Cancel. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_network_content_download_status_window_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey, WID_MNCD_TITLE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_VERTICAL), SetPIP(0, 8, 0), SetPadding(10),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_NCDS_PROGRESS_BAR), SetFill(1, 0), SetResize(1, 0),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_NCDS_PROGRESS_TEXT), SetFill(1, 0), SetResize(1, 0), SetMinimalSize(200, 0),
+			NWidget(NWID_HORIZONTAL),
+				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NCDS_CANCELOK), SetMinimalSize(100, 40), SetStringTip(STR_BUTTON_CANCEL),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_network_content_download_status_window_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::NetworkStatus, WindowClass::None,
+	WindowDefaultFlag::Modal,
+	_nested_mobile_network_content_download_status_window_widgets
+);
+
 /** Window description for the download window */
 static WindowDesc _network_content_download_status_window_desc(
 	WindowPosition::Center, {}, 0, 0,
@@ -143,8 +165,39 @@ void BaseNetworkContentDownloadStatusWindow::Close([[maybe_unused]] int data)
 	this->Window::Close();
 }
 
+/** @return Whether this window has the mobile layout. */
+bool BaseNetworkContentDownloadStatusWindow::IsMobileDownload() const
+{
+	return this->GetWidget<NWidgetBase>(WID_MNCD_TITLE) != nullptr;
+}
+
+void BaseNetworkContentDownloadStatusWindow::FindWindowPlacementAndResize(int def_width, int def_height, bool allow_resize)
+{
+	if (!this->IsMobileDownload()) {
+		this->Window::FindWindowPlacementAndResize(def_width, def_height, allow_resize);
+		return;
+	}
+	/* Centred and at most 360 wide in landscape; along the bottom of the screen in portrait. */
+	Rect area = GetMobileVisibleMapRect();
+	int margin = ScaleGUITrad(8);
+	bool landscape = IsMobileLandscapeLayout();
+	int width = landscape ? std::min(ScaleGUITrad(360), area.Width() - 2 * margin) : area.Width() - 2 * margin;
+	ResizeWindow(this, std::max(0, width - this->width), 0, false);
+	this->left = landscape ? CentreBounds(area.left, area.right + 1, this->width) : area.left + margin;
+	this->top = landscape ? CentreBounds(area.top, area.bottom + 1, this->height) : area.bottom + 1 - margin - this->height;
+	this->SetDirty();
+}
+
 void BaseNetworkContentDownloadStatusWindow::UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize)
 {
+	if (this->IsMobileDownload()) {
+		switch (widget) {
+			case WID_MNCD_TITLE: size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal)); break;
+			case WID_NCDS_PROGRESS_BAR: size.height = ScaleGUITrad(24); break;
+			case WID_NCDS_PROGRESS_TEXT: size.height = 2 * GetCharacterHeight(FontSize::Normal); break;
+		}
+		return;
+	}
 	switch (widget) {
 		case WID_NCDS_PROGRESS_BAR: {
 			auto max_value = GetParamMaxDigits(8);
@@ -163,6 +216,34 @@ void BaseNetworkContentDownloadStatusWindow::UpdateWidgetSize(WidgetID widget, D
 
 void BaseNetworkContentDownloadStatusWindow::DrawWidget(const Rect &r, WidgetID widget) const
 {
+	if (this->IsMobileDownload()) {
+		switch (widget) {
+			case WID_MNCD_TITLE:
+				DrawMobileTitle(r, GetString(STR_MOBILE_CONTENT_DOWNLOADING));
+				break;
+
+			case WID_NCDS_PROGRESS_BAR: {
+				DrawFrameRect(r, Colours::Grey, {FrameFlag::Lowered});
+				Rect ir = r.Shrink(WidgetDimensions::scaled.bevel);
+				if (this->total_bytes > 0) DrawFrameRect(ir.WithWidth(static_cast<int>((uint64_t)ir.Width() * this->downloaded_bytes / this->total_bytes), _current_text_dir == TD_RTL), Colours::Green, {});
+				break;
+			}
+
+			case WID_NCDS_PROGRESS_TEXT: {
+				int line = GetCharacterHeight(FontSize::Normal);
+				DrawString(r.left, r.right, r.top, GetString(STR_MOBILE_CONTENT_PROGRESS, this->downloaded_bytes, this->total_bytes), TextColour::Black);
+				std::string status;
+				if (this->downloaded_bytes == this->total_bytes) {
+					status = GetString(STR_MOBILE_CONTENT_DOWNLOAD_DONE);
+				} else if (!this->name.empty()) {
+					status = GetString(STR_MOBILE_CONTENT_DOWNLOAD_FILE, this->name, this->downloaded_files, this->total_files);
+				}
+				DrawString(r.left, r.right, r.top + line, status, TextColour::Black);
+				break;
+			}
+		}
+		return;
+	}
 	switch (widget) {
 		case WID_NCDS_PROGRESS_BAR: {
 			/* Draw the % complete with a bar and a text */
@@ -218,7 +299,7 @@ public:
 	 * Create a new download window based on a list of content information
 	 * with flags whether to download them or not.
 	 */
-	NetworkContentDownloadStatusWindow() : BaseNetworkContentDownloadStatusWindow(_network_content_download_status_window_desc)
+	NetworkContentDownloadStatusWindow() : BaseNetworkContentDownloadStatusWindow(IsMobileMenus() ? _mobile_network_content_download_status_window_desc : _network_content_download_status_window_desc)
 	{
 		this->parent = FindWindowById(WindowClass::Network, NetworkWindowNumber::ContentList);
 	}

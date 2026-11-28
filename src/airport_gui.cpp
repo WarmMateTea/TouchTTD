@@ -38,6 +38,7 @@
 #include "widgets/airport_widget.h"
 #include "mobile_toolbar.h"
 #include "mobile_gui.h"
+#include "zoom_func.h"
 
 #include "table/strings.h"
 
@@ -407,6 +408,9 @@ class BuildAirportWindow : public PickerWindowBase {
 	SpriteID preview_sprite{}; ///< Cached airport preview sprite.
 	int line_height = 0;
 	Scrollbar *vscroll = nullptr;
+	bool mobile = false; ///< Mobile layout (round 5 design, 11.3; built in round 6).
+
+	static constexpr int MOBILE_ROW = 48; ///< Height of a mobile row, in GUI pixels at 1x.
 
 	/**
 	 * Build a dropdown list of available airport classes.
@@ -424,13 +428,14 @@ class BuildAirportWindow : public PickerWindowBase {
 	}
 
 public:
-	BuildAirportWindow(WindowDesc &desc, Window *parent) : PickerWindowBase(desc, parent)
+	BuildAirportWindow(WindowDesc &desc, Window *parent, bool mobile = false) : PickerWindowBase(desc, parent), mobile(mobile)
 	{
 		this->CreateNestedTree();
 
 		this->vscroll = this->GetScrollbar(WID_AP_SCROLLBAR);
 		this->vscroll->SetCapacity(5);
 		this->vscroll->SetPosition(0);
+		if (mobile) this->GetWidget<NWidgetStacked>(WID_AP_MOBILE_SEL_HIDDEN)->SetDisplayedPlane(SZSP_HORIZONTAL);
 
 		this->FinishInitNested(TransportType::Air);
 
@@ -473,6 +478,9 @@ public:
 			case WID_AP_CLASS_DROPDOWN:
 				return GetString(AirportClass::Get(_selected_airport_class)->name);
 
+			case WID_AP_MOBILE_COVERAGE:
+				return GetString(STR_MOBILE_AIRPORT_CATCHMENT, _settings_client.gui.station_show_coverage ? STR_CONFIG_SETTING_ON : STR_CONFIG_SETTING_OFF);
+
 			case WID_AP_LAYOUT_NUM:
 				if (_selected_airport_index != -1) {
 					const AirportSpec *as = AirportClass::Get(_selected_airport_class)->GetSpec(_selected_airport_index);
@@ -504,7 +512,18 @@ public:
 				break;
 			}
 
+			case WID_AP_MOBILE_TITLE:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+				break;
+
 			case WID_AP_AIRPORT_LIST: {
+				if (this->mobile) {
+					/* Rows of 48: the name over "size · noise". */
+					this->line_height = ScaleGUITrad(MOBILE_ROW);
+					fill.height = resize.height = this->line_height;
+					size.height = 2 * this->line_height;
+					break;
+				}
 				for (int i = 0; i < NUM_AIRPORTS; i++) {
 					const AirportSpec *as = AirportSpec::Get(i);
 					if (!as->enabled) continue;
@@ -551,10 +570,45 @@ public:
 		}
 	}
 
+	/**
+	 * Draw the mobile list: the name over "w×h · noise n"; the chosen airport highlighted, unavailable ones grey.
+	 * @param r The list.
+	 */
+	void DrawMobileList(const Rect &r) const
+	{
+		int line = GetCharacterHeight(FontSize::Normal);
+		Rect row = r.WithHeight(this->line_height);
+		const auto specs = AirportClass::Get(_selected_airport_class)->Specs();
+		auto [first, last] = this->vscroll->GetVisibleRangeIterators(specs);
+		for (auto it = first; it != last; ++it) {
+			const AirportSpec *as = *it;
+			bool chosen = static_cast<int>(as->index) == _selected_airport_index;
+			if (chosen) GfxFillRect(row.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(Colours::Grey, Shade::Lighter));
+			TextColour tc = as->IsAvailable() ? TextColour::Black : TextColour::Grey;
+			Rect text = row.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+			int y = CentreBounds(row.top, row.bottom, 2 * line);
+			DrawString(text.left, text.right, y, as->name, tc);
+			std::string details = _settings_game.economy.station_noise_level ?
+					GetString(STR_MOBILE_AIRPORT_DETAILS_NOISE, as->size_x, as->size_y, as->noise_level) :
+					GetString(STR_MOBILE_AIRPORT_DETAILS, as->size_x, as->size_y);
+			DrawString(text.left, text.right, y + line, details, tc);
+			GfxFillRect(r.left, row.bottom, r.right, row.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			row = row.Translate(0, this->line_height);
+		}
+	}
+
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		switch (widget) {
+			case WID_AP_MOBILE_TITLE:
+				DrawMobileTitle(r, GetString(STR_MOBILE_AIRPORT_TITLE));
+				break;
+
 			case WID_AP_AIRPORT_LIST: {
+				if (this->mobile) {
+					this->DrawMobileList(r);
+					break;
+				}
 				Rect row = r.WithHeight(this->line_height).Shrink(WidgetDimensions::scaled.bevel);
 				Rect text = r.WithHeight(this->line_height).Shrink(WidgetDimensions::scaled.matrix);
 				const auto specs = AirportClass::Get(_selected_airport_class)->Specs();
@@ -623,8 +677,9 @@ public:
 
 		/* Resize background if the window is too small.
 		 * Never make the window smaller to avoid oscillating if the size change affects the acceptance.
-		 * (This is the case, if making the window bigger moves the mouse into the window.) */
-		if (r.top > bottom) {
+		 * (This is the case, if making the window bigger moves the mouse into the window.)
+		 * The mobile layout's sheet decides its size. */
+		if (r.top > bottom && !this->mobile) {
 			ResizeWindow(this, 0, r.top - bottom, false);
 		}
 	}
@@ -657,14 +712,34 @@ public:
 			this->SetWidgetDisabledState(WID_AP_LAYOUT_DECREASE, _selected_airport_layout == 0);
 			this->SetWidgetDisabledState(WID_AP_LAYOUT_INCREASE, _selected_airport_layout + 1U >= as->layouts.size());
 
+			/* The mobile layout shows the layout row only for an airport with several layouts. */
+			if (this->mobile && this->GetWidget<NWidgetStacked>(WID_AP_MOBILE_SEL_LAYOUT)->SetDisplayedPlane(as->layouts.size() > 1 ? 0 : SZSP_HORIZONTAL)) {
+				this->ReInit();
+				RelocateMobileWindows();
+			}
+
 			int rad = _settings_game.station.modified_catchment ? as->catchment : (uint)CA_UNMODIFIED;
 			if (_settings_client.gui.station_show_coverage) SetTileSelectBigSize(-rad, -rad, 2 * rad, 2 * rad);
 		}
 	}
 
+	void OnResize() override
+	{
+		/* Only the mobile list resizes (the desktop's has a fixed 5 rows and no resize step). */
+		if (this->mobile) this->vscroll->SetCapacityFromWidget(this, WID_AP_AIRPORT_LIST);
+	}
+
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		switch (widget) {
+			case WID_AP_MOBILE_CLOSE:
+				this->Close();
+				break;
+
+			case WID_AP_MOBILE_COVERAGE:
+				this->OnClick(pt, _settings_client.gui.station_show_coverage ? WID_AP_BTN_DONTHILIGHT : WID_AP_BTN_DOHILIGHT, 1);
+				break;
+
 			case WID_AP_CLASS_DROPDOWN:
 				ShowDropDownList(this, BuildAirportClassDropDown(), _selected_airport_class.base(), WID_AP_CLASS_DROPDOWN);
 				break;
@@ -798,9 +873,51 @@ static WindowDesc _build_airport_desc(
 	_nested_build_airport_widgets
 );
 
+/** The airport picker in the mobile layout (round 5 design, 11.3). */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_build_airport_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_AP_MOBILE_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_AP_MOBILE_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_VERTICAL), SetPadding(0, 4, 4, 4), SetPIP(4, 4, 0),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_AP_CLASS_DROPDOWN), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STATION_BUILD_AIRPORT_TOOLTIP),
+			NWidget(NWID_HORIZONTAL),
+				NWidget(WWT_PANEL, Colours::Grey, WID_AP_AIRPORT_LIST), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_AP_SCROLLBAR), SetToolTip(STR_STATION_BUILD_AIRPORT_TOOLTIP), EndContainer(),
+				NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_AP_SCROLLBAR),
+			EndContainer(),
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_AP_MOBILE_SEL_LAYOUT),
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+					NWidget(WWT_PUSHARROWBTN, Colours::Grey, WID_AP_LAYOUT_DECREASE), SetMinimalSize(40, 32), SetArrowWidgetTypeTip(ArrowWidgetType::Decrease),
+					NWidget(WWT_LABEL, Colours::Invalid, WID_AP_LAYOUT_NUM), SetMinimalSize(0, 32), SetResize(1, 0), SetFill(1, 0),
+					NWidget(WWT_PUSHARROWBTN, Colours::Grey, WID_AP_LAYOUT_INCREASE), SetMinimalSize(40, 32), SetArrowWidgetTypeTip(ArrowWidgetType::Increase),
+				EndContainer(),
+			EndContainer(),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_AP_EXTRA_TEXT), SetFill(1, 0), SetResize(1, 0),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_AP_MOBILE_COVERAGE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STATION_BUILD_COVERAGE_AREA_ON_TOOLTIP),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_AP_ACCEPTANCE), SetFill(1, 0), SetResize(1, 0), SetMinimalTextLines(3, WidgetDimensions::unscaled.vsep_normal),
+		EndContainer(),
+	EndContainer(),
+	/* The desktop parts the window code looks up; never shown. */
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_AP_MOBILE_SEL_HIDDEN),
+		NWidget(NWID_VERTICAL),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_AP_AIRPORT_SPRITE),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_AP_BTN_DONTHILIGHT),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_AP_BTN_DOHILIGHT),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_build_airport_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::BuildStation, WindowClass::BuildToolbar,
+	WindowDefaultFlag::Construction,
+	_nested_mobile_build_airport_widgets
+);
+
 static void ShowBuildAirportPicker(Window *parent)
 {
-	Window *w = new BuildAirportWindow(_build_airport_desc, parent);
+	Window *w = IsMobileLayout() ? new BuildAirportWindow(_mobile_build_airport_desc, parent, true) : new BuildAirportWindow(_build_airport_desc, parent);
 	/* The mobile layout shows the picker in the sheet slot, the toolbar's status and Build below it. */
 	if (IsMobileLayout()) MobileShowInSheet(w);
 }

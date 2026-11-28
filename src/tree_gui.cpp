@@ -28,6 +28,9 @@
 
 #include "mobile_gui.h"
 
+#include "widgets/mobile_widget.h"
+#include "strings_func.h"
+
 #include "safeguards.h"
 
 void PlaceTreesRandomly();
@@ -92,6 +95,8 @@ class BuildTreesWindow : public Window
 	int tree_to_plant = -1; ///< Tree number to plant, \c TREE_INVALID for a random tree.
 	PlantingMode mode = PM_NORMAL; ///< Current mode for planting
 
+	static constexpr int MOBILE_TREE_BUTTON = 48; ///< Mobile layout: smallest tree button, in GUI pixels at 1x.
+
 	/**
 	 * Update the GUI and enable/disable planting to reflect selected options.
 	 */
@@ -155,6 +160,18 @@ public:
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
 	{
+		if (widget == WID_MTP_TITLE) {
+			size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+			return;
+		}
+		if (widget >= WID_BT_TYPE_BUTTON_FIRST && widget < WID_MTP_TITLE && this->GetWidget<NWidgetBase>(WID_MTP_TITLE) != nullptr) {
+			/* Mobile layout: at least 48×48, the grid filling the sheet's width. */
+			Dimension d = GetMaxTreeSpriteSize();
+			size.width = std::max<uint>(d.width + padding.width, ScaleGUITrad(MOBILE_TREE_BUTTON));
+			size.height = std::max<uint>(d.height + padding.height + ScaleGUITrad(BUTTON_BOTTOM_OFFSET), ScaleGUITrad(MOBILE_TREE_BUTTON));
+			fill.width = resize.width = 1;
+			return;
+		}
 		if (widget >= WID_BT_TYPE_BUTTON_FIRST) {
 			/* Ensure tree type buttons are sized after the largest tree type */
 			Dimension d = GetMaxTreeSpriteSize();
@@ -165,7 +182,11 @@ public:
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
-		if (widget >= WID_BT_TYPE_BUTTON_FIRST) {
+		if (widget == WID_MTP_TITLE) {
+			DrawMobileTitle(r, GetString(STR_PLANT_TREE_CAPTION));
+			return;
+		}
+		if (widget >= WID_BT_TYPE_BUTTON_FIRST && widget < WID_MTP_TITLE) {
 			const int index = widget - WID_BT_TYPE_BUTTON_FIRST;
 			/* Trees "grow" in the centre on the bottom line of the buttons */
 			DrawSprite(tree_sprites[index].sprite, tree_sprites[index].pal, CentreBounds(r.left, r.right, 0), r.bottom - ScaleGUITrad(BUTTON_BOTTOM_OFFSET));
@@ -175,6 +196,10 @@ public:
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		switch (widget) {
+			case WID_MTP_CLOSE:
+				this->Close();
+				break;
+
 			case WID_BT_TYPE_RANDOM: // tree of random type.
 				this->tree_to_plant = this->tree_to_plant == TREE_INVALID ? -1 : TREE_INVALID;
 				this->UpdateMode();
@@ -204,7 +229,7 @@ public:
 				break;
 
 			default:
-				if (widget >= WID_BT_TYPE_BUTTON_FIRST) {
+				if (widget >= WID_BT_TYPE_BUTTON_FIRST && widget < WID_MTP_TITLE) {
 					const int index = widget - WID_BT_TYPE_BUTTON_FIRST;
 					this->tree_to_plant = this->tree_to_plant == index ? -1 : index;
 					this->UpdateMode();
@@ -311,6 +336,69 @@ static constexpr std::initializer_list<NWidgetPart> _nested_build_trees_widgets 
 	EndContainer(),
 };
 
+/**
+ * Mobile layout: the tree type buttons in rows of 5 that fill the sheet's width.
+ * @copydoc NWidgetFunctionType
+ */
+static std::unique_ptr<NWidgetBase> MakeMobileTreeTypeButtons()
+{
+	const uint8_t type_base = _tree_base_by_landscape[to_underlying(_settings_game.game_creation.landscape)];
+	const uint8_t type_count = _tree_count_by_landscape[to_underlying(_settings_game.game_creation.landscape)];
+	const int num_columns = 5;
+
+	auto vstack = std::make_unique<NWidgetVertical>(NWidContainerFlag::EqualSize);
+	vstack->SetPIP(0, 4, 0);
+	for (int first = 0; first < type_count; first += num_columns) {
+		auto hstack = std::make_unique<NWidgetHorizontal>(NWidContainerFlag::EqualSize);
+		hstack->SetPIP(0, 4, 0);
+		for (int col = 0; col < num_columns; col++) {
+			if (first + col < type_count) {
+				auto button = std::make_unique<NWidgetBackground>(WWT_PANEL, Colours::Grey, WID_BT_TYPE_BUTTON_FIRST + type_base + first + col);
+				button->SetToolTip(STR_PLANT_TREE_TOOLTIP);
+				hstack->Add(std::move(button));
+			} else {
+				/* Keep the last row's buttons as wide as the others. */
+				auto spacer = std::make_unique<NWidgetSpacer>(0, 0);
+				spacer->SetFill(1, 0);
+				spacer->SetResize(1, 0);
+				hstack->Add(std::move(spacer));
+			}
+		}
+		vstack->Add(std::move(hstack));
+	}
+	return vstack;
+}
+
+/** The tree picker in the mobile layout (round 5 design, 11.1): title, a grid of tree types, Random type. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_build_trees_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MTP_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTP_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_VERTICAL), SetPIP(0, 4, 0), SetPadding(4),
+			NWidgetFunction(MakeMobileTreeTypeButtons),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_BT_TYPE_RANDOM), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_TREES_RANDOM_TYPE, STR_TREES_RANDOM_TYPE_TOOLTIP),
+			/* The scenario editor's tools: hidden in a game; the constructor looks them up. */
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_BT_SE_PANE),
+				NWidget(NWID_VERTICAL),
+					NWidget(WWT_TEXTBTN, Colours::Grey, WID_BT_MODE_NORMAL),
+					NWidget(WWT_TEXTBTN, Colours::Grey, WID_BT_MODE_FOREST_SM),
+					NWidget(WWT_TEXTBTN, Colours::Grey, WID_BT_MODE_FOREST_LG),
+					NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_BT_MANY_RANDOM),
+				EndContainer(),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_build_trees_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::BuildTrees, WindowClass::None,
+	WindowDefaultFlag::Construction,
+	_nested_mobile_build_trees_widgets
+);
+
 /** Window definition for the tree building window. */
 static WindowDesc _build_trees_desc(
 	WindowPosition::Automatic, "build_tree", 0, 0,
@@ -322,7 +410,7 @@ static WindowDesc _build_trees_desc(
 void ShowBuildTreesToolbar()
 {
 	if (_game_mode != GameMode::Editor && !Company::IsValidID(_local_company)) return;
-	Window *w = AllocateWindowDescFront<BuildTreesWindow>(_build_trees_desc, 0);
+	Window *w = AllocateWindowDescFront<BuildTreesWindow>(IsMobileLayout() ? _mobile_build_trees_desc : _build_trees_desc, 0);
 	/* The mobile layout shows the picker in the sheet slot, the landscape toolbar's status and Build below it. */
 	if (w != nullptr && IsMobileLayout()) MobileShowInSheet(w);
 }

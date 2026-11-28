@@ -9,7 +9,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | 1 | Round 5 review fixes (§1) | done, headless |
 | 2 | Footprints for pending HQ and industries (§2.4) | done, headless |
 | 3 | Refused-join dialog (§2.2) | done, headless (two clients on a local server) |
-| 4 | Airport and tree pickers, download progress (§4.1–4.3) | |
+| 4 | Airport and tree pickers, download progress (§4.1–4.3) | done, headless |
 | 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | |
 | 6 | Skin hooks + Classic, pixel-identical (§5.3.1) | |
 | 7 | Slate (§5.3.2) | |
@@ -59,3 +59,13 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 
 ### Tips
 - Testing a refusal headless: start `tools/mobile/local_server.sh`, join with one headless client and start a company, stop it, then join with a second run (every `run_headless.sh` run writes a fresh config, hence a new player key) and tap that company.
+
+## 4. Airport and tree pickers, download progress (§4.1–4.3)
+
+### Steps
+- **Airport picker** (`BuildAirportWindow`, `airport_gui.cpp`, `_nested_mobile_build_airport_widgets`, `mobile` flag): title and ✕; class dropdown (32); a list of 48-tall rows, the name over "4×3 tiles" (plus "· noise n" when station noise is on), the chosen one highlighted, unavailable ones grey; the layout row ‹ "Layout 1 of 2" › only for an airport with several layouts (`WID_AP_MOBILE_SEL_LAYOUT`); the NewGRF extra text; "Show catchment area: On/Off" (one toggle driving the desktop's two buttons); Accepts / Supplies. The preview sprite and the desktop's two coverage buttons sit in a hidden selection (`WID_AP_MOBILE_SEL_HIDDEN`). New widgets appended to `AirportPickerWidgets`. The list resizes with the sheet (`OnResize()` only in mobile: the desktop matrix has no resize step), and the acceptance text no longer grows the window in the sheet. `L08`.
+- **Tree picker** (`BuildTreesWindow`, `tree_gui.cpp`, `_nested_mobile_build_trees_widgets`): title and ✕, the tree types as a grid of 5 columns (`MakeMobileTreeTypeButtons()`), each at least 48×48 and filling the sheet's width (spacers keep the last row's buttons the same width), and "Trees of random type". The title/close IDs are in `MobileTreeWidgets` from 1000, far above the type buttons (`WID_BT_TYPE_BUTTON_FIRST + type`). `L07`.
+- **Download progress** (`BaseNetworkContentDownloadStatusWindow`, `network/network_content_gui.cpp`): a mobile desc (`WID_MNCD_TITLE` marks it, `IsMobileDownload()`): "Downloading", a 24-tall bar, "x of y", the file being downloaded or "Download complete", and Cancel (OK when done). Centred and at most 360 wide in landscape; along the bottom in portrait. The bootstrap download (first start without graphics) keeps its desktop window. `L09`, `L10`.
+
+### Findings
+- The catchment toggle works in the picker, but the **pending airport** doesn't show its catchment: the review flow's frozen highlight adds the catchment only for stations (`ShowFrozen()`, `sel.station`). That's item 5 (dock/airport catchment and join).
