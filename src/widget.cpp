@@ -21,6 +21,8 @@
 #include "settings_type.h"
 #include "querystring_gui.h"
 
+#include "mobile_skin.h"
+
 #include "table/sprites.h"
 #include "table/strings.h"
 #include "table/string_colours.h"
@@ -307,6 +309,9 @@ WidgetID GetWidgetFromPos(const Window *w, int x, int y)
  */
 void DrawFrameRect(int left, int top, int right, int bottom, Colours colour, FrameFlags flags)
 {
+	/* The mobile layout's skins draw frames their own way (Classic and the desktop layout fall through). */
+	if (MobileSkinDrawFrame(left, top, right, bottom, colour, flags)) return;
+
 	if (flags.Test(FrameFlag::Transparent)) {
 		GfxFillRect(left, top, right, bottom, PALETTE_TO_TRANSPARENT, FillRectMode::Recolour);
 	} else {

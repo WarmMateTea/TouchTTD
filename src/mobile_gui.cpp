@@ -22,6 +22,7 @@
 #include "mobile_gui.h"
 #include "mobile_company_gui.h"
 #include "mobile_network_gui.h"
+#include "mobile_skin.h"
 #include "gui.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -647,7 +648,7 @@ struct MobileStatusWindow : Window {
 		} else if (_settings_game.difficulty.infinite_money) {
 			DrawString(tr.left, tr.right, top, STR_STATUSBAR_INFINITE_MONEY);
 		} else if (const Company *c = Company::GetIfValid(_local_company); c != nullptr) {
-			DrawString(tr.left, tr.right, top, GetString(STR_JUST_CURRENCY_LONG, c->money), c->money < 0 ? TextColour::Red : TextColour::Yellow);
+			DrawString(tr.left, tr.right, top, GetString(STR_JUST_CURRENCY_LONG, c->money), c->money < 0 ? MobileSkinTextColour(MobileSkinText::Negative, TextColour::Red) : MobileSkinTextColour(MobileSkinText::Money, TextColour::Yellow));
 		}
 	}
 
@@ -1742,7 +1743,8 @@ void RelocateMobileWindows()
 	AutoRestoreBackup busy_guard(busy, true);
 
 	bool landscape = IsLandscape();
-	const int margin = ScaleGUITrad(MOBILE_MARGIN);
+	/* A skin may float the chrome further from the edges (Glass); 0 for Classic. */
+	const int margin = ScaleGUITrad(MOBILE_MARGIN + MobileSkinChromeMargin());
 	UpdateSafeAreaTarget();
 	const Rect safe = GetSafeArea();
 
