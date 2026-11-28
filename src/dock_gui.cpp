@@ -42,9 +42,12 @@
 #include "mobile_gui.h"
 #include "dock_gui.h"
 
+#include "strings_func.h"
+
 #include "safeguards.h"
 
 static void ShowBuildDockStationPicker(Window *parent);
+static void ShowMobileDockStationPicker(Window *parent);
 static void ShowBuildDocksDepotPicker(Window *parent);
 
 static Axis _ship_depot_direction;
@@ -381,6 +384,11 @@ struct MobileDocksToolbarWindow : MobileToolbarWindow {
 
 	WidgetID GetDemolishTool() const override { return WID_DT_DEMOLISH; }
 
+	bool IsPickerOpen() const override
+	{
+		return FindWindowById(WindowClass::BuildStation, TransportType::Water) != nullptr;
+	}
+
 	void Recreate() override
 	{
 		WidgetID tool = _thd.GetCallbackWnd() == this ? this->last_tool : INVALID_WIDGET;
@@ -404,8 +412,11 @@ struct MobileDocksToolbarWindow : MobileToolbarWindow {
 		};
 		for (const auto &[tool, cursor] : tools) {
 			if (tool != widget) continue;
-			HandlePlacePushButton(this, widget, cursor, (widget == WID_DT_CANAL || widget == WID_DT_DEMOLISH) ? HT_RECT | HT_DIAGONAL : HT_RECT);
+			bool on = HandlePlacePushButton(this, widget, cursor, (widget == WID_DT_CANAL || widget == WID_DT_DEMOLISH) ? HT_RECT | HT_DIAGONAL : HT_RECT);
 			this->last_tool = widget;
+			/* The dock has a picker in the sheet: catchment and which station it joins (round 6 design, 4.8). */
+			CloseWindowById(WindowClass::BuildStation, TransportType::Water);
+			if (on && widget == WID_DT_STATION) ShowMobileDockStationPicker(this);
 		}
 		this->UpdateMobileHint();
 		this->UpdateMobileWidgets();
@@ -449,10 +460,13 @@ struct MobileDocksToolbarWindow : MobileToolbarWindow {
 				break;
 
 			case WID_DT_STATION:
-				/* The dock joins an adjacent station of yours, as the desktop's does without a choice. */
+				/* The station chosen in the dock picker; without a choice, an adjacent station of yours, as the desktop's. */
 				MobileBuildTapPending(this, tile, GetSlopeArea(tile, false), [](TileIndex t) {
-					Command<Commands::BuildDock>::Post(STR_ERROR_CAN_T_BUILD_DOCK_HERE, CcBuildDocks, t, StationID::Invalid(), false);
-				}, STR_MOBILE_BUILD_STATUS_DOCK);
+					StationID join = StationID::Invalid();
+					bool adjacent = false;
+					GetMobileStationJoin(join, adjacent);
+					Command<Commands::BuildDock>::Post(STR_ERROR_CAN_T_BUILD_DOCK_HERE, CcBuildDocks, t, join, adjacent);
+				}, STR_MOBILE_BUILD_STATUS_DOCK, _settings_game.station.modified_catchment ? CA_DOCK : CA_UNMODIFIED);
 				break;
 
 			case WID_DT_BUOY:
@@ -493,6 +507,7 @@ struct MobileDocksToolbarWindow : MobileToolbarWindow {
 
 	void OnPlaceObjectAbort() override
 	{
+		CloseWindowById(WindowClass::BuildStation, TransportType::Water);
 		this->RaiseButtons();
 		this->UpdateMobileHint();
 		this->UpdateMobileWidgets();
@@ -634,11 +649,49 @@ Window *ShowBuildDocksScenToolbar()
 }
 
 struct BuildDocksStationWindow : public PickerWindowBase {
+	bool mobile = false; ///< Mobile layout: title, catchment toggle, join, acceptance (round 6 design, 4.8).
+
 public:
-	BuildDocksStationWindow(WindowDesc &desc, Window *parent) : PickerWindowBase(desc, parent)
+	BuildDocksStationWindow(WindowDesc &desc, Window *parent, bool mobile = false) : PickerWindowBase(desc, parent), mobile(mobile)
 	{
-		this->InitNested(TransportType::Water);
+		this->CreateNestedTree();
+		if (mobile) {
+			this->GetWidget<NWidgetStacked>(WID_BDSW_MOBILE_SEL_HIDDEN)->SetDisplayedPlane(SZSP_HORIZONTAL);
+			this->GetWidget<NWidgetStacked>(WID_BDSW_MOBILE_SEL_JOIN)->SetDisplayedPlane(SZSP_HORIZONTAL);
+		}
+		this->FinishInitNested(TransportType::Water);
 		this->LowerWidget(_settings_client.gui.station_show_coverage + WID_BDSW_LT_OFF);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		if (widget == WID_BDSW_MOBILE_TITLE) size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget == WID_BDSW_MOBILE_TITLE) DrawMobileTitle(r, GetString(STR_MOBILE_DOCK_TITLE));
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		switch (widget) {
+			case WID_BDSW_MOBILE_COVERAGE:
+				return GetString(STR_MOBILE_AIRPORT_CATCHMENT, _settings_client.gui.station_show_coverage ? STR_CONFIG_SETTING_ON : STR_CONFIG_SETTING_OFF);
+			case WID_BDSW_MOBILE_JOIN: {
+				StationID shown = GetMobileStationJoinShown();
+				return shown == NEW_STATION ? GetString(STR_MOBILE_STATION_NEW) : GetString(STR_MOBILE_STATION_JOIN, shown);
+			}
+			default:
+				return this->PickerWindowBase::GetWidgetString(widget, stringid);
+		}
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget != WID_BDSW_MOBILE_JOIN) return;
+		OnMobileJoinChosen(index);
+		this->SetDirty();
 	}
 
 	void Close([[maybe_unused]] int data = 0) override
@@ -667,8 +720,9 @@ public:
 		r.top = DrawStationCoverageAreaText(r, SCT_ALL, rad, true);
 		/* Resize background if the window is too small.
 		 * Never make the window smaller to avoid oscillating if the size change affects the acceptance.
-		 * (This is the case, if making the window bigger moves the mouse into the window.) */
-		if (r.top > bottom) {
+		 * (This is the case, if making the window bigger moves the mouse into the window.)
+		 * In the mobile layout the sheet decides its size. */
+		if (r.top > bottom && !this->mobile) {
 			ResizeWindow(this, 0, r.top - bottom, false);
 		}
 	}
@@ -676,6 +730,21 @@ public:
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		switch (widget) {
+			case WID_BDSW_MOBILE_CLOSE:
+				/* Drops the tool too, as the other pickers' ✕. */
+				ResetObjectToPlace();
+				this->Close();
+				break;
+
+			case WID_BDSW_MOBILE_COVERAGE:
+				this->OnClick(pt, _settings_client.gui.station_show_coverage ? WID_BDSW_LT_OFF : WID_BDSW_LT_ON, 1);
+				MobileBuildStationResize(); // Shows or hides the catchment of a pending dock.
+				break;
+
+			case WID_BDSW_MOBILE_JOIN:
+				ShowMobileJoinDropDown(this, widget);
+				break;
+
 			case WID_BDSW_LT_OFF:
 			case WID_BDSW_LT_ON:
 				this->RaiseWidget(_settings_client.gui.station_show_coverage + WID_BDSW_LT_OFF);
@@ -691,6 +760,11 @@ public:
 	void OnRealtimeTick([[maybe_unused]] uint delta_ms) override
 	{
 		CheckRedrawStationCoverage(this);
+		/* Mobile layout: the join row comes and goes with the pending dock's choice of stations. */
+		if (this->mobile && this->GetWidget<NWidgetStacked>(WID_BDSW_MOBILE_SEL_JOIN)->SetDisplayedPlane(GetMobileStationJoinCandidates().empty() ? SZSP_HORIZONTAL : 0)) {
+			this->ReInit();
+			RelocateMobileWindows();
+		}
 	}
 
 	const IntervalTimer<TimerGameCalendar> yearly_interval = {{TimerGameCalendar::Trigger::Year, TimerGameCalendar::Priority::None}, [this](auto) {
@@ -725,6 +799,46 @@ static WindowDesc _build_dock_station_desc(
 	WindowDefaultFlag::Construction,
 	_nested_build_dock_station_widgets
 );
+
+/** The dock picker in the mobile layout: title, catchment toggle, join, Accepts / Supplies. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_build_dock_station_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_BDSW_MOBILE_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_BDSW_MOBILE_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_BDSW_BACKGROUND),
+		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_BDSW_MOBILE_COVERAGE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STATION_BUILD_COVERAGE_AREA_ON_TOOLTIP),
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_BDSW_MOBILE_SEL_JOIN),
+				NWidget(WWT_DROPDOWN, Colours::Grey, WID_BDSW_MOBILE_JOIN), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_STATION_JOIN_TOOLTIP),
+			EndContainer(),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_BDSW_ACCEPTANCE), SetFill(1, 1), SetResize(1, 1), SetMinimalTextLines(2, WidgetDimensions::unscaled.vsep_normal),
+		EndContainer(),
+	EndContainer(),
+	/* The desktop parts the window code looks up; never shown. */
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_BDSW_MOBILE_SEL_HIDDEN),
+		NWidget(NWID_VERTICAL),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_BDSW_LT_OFF),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_BDSW_LT_ON),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_build_dock_station_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::BuildStation, WindowClass::BuildToolbar,
+	WindowDefaultFlag::Construction,
+	_nested_mobile_build_dock_station_widgets
+);
+
+/**
+ * Show the dock picker of the mobile layout in the sheet.
+ * @param parent The water toolbar.
+ */
+static void ShowMobileDockStationPicker(Window *parent)
+{
+	MobileShowInSheet(new BuildDocksStationWindow(_mobile_build_dock_station_desc, parent, true));
+}
 
 static void ShowBuildDockStationPicker(Window *parent)
 {

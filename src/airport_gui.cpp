@@ -263,7 +263,11 @@ static void PostMobileAirport(TileIndex north)
 {
 	if (_selected_airport_index == -1) return;
 	uint8_t airport_type = AirportClass::Get(_selected_airport_class)->GetSpec(_selected_airport_index)->GetIndex();
-	Command<Commands::BuildAirport>::Post(STR_ERROR_CAN_T_BUILD_AIRPORT_HERE, CcBuildAirport, north, airport_type, _selected_airport_layout, StationID::Invalid(), false);
+	/* The station chosen in the picker; without a choice the desktop's default (join the one adjacent station). */
+	StationID join = StationID::Invalid();
+	bool adjacent = false;
+	GetMobileStationJoin(join, adjacent);
+	Command<Commands::BuildAirport>::Post(STR_ERROR_CAN_T_BUILD_AIRPORT_HERE, CcBuildAirport, north, airport_type, _selected_airport_layout, join, adjacent);
 }
 
 /** The airport toolbar of the mobile layout (round 5 design, 11.3). */
@@ -327,7 +331,11 @@ struct MobileAirToolbarWindow : MobileToolbarWindow {
 			case WID_AT_AIRPORT: {
 				/* A tap puts the airport, centred on it, in review. */
 				TileArea area;
-				if (GetMobileAirportArea(tile, area)) MobileBuildTapPending(this, area.tile, area, PostMobileAirport, STR_MOBILE_BUILD_STATUS_AIRPORT);
+				if (GetMobileAirportArea(tile, area)) {
+					const AirportSpec *as = AirportClass::Get(_selected_airport_class)->GetSpec(_selected_airport_index);
+					int rad = _settings_game.station.modified_catchment ? as->catchment : static_cast<int>(CA_UNMODIFIED);
+					MobileBuildTapPending(this, area.tile, area, PostMobileAirport, STR_MOBILE_BUILD_STATUS_AIRPORT, rad);
+				}
 				break;
 			}
 			case WID_AT_DEMOLISH:
@@ -435,7 +443,10 @@ public:
 		this->vscroll = this->GetScrollbar(WID_AP_SCROLLBAR);
 		this->vscroll->SetCapacity(5);
 		this->vscroll->SetPosition(0);
-		if (mobile) this->GetWidget<NWidgetStacked>(WID_AP_MOBILE_SEL_HIDDEN)->SetDisplayedPlane(SZSP_HORIZONTAL);
+		if (mobile) {
+			this->GetWidget<NWidgetStacked>(WID_AP_MOBILE_SEL_HIDDEN)->SetDisplayedPlane(SZSP_HORIZONTAL);
+			this->GetWidget<NWidgetStacked>(WID_AP_MOBILE_SEL_JOIN)->SetDisplayedPlane(SZSP_HORIZONTAL);
+		}
 
 		this->FinishInitNested(TransportType::Air);
 
@@ -480,6 +491,11 @@ public:
 
 			case WID_AP_MOBILE_COVERAGE:
 				return GetString(STR_MOBILE_AIRPORT_CATCHMENT, _settings_client.gui.station_show_coverage ? STR_CONFIG_SETTING_ON : STR_CONFIG_SETTING_OFF);
+
+			case WID_AP_MOBILE_JOIN: {
+				StationID shown = GetMobileStationJoinShown();
+				return shown == NEW_STATION ? GetString(STR_MOBILE_STATION_NEW) : GetString(STR_MOBILE_STATION_JOIN, shown);
+			}
 
 			case WID_AP_LAYOUT_NUM:
 				if (_selected_airport_index != -1) {
@@ -738,6 +754,11 @@ public:
 
 			case WID_AP_MOBILE_COVERAGE:
 				this->OnClick(pt, _settings_client.gui.station_show_coverage ? WID_AP_BTN_DONTHILIGHT : WID_AP_BTN_DOHILIGHT, 1);
+				MobileBuildStationResize(); // Shows or hides the catchment of a pending airport.
+				break;
+
+			case WID_AP_MOBILE_JOIN:
+				ShowMobileJoinDropDown(this, widget);
 				break;
 
 			case WID_AP_CLASS_DROPDOWN:
@@ -811,6 +832,11 @@ public:
 
 	void OnDropdownSelect(WidgetID widget, int index, int) override
 	{
+		if (widget == WID_AP_MOBILE_JOIN) {
+			OnMobileJoinChosen(index);
+			this->SetDirty();
+			return;
+		}
 		if (widget == WID_AP_CLASS_DROPDOWN) {
 			_selected_airport_class = (AirportClassID)index;
 			this->vscroll->SetCount(AirportClass::Get(_selected_airport_class)->GetSpecCount());
@@ -821,6 +847,11 @@ public:
 	void OnRealtimeTick([[maybe_unused]] uint delta_ms) override
 	{
 		CheckRedrawStationCoverage(this);
+		/* Mobile layout: the join row comes and goes with the pending airport's choice of stations. */
+		if (this->mobile && this->GetWidget<NWidgetStacked>(WID_AP_MOBILE_SEL_JOIN)->SetDisplayedPlane(GetMobileStationJoinCandidates().empty() ? SZSP_HORIZONTAL : 0)) {
+			this->ReInit();
+			RelocateMobileWindows();
+		}
 	}
 
 	const IntervalTimer<TimerGameCalendar> yearly_interval = {{TimerGameCalendar::Trigger::Year, TimerGameCalendar::Priority::None}, [this](auto) {
@@ -895,6 +926,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_build_airport
 			EndContainer(),
 			NWidget(WWT_EMPTY, Colours::Invalid, WID_AP_EXTRA_TEXT), SetFill(1, 0), SetResize(1, 0),
 			NWidget(WWT_TEXTBTN, Colours::Grey, WID_AP_MOBILE_COVERAGE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STATION_BUILD_COVERAGE_AREA_ON_TOOLTIP),
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_AP_MOBILE_SEL_JOIN),
+				NWidget(WWT_DROPDOWN, Colours::Grey, WID_AP_MOBILE_JOIN), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_STATION_JOIN_TOOLTIP),
+			EndContainer(),
 			NWidget(WWT_EMPTY, Colours::Invalid, WID_AP_ACCEPTANCE), SetFill(1, 0), SetResize(1, 0), SetMinimalTextLines(3, WidgetDimensions::unscaled.vsep_normal),
 		EndContainer(),
 	EndContainer(),

@@ -54,6 +54,8 @@
 #include "economy_func.h"
 #include "timer/timer.h"
 #include "timer/timer_window.h"
+#include "dropdown_type.h"
+#include "dropdown_func.h"
 #include "network/network.h"
 #include "network/network_func.h"
 
@@ -88,6 +90,7 @@ struct PendingSelection {
 	void (*tap_post)(TileIndex tile) = nullptr; ///< A tapped thing (lock, buoy, dock, aqueduct, airport): posts it at #tap_tile.
 	TileIndex tap_tile = INVALID_TILE; ///< Where the thing was tapped (for an airport: its north tile).
 	StringID tap_label = STR_NULL; ///< Its status text, "Lock · {RAW_STRING}".
+	int tap_catchment = -1; ///< A tapped station part (dock, airport): its catchment radius; -1 for anything else.
 
 	/** @return Whether the selection belongs to the rail toolbar. */
 	bool IsRail() const { return this->cls == WindowClass::BuildToolbar && this->num == TransportType::Rail; }
@@ -363,6 +366,7 @@ static void ReleaseHighlight()
  */
 static int GetStationCatchmentRadius(const PendingSelection &sel)
 {
+	if (sel.tap_catchment >= 0) return sel.tap_catchment;
 	if (!_settings_game.station.modified_catchment) return CA_UNMODIFIED;
 	if (sel.IsRoadStop()) return sel.proc == DDSP_BUILD_BUSSTOP ? CA_BUS : CA_TRUCK;
 	return CA_TRAIN;
@@ -379,7 +383,7 @@ static void ShowFrozen(const PendingSelection &sel)
 	_thd.place_mode = HT_SPECIAL | (sel.place_mode & ~(HT_DRAG_MASK | HT_DIR_MASK));
 	_thd.next_drawstyle = sel.drawstyle;
 	if (sel.tunnel) VpSetPresizeRange(sel.tunnel_start, sel.tunnel_end);
-	if (sel.station && _settings_client.gui.station_show_coverage) {
+	if ((sel.station || sel.tap_catchment >= 0) && _settings_client.gui.station_show_coverage) {
 		int rad = GetStationCatchmentRadius(sel);
 		SetTileSelectBigSize(-rad, -rad, 2 * rad, 2 * rad);
 	} else {
@@ -425,7 +429,7 @@ static void UpdateJoinCandidates()
 {
 	_mb.join_candidates.clear();
 	_mb.join_default = NEW_STATION;
-	if (!_mb.sel.station) return;
+	if (!_mb.sel.station && _mb.sel.tap_catchment < 0) return;
 
 	TileArea ta = _mb.sel.Area();
 	_mb.join_candidates = FindJoinableRailStations(ta, _settings_game.station.distant_join_stations);
@@ -1225,7 +1229,7 @@ bool MobileBuildCanRotate()
  * @param label Its status text, with "{RAW_STRING}" for the cost.
  * @return \c true when it is now in review; \c false to build it at once.
  */
-bool MobileBuildTapPending(Window *w, TileIndex tile, TileArea area, void (*post)(TileIndex tile), StringID label)
+bool MobileBuildTapPending(Window *w, TileIndex tile, TileArea area, void (*post)(TileIndex tile), StringID label, int catchment)
 {
 	if (!IsReviewToolbar(w)) return false;
 
@@ -1242,8 +1246,12 @@ bool MobileBuildTapPending(Window *w, TileIndex tile, TileArea area, void (*post
 	sel.tap_post = post;
 	sel.tap_tile = tile;
 	sel.tap_label = label;
+	sel.tap_catchment = catchment;
 	_mb.sel = sel;
+	_mb.join_choice = StationID::Invalid();
 	ShowFrozen(sel);
+	/* A dock or an airport can join a station near it, like a rail station (round 6 design, 4.8). */
+	UpdateJoinCandidates();
 
 	_mb.estimate = TrySelection(_mb.sel, true);
 	SetState(MobileBuildState::Pending);
@@ -1286,10 +1294,16 @@ void MobileBuildStationResize(uint x, uint y)
 	MobileBuildStationResize();
 }
 
+/** @return Whether a station part is in review: a rail station or road stop footprint, a dock or an airport. */
+static bool IsStationPending()
+{
+	return _mb.state == MobileBuildState::Pending && (_mb.sel.station || _mb.sel.tap_catchment >= 0);
+}
+
 /** Show the station footprint in review again, e.g. after the catchment area was switched on or off. */
 void MobileBuildStationResize()
 {
-	if (!GetMobilePendingStationSize()) return;
+	if (!IsStationPending()) return;
 	ShowFrozen(_mb.sel);
 	UpdateJoinCandidates();
 	_mb.estimate = TrySelection(_mb.sel, true);
@@ -1301,7 +1315,35 @@ void MobileBuildStationResize()
 const std::vector<StationID> &GetMobileStationJoinCandidates()
 {
 	static const std::vector<StationID> none;
-	return GetMobilePendingStationSize() ? _mb.join_candidates : none;
+	return IsStationPending() ? _mb.join_candidates : none;
+}
+
+/**
+ * Open the join dropdown of a picker: the stations the part in review can join, then "New station".
+ * @param w The picker.
+ * @param widget Its join dropdown.
+ */
+void ShowMobileJoinDropDown(Window *w, WidgetID widget)
+{
+	DropDownList list;
+	const std::vector<StationID> &candidates = GetMobileStationJoinCandidates();
+	for (size_t i = 0; i < candidates.size(); i++) {
+		list.push_back(MakeDropDownListStringItem(GetString(STR_MOBILE_STATION_JOIN, candidates[i]), static_cast<int>(i)));
+	}
+	list.push_back(MakeDropDownListStringItem(STR_MOBILE_STATION_NEW, -1));
+	StationID shown = GetMobileStationJoinShown();
+	auto it = std::ranges::find(candidates, shown);
+	ShowDropDownList(w, std::move(list), it == candidates.end() ? -1 : static_cast<int>(it - candidates.begin()), widget);
+}
+
+/**
+ * An entry of a join dropdown (ShowMobileJoinDropDown()) was chosen.
+ * @param index The entry: a candidate, or -1 for a new station.
+ */
+void OnMobileJoinChosen(int index)
+{
+	const std::vector<StationID> &candidates = GetMobileStationJoinCandidates();
+	MobileBuildSetStationJoin(index >= 0 && static_cast<size_t>(index) < candidates.size() ? candidates[index] : NEW_STATION);
 }
 
 /** @return The station the footprint in review joins, or \c NEW_STATION. */
@@ -1316,7 +1358,7 @@ StationID GetMobileStationJoinShown()
  */
 void MobileBuildSetStationJoin(StationID station)
 {
-	if (!GetMobilePendingStationSize()) return;
+	if (!IsStationPending()) return;
 	_mb.join_choice = station;
 	_mb.estimate = TrySelection(_mb.sel, true);
 	SetMobileBuildDirty();
@@ -1330,7 +1372,7 @@ void MobileBuildSetStationJoin(StationID station)
  */
 bool GetMobileStationJoin(StationID &join, bool &adjacent)
 {
-	if (!_mb.sel.station || _mb.join_choice == StationID::Invalid()) return false;
+	if ((!_mb.sel.station && _mb.sel.tap_catchment < 0) || _mb.join_choice == StationID::Invalid()) return false;
 	join = _mb.join_choice;
 	adjacent = true;
 	return true;
