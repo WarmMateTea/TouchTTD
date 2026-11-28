@@ -123,9 +123,12 @@ extern bool _mobile_skin_viewport;
 const MobileSkinDesc &GetMobileSkin();
 void MobileSkinRemapText(uint8_t &palette_index, TextColour colour);
 void MobileSkinTextAt(int left, int right, int top);
+std::string GetMobileSkinFont(FontSize fs);
+void ApplyMobileSkin();
+bool MobileSkinNoTextShadow();
 bool IsMobileSkinned();
 bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colour, FrameFlags flags);
-TextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic);
+ExtendedTextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic);
 SpriteID MobileSkinIcon(SpriteID classic);
 int MobileSkinChromeMargin();
 

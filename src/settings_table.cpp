@@ -57,6 +57,7 @@
 #include "station_base.h"
 #include "aircraft.h"
 #include "aircraft_cmd.h"
+#include "mobile_skin.h"
 
 #include "table/strings.h"
 #include "table/settings.h"

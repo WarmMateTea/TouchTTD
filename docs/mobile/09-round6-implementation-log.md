@@ -13,7 +13,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | done, headless (story pages and docks untested: no game script, no coast) |
 | 6 | Skin hooks + Classic, pixel-identical (§5.3.1) | done, verified pixel-identical headless |
 | 7 | Slate (§5.3.2) | done, headless; Classic re-verified pixel-identical |
-| 8 | Flat, with radius and TTF (§5.3.3) | |
+| 8 | Flat, with radius and TTF (§5.3.3) | done, headless; Classic re-verified |
 | 9 | Glass, with alpha and margin (§5.3.4) | |
 | 10 | Ghost signals (§2.3) | |
 | 11 | Infrastructure, newspaper picture, "Random face" (§4.9–4.12) | |
@@ -128,5 +128,21 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 
 ### Findings
 - **Nearest palette colours aren't the token values**: Slate's `#1E2530` panel comes out a dark blue-grey of the DOS palette (`L-shell`). Exact RGB needs either a 32 bpp fill path for the skin or palette entries of its own; for the designer to judge on the phone.
-- The main menu's Continue keeps its cream second line on the green `go` background: cream isn't a token. Either a `go.text.secondary` token, or that line follows `go.text`.
+- The main menu's Continue kept its cream second line on the green `go` background (cream isn't a token). Fixed in item 8: all decorative colours follow the surface's text token.
 - Classic re-verified after the text hook: the interface regions are pixel-identical to the binary from before the skins.
+
+## 8. Flat (§5.3.3)
+
+### Steps
+- **Rounded corners** (`FillRoundedRect()`, `mobile_skin.cpp`): each of the first and last `radius` rows is inset by the circle; panels and titles take the skin's panel radius, buttons and wells its button radius (Flat 5/5, Glass 8/7). With a border the frame is the edge colour rounded, then the background rounded 1 px inside.
+- **The font**: `media/baseset/Inter-Medium.ttf` (and `Inter-LICENSE.txt`, SIL OFL 1.1), listed in `media/baseset/CMakeLists.txt` with OpenTTD's own TrueType fonts, so it reaches `build/baseset` and the Android assets the same way. `GetFontCacheFontName()` (`fontcache.cpp`) asks `GetMobileSkinFont()` first (unless the player configured a font): the skin's file from the base set directory, for the normal, small and large sizes; monospace keeps its font. Inter **Medium** rather than Regular: it is closest to the weight of the sprite font at phone sizes.
+- **Live switching**: the setting's callback `ApplyMobileSkin()` reloads the fonts and lays everything out again, as the desktop's "use sprite font" toggle does.
+- **Text policy** (§2.5), now in `MobileSkinRemapText()`: red stays meaningful (the skin's `text.negative`, or the surface's text on red and selected surfaces); grey is `text.secondary` (or `button.text.disabled` on buttons); every other colour (black, white, gold, orange, yellow, cream...) is the surface's text token. Money in the status pill comes as a raw palette colour from its token (`MobileSkinTextColour()` returns an `ExtendedTextColour` with `IsPaletteColour`), which the hook leaves alone.
+- **No drop shadows** on skins (`MobileSkinNoTextShadow()`, used by `SetColourRemap()` and `DrawLayoutLine()`): dark text with the desktop's black shadow smudged on Flat's light panels. The map keeps its shadows.
+- **Edit boxes**: `QueryString::DrawEditBox()` no longer fills the well black under a skin; the frame hook has drawn it in `inset.bg`.
+- The setting now offers Classic, Slate and Flat.
+- Screenshots: `screenshots/round6/skins/flat-{L,P}-{shell,towns,rail,menu}.png`, `flat-L-confirm.png` (and Slate retaken with the text policy).
+
+### Findings
+- **The map's labels change font too**: town and station names use the normal font, so with Flat they are in Inter. The design says a skin must not change the map; separate fonts for viewport signs would need a font size of their own. Kept for now; a question for the designer.
+- Scrollbars and the edit box's clear button keep their classic look (they fill with the widget colour's gradient directly, not through `DrawFrameRect()`). Backlog.
