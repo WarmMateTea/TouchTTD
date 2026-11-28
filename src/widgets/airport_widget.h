@@ -35,6 +35,8 @@ enum AirportPickerWidgets : WidgetID {
 	WID_AP_MOBILE_COVERAGE, ///< Mobile layout: show catchment area, on or off.
 	WID_AP_MOBILE_SEL_LAYOUT, ///< Mobile layout: selection showing the layout row when the airport has several.
 	WID_AP_MOBILE_SEL_HIDDEN, ///< Mobile layout: selection hiding the desktop parts the window expects.
+	WID_AP_MOBILE_SEL_JOIN, ///< Mobile layout: selection showing the join row when there is a choice.
+	WID_AP_MOBILE_JOIN, ///< Mobile layout: which station the pending airport joins.
 };
 
 #endif /* WIDGETS_AIRPORT_WIDGET_H */

@@ -1444,6 +1444,7 @@ STR_MOBILE_MP_SEND                                              :Send
 STR_MOBILE_MP_COMPANIES                                         :Companies
 STR_MOBILE_MP_COMPANIES_TOOLTIP                                 :{BLACK}Join another company, start one, or spectate
 STR_MOBILE_NEWS_TITLE                                           :News
+STR_MOBILE_DOCK_TITLE                                           :Dock
 STR_MOBILE_AIRPORT_TITLE                                        :Airport
 STR_MOBILE_AIRPORT_DETAILS                                      :{COMMA}×{COMMA} tiles
 STR_MOBILE_AIRPORT_DETAILS_NOISE                                :{COMMA}×{COMMA} tiles · noise {COMMA}

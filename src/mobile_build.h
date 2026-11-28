@@ -48,7 +48,7 @@ enum class MobileViewportClick : uint8_t {
 bool MobileBuildReviewWanted(const Window *w);
 bool IsMobileSignalConvertOn();
 bool MobileBuildCanRotate();
-bool MobileBuildTapPending(Window *w, TileIndex tile, struct OrthogonalTileArea area, void (*post)(TileIndex tile), StringID label);
+bool MobileBuildTapPending(Window *w, TileIndex tile, struct OrthogonalTileArea area, void (*post)(TileIndex tile), StringID label, int catchment = -1);
 void MobileBuildOnRelease(Window *w);
 void MobileBuildOnSizingUpdate(Window *w);
 MobileViewportClick MobileBuildOnViewportClick(const Viewport &vp, int x, int y);
@@ -66,6 +66,8 @@ const std::vector<StationID> &GetMobileStationJoinCandidates();
 StationID GetMobileStationJoinShown();
 void MobileBuildSetStationJoin(StationID station);
 bool GetMobileStationJoin(StationID &join, bool &adjacent);
+void ShowMobileJoinDropDown(Window *w, WidgetID widget);
+void OnMobileJoinChosen(int index);
 void MobileBuildBridgeResult(bool success, Money cost, TileIndex start, const std::string &error);
 void MobileBuildBridgeListClosed();
 bool MobileBuildMeasurementTooltipsAllowed();

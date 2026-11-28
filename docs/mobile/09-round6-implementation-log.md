@@ -10,7 +10,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | 2 | Footprints for pending HQ and industries (§2.4) | done, headless |
 | 3 | Refused-join dialog (§2.2) | done, headless (two clients on a local server) |
 | 4 | Airport and tree pickers, download progress (§4.1–4.3) | done, headless |
-| 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | timetable done; rest in progress |
+| 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | done, headless (story pages and docks untested: no game script, no coast) |
 | 6 | Skin hooks + Classic, pixel-identical (§5.3.1) | |
 | 7 | Slate (§5.3.2) | |
 | 8 | Flat, with radius and TTF (§5.3.3) | |
@@ -81,3 +81,19 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 ### 5b. Performance rating (§4.5)
 - **`MobilePerformanceWindow`** (`mobile_company_gui.cpp`, widgets `WID_MPR_*`, class `PerformanceDetail`): a row of 32 per criterion: its name and the amount against what is needed ("Loan: £100,000 of £250,000"), the points ("30 / 50") at the end, and a bar under it filled in the **company colour**; the total in a row of its own at the bottom; a company dropdown when there are several companies. Opened by the League's "Performance rating ›" over the list and by `ShowPerformanceRatingDetail()` in the mobile layout. The scores are recalculated on opening and every 2 s (`_score_part` isn't saved). `L12`.
 - The list scrolls by whole rows but resizes by the pixel (capacity = height ÷ row): under the hub's tabs in landscape only 7 of the 9 rows fit, and with a row-sized resize step the window stopped short of the sheet's bottom and the League's own button showed through.
+
+### 5c. Story book (§4.6, round 5 §10.3)
+- **`StoryBookWindow`** (`story_gui.cpp`) gets a mobile desc in the World hub's Story tab: ‹ · the page dropdown · › on top (40 tall), the page filling the sheet with its scrollbar. The window knows its layout by the missing caption (`mobile`). Story buttons are at least 40 tall (`GetPageElementHeight()`), their text centred. An empty book says "No story yet. A game script can write one". A game script's centred book (`ShowStoryBook(..., centered)`) keeps the desktop window. `L14`.
+- Untested with pages: the base game writes none; a game script is needed.
+
+### 5d. Town cargo and industry production graphs (§4.7)
+- A second mobile graph desc (`_nested_mobile_child_graph_widgets`, `graph_gui.cpp`): ‹ and the title (`WID_GRAPH_CAPTION` drawn as a mobile title), the graph, and the cargo chips; no graph dropdown. `ShowTownCargoGraph()` and `ShowIndustryProductionGraph()` put it in the sheet in place of the town or industry window (`MobileShowInfoWindow()`); ‹ (`WID_MGRAPH_BACK`) closes it and reopens that window. All ranges (produced, transported, delivered, waiting) are drawn; toggling them would need a second row of chips (backlog). `L13`.
+
+### 5e. Dock and airport catchment and join (§4.8)
+- **Review flow** (`mobile_build.cpp`): `MobileBuildTapPending()` takes an optional catchment radius; a tapped station part (dock, airport) is a station for the review: its catchment is drawn around the pending footprint when "Show catchment area" is on (`ShowFrozen()`, `GetStationCatchmentRadius()`), and the stations it can join are found as for a rail station (`UpdateJoinCandidates()`; the gate is now `IsStationPending()`). Shared helpers for a picker's join dropdown: `ShowMobileJoinDropDown()`, `OnMobileJoinChosen()`.
+- **Airport**: the radius from the airport spec (or `CA_UNMODIFIED`); `PostMobileAirport()` builds with the join choice (`GetMobileStationJoin()`); the picker has a join row (`WID_AP_MOBILE_SEL_JOIN`, shown while there is a choice, checked every tick) and its catchment toggle refreshes the pending footprint. `L15`.
+- **Dock**: a picker in the sheet now opens with the dock tool (`BuildDocksStationWindow` with a mobile desc: title and ✕, "Show catchment area: On/Off", the join row, Accepts / Supplies; `ShowMobileDockStationPicker()`), closed when another tool is chosen or the tool is dropped; the dock builds with the join choice, `CA_DOCK` catchment.
+
+### Not done (item 5)
+- Range chips for the town and industry graphs.
+- Docks untested headless (the test map has no coast).

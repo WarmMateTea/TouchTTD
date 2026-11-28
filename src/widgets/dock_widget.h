@@ -24,6 +24,12 @@ enum BuildDocksStationWidgets : WidgetID {
 	WID_BDSW_LT_ON,      ///< 'On' button of coverage high light.
 	WID_BDSW_INFO,       ///< 'Coverage highlight' label.
 	WID_BDSW_ACCEPTANCE, ///< Acceptance info.
+	WID_BDSW_MOBILE_TITLE, ///< Mobile layout: title.
+	WID_BDSW_MOBILE_CLOSE, ///< Mobile layout: close (drops the tool).
+	WID_BDSW_MOBILE_COVERAGE, ///< Mobile layout: show catchment area, on or off.
+	WID_BDSW_MOBILE_SEL_JOIN, ///< Mobile layout: selection showing the join row when there is a choice.
+	WID_BDSW_MOBILE_JOIN, ///< Mobile layout: which station the pending dock joins.
+	WID_BDSW_MOBILE_SEL_HIDDEN, ///< Mobile layout: selection hiding the desktop parts the window expects.
 };
 
 /** Widgets of the #BuildDocksToolbarWindow class. */
