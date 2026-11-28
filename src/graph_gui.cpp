@@ -213,6 +213,7 @@ bool IsMobileGraphClass(WindowClass cls)
 }
 
 static void SelectMobileGraph(MobileGraph graph);
+void ShowIndustryViewWindow(IndustryID industry); // industry_gui.cpp, which has no header for it
 
 struct BaseGraphWindow : Window {
 protected:
@@ -905,6 +906,11 @@ public:
 				this->DrawMobileLegend(r);
 				break;
 
+			case WID_GRAPH_CAPTION:
+				/* The mobile title row of the town and industry graphs (the desktop caption draws itself). */
+				if (this->IsMobileGraphLayout()) DrawMobileTitle(r, this->GetWidgetString(WID_GRAPH_CAPTION, STR_NULL));
+				break;
+
 			case WID_GRAPH_RANGE_MATRIX: {
 				uint line_height = GetCharacterHeight(FontSize::Small) + WidgetDimensions::scaled.framerect.Vertical();
 				uint index = 0;
@@ -954,6 +960,16 @@ public:
 			case WID_GRAPH_KEY_BUTTON:
 				ShowGraphLegend();
 				break;
+
+			case WID_MGRAPH_BACK: {
+				/* Back to the town or industry the graph was opened from. */
+				WindowClass cls = this->window_class;
+				WindowNumber num = this->window_number;
+				this->Close();
+				if (cls == WindowClass::TownCargoGraph && Town::IsValidID(num)) ShowTownViewWindow(static_cast<TownID>(num));
+				if (cls == WindowClass::IndustryProductionGraph && Industry::IsValidID(num)) ShowIndustryViewWindow(static_cast<IndustryID>(num));
+				return;
+			}
 
 			case WID_MGRAPH_TYPE: {
 				DropDownList list;
@@ -1209,6 +1225,34 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_graph_widgets
 		EndContainer(),
 	EndContainer(),
 };
+
+/** The town cargo and industry production graphs in the mobile layout: ‹ and the title, the graph, the cargo chips. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_child_graph_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MGRAPH_BACK), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_BACK, STR_TOOLTIP_CLOSE_WINDOW),
+		NWidget(WWT_PANEL, Colours::Grey, WID_GRAPH_CAPTION), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+	EndContainer(),
+	/* No graph dropdown: the selection stays hidden for these classes. */
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MGRAPH_SEL_TYPE),
+		NWidget(WWT_DROPDOWN, Colours::Grey, WID_MGRAPH_TYPE),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_GRAPH_BACKGROUND),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_GRAPH_GRAPH), SetFill(1, 1), SetResize(1, 1),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_MGRAPH_LEGEND), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_GRAPH_LEGEND_TOOLTIP), EndContainer(),
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MGRAPH_SEL_HIDDEN),
+		NWidget(NWID_VERTICAL),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_GRAPH_FOOTER),
+			NWidget(NWID_HORIZONTAL),
+				NWidget(WWT_MATRIX, Colours::Grey, WID_GRAPH_MATRIX), SetResize(0, 1), SetMatrixDataTip(1, 0), SetScrollbar(WID_GRAPH_MATRIX_SCROLLBAR),
+				NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_GRAPH_MATRIX_SCROLLBAR),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_town_cargo_graph_desc(WindowPosition::Manual, {}, 300, 300, WindowClass::TownCargoGraph, WindowClass::None, {}, _nested_mobile_child_graph_widgets);
+static WindowDesc _mobile_industry_production_desc(WindowPosition::Manual, {}, 300, 300, WindowClass::IndustryProductionGraph, WindowClass::None, {}, _nested_mobile_child_graph_widgets);
 
 static WindowDesc _mobile_operating_profit_desc(WindowPosition::Manual, {}, 300, 300, WindowClass::OperatingProfitGraph, WindowClass::None, {}, _nested_mobile_graph_widgets);
 static WindowDesc _mobile_income_graph_desc(WindowPosition::Manual, {}, 300, 300, WindowClass::IncomeGraph, WindowClass::None, {}, _nested_mobile_graph_widgets);
@@ -2195,6 +2239,11 @@ static WindowDesc _industry_production_desc(
 
 void ShowIndustryProductionGraph(WindowNumber window_number)
 {
+	if (IsMobileLayout()) {
+		/* In the sheet, in place of the industry window; ‹ goes back to it. */
+		MobileShowInfoWindow(AllocateWindowDescFront<IndustryProductionGraphWindow>(_mobile_industry_production_desc, window_number));
+		return;
+	}
 	AllocateWindowDescFront<IndustryProductionGraphWindow>(_industry_production_desc, window_number);
 }
 
@@ -2359,6 +2408,11 @@ static WindowDesc _town_cargo_graph_desc(
 
 void ShowTownCargoGraph(WindowNumber window_number)
 {
+	if (IsMobileLayout()) {
+		/* In the sheet, in place of the town window; ‹ goes back to it. */
+		MobileShowInfoWindow(AllocateWindowDescFront<TownCargoGraphWindow>(_mobile_town_cargo_graph_desc, window_number));
+		return;
+	}
 	AllocateWindowDescFront<TownCargoGraphWindow>(_town_cargo_graph_desc, window_number);
 }
 
