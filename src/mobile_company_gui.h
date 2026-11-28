@@ -12,6 +12,16 @@
 
 #include "company_type.h"
 
+#include "dropdown_type.h"
+
 struct Window *ShowMobileFinances(CompanyID company);
+void ShowMobileCompany(CompanyID company);
+void ShowMobileCompanies();
+void ShowMobileLeague();
+
+/* company_gui.cpp */
+DropDownList BuildCompanyColourDropDown(CompanyID company, bool primary);
+void ShowCompanyManagerFaceWindow(struct Window *parent);
+void ShowCompanyInfrastructureWindow(CompanyID company);
 
 #endif /* MOBILE_COMPANY_GUI_H */

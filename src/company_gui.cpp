@@ -623,6 +623,28 @@ constexpr uint8_t GetColourOffset(const Livery &l, bool primary)
 	return to_underlying(primary ? l.colour1 : l.colour2);
 }
 
+/**
+ * The colours for a company's main or second colour, as the desktop livery window lists them; the mobile company
+ * window uses it.
+ * @param company The company.
+ * @param primary The main colour, else the second.
+ * @return The list; other companies' main colours are greyed out for the main colour.
+ */
+DropDownList BuildCompanyColourDropDown(CompanyID company, bool primary)
+{
+	EnumBitSet<Colours, uint16_t, Colours::End> used_colours{};
+	if (primary) {
+		for (const Company *c : Company::Iterate()) {
+			if (c->index != company) used_colours.Set(c->colour);
+		}
+	}
+	DropDownList list;
+	for (Colours colour : EnumRange(Colours::End)) {
+		list.push_back(std::make_unique<DropDownListColourItem<>>(to_underlying(colour), used_colours.Test(colour)));
+	}
+	return list;
+}
+
 /** Company livery colour scheme window. */
 struct SelectCompanyLiveryWindow : public Window {
 private:
@@ -1551,6 +1573,24 @@ static void DoSelectCompanyManagerFace(Window *parent)
 	new SelectCompanyManagerFaceWindow(_select_company_manager_face_desc, parent);
 }
 
+/**
+ * Open the face window of a company window (the mobile company window has no face editor of its own).
+ * @param parent The company window.
+ */
+void ShowCompanyManagerFaceWindow(Window *parent)
+{
+	DoSelectCompanyManagerFace(parent);
+}
+
+/**
+ * Open a company's infrastructure window.
+ * @param company The company.
+ */
+void ShowCompanyInfrastructureWindow(CompanyID company)
+{
+	ShowCompanyInfrastructure(company);
+}
+
 static constexpr std::initializer_list<NWidgetPart> _nested_company_infrastructure_widgets = {
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_CLOSEBOX, Colours::Grey),
@@ -2333,6 +2373,10 @@ static WindowDesc _company_desc(
 void ShowCompany(CompanyID company)
 {
 	if (!Company::IsValidID(company)) return;
+	if (IsMobileLayout()) {
+		ShowMobileCompany(company);
+		return;
+	}
 
 	AllocateWindowDescFront<CompanyWindow>(_company_desc, company);
 }

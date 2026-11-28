@@ -16,7 +16,8 @@ Design input: [`handoffs/10-design-to-impl-round5.md`](handoffs/10-design-to-imp
 | 8. Towns, news and land info | done, headless (land info needs a long press: phone; story book still desktop) |
 | 9. Landscape, water and air | done, headless (locks, docks, buoys, aqueducts untested: no coast in the test area) |
 | 10. Details, timetable, autoreplace, groups | done, headless (landscape and portrait) |
-| 11. Company, league, graphs | next |
+| 11. Company, league, graphs | done, headless (landscape and portrait) |
+| 12. Online content, help, text input | next |
 
 ## Batch 1: fonts, main menu, cells, fixes, leftovers (§2, §3)
 
@@ -231,3 +232,34 @@ Design input: [`handoffs/10-design-to-impl-round5.md`](handoffs/10-design-to-imp
 - Autoreplace is for `ALL_GROUP` only (no per-group replacement), and "when old" only through the company renew toggle.
 - No group colours, sub-groups or "add shared vehicles" in the mobile group manager.
 - Travel times can't be typed (only waits); clearing and the start date are in the desktop timetable ("More timetable options ›").
+
+## Batch 11: Company, colours, league, graphs (§13)
+
+### Steps
+- **Widgets** (`widgets/mobile_widget.h`): `WID_MCL_*` (Companies tab), `WID_MCO_*` (company window), `WID_MLG_*` (League tab), and `WID_MGRAPH_*` numbered from 100 (added to the desktop graph windows, so they must not meet `GraphWidgets`). New `WindowClass::MobileCompanies` at the end of the enum.
+- **Companies tab** (`MobileCompaniesWindow`, `mobile_company_gui.cpp`): a 48-tall row per company (icon, name, "(you)", value), the local company first; a tap opens the company. The hub's tab now opens it instead of the local company's desktop window.
+- **Company window** (`MobileCompanyWindow`, class `Company`; `ShowCompany()` routes to it in the mobile layout and `MobileShowInfoWindow()` puts it over the list):
+  - Title with the company icon; for the own company a ⋯ menu: Rename company / Rename president (`Commands::RenameCompany`, `Commands::RenamePresident`).
+  - The president's face (`DrawCompanyManagerFace()`), president, founded, value; vehicles per type; "Infrastructure ›" (desktop window, `ShowCompanyInfrastructureWindow()` exported from `company_gui.cpp`).
+  - Own company: **Colours** swaps the body for Main colour / Second colour rows, each a dropdown of the desktop's colour items with their squares (`BuildCompanyColourDropDown()`, exported; other companies' main colours greyed) → `Commands::SetCompanyColour(LiveryScheme::Default, primary, colour)`; Done goes back. **Face** opens the desktop face window (`ShowCompanyManagerFaceWindow()`, exported). **Headquarters** places them with a review of its own, as the Fund industry window does: tap → "Build headquarters · £x" (estimate with `CommandResultCapture`) → Build; when they exist it says "Move headquarters · £x" and Build asks first.
+- **League tab** (`MobileLeagueWindow`, class `CompanyLeague`; `ShowPerformanceLeagueTable()` routes to it): rank · icon · company / "title · N points" (`EndGameGetPerformanceTitleFromValue()`), sorted by performance; a tap opens the company; "Performance rating ›" docks the desktop detail window over the list (`MobileDockOverlayInSheet()`). A game script's league table still opens the desktop window (`ShowFirstLeagueTable()`).
+- **Graphs tab** (`graph_gui.cpp`): the six desktop graph windows get a mobile `WindowDesc` (`_nested_mobile_graph_widgets`): a graph dropdown (Operating profit · Income · Cargo delivered · Performance · Company value · Cargo payment rates), the graph filling the sheet, and a legend of chips (company or cargo) that toggle the line. All in `BaseGraphWindow`:
+  - `SetupMobileLayout()` hides a selection holding the desktop parts the graph code looks up (footer, cargo matrix and scrollbar).
+  - `GetMobileLegend()` / `ToggleMobileLegend()` are virtual: companies in `BaseCompanyGraphWindow` (shares `_legend_excluded_companies` with the desktop legend), cargoes in `BaseCargoGraphWindow`.
+  - The legend wraps to the sheet's width (`OnResize()` counts the rows and re-inits when they change, at most 4).
+  - `DrawGraph()` labels every n-th point when the labels don't fit (only in the mobile layout).
+  - Choosing another graph stores it (`_mobile_graph`) and re-opens the hub tab (`MobileReopenHubTab()`); `HubTab` got an optional `matches` so the Graphs tab counts all six classes as its own (`IsMobileGraphClass()`), for the tab highlight and for `OpenSheetContent()` finding the window it opened.
+- Screenshots `L45`–`L51`, `P09`, `P10`.
+
+### Findings
+- **`window_class` is not set until `FinishInitNested()`** (it is copied from the desc in `InitializeData()`): code between `CreateNestedTree()` and `FinishInitNested()` must read `window_desc.cls`. The graph dropdown was hidden for that reason.
+- `Scrollbar::SetCapacityFromWidget()` divides by the widget's resize step: a hidden matrix still needs `SetResize(0, 1)`, or the cargo graph crashes on its first resize (seen with Cargo payment rates).
+- A `WWT_EMPTY` with only `SetMinimalSize` took half the row next to a filling sibling; give it `SetFill(0, 0)` explicitly.
+- No share owners in this OpenTTD version (shares were removed upstream), so the company window has none.
+- The year-end popup (`show_finances`) now switches the Company hub to Finances: while fast-forwarding through year ends a test tapping other tabs loses its place. Turn fast-forward off before testing the hub.
+
+### Not done
+- The face is the desktop size (92×119), not the 64-tall row of the design; the face editor and infrastructure are desktop windows.
+- While placing the headquarters the 2×2 highlight follows the pointer, not the pending tile (on the phone the finger leaves it where it tapped).
+- The town cargo graph and industry production graph keep the desktop layout (they have range and scale matrices).
+- The performance detail window is the desktop one, docked in the sheet.

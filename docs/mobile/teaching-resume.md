@@ -57,6 +57,8 @@ The original path still holds. The new code adds examples that are **closer to y
 - **Sentinel values in one int:** the vehicle window's ⋯ menu (`ShowTitleMenu()` / `OnTitleMenu()` in `mobile_vehicle_gui.cpp`) puts Rename, a heading and every group in one dropdown by giving each entry an int: group ids for the groups, and two constants above any group id for Rename and the heading. Compare with the nested-dropdown version described in the batch 10 log, which failed because one tap picked from both lists.
 - **A re-entrancy guard:** `_opening_sheet_content` in `mobile_gui.cpp`. `ShowCompanyFinances()` asks the hub to open its Finances tab, and the tab opens the window by calling `ShowCompanyFinances()` again; the flag tells the second call to build the window instead of looping.
 
+- **A mobile layout for an existing window family:** `graph_gui.cpp` (batch 11). Instead of new windows, the six graph classes get a second `WindowDesc` with other widgets; the shared base class `BaseGraphWindow` checks whether its window has the mobile widgets (`IsMobileGraphLayout()`) and two virtuals let each subclass fill the legend. A good read on reusing drawing code (`DrawGraph()`) across layouts.
+
 ## Tools you can use while learning
 
 - `tools/mobile/run_headless.sh` and `shot.sh` (see [`00-toolchain.md`](00-toolchain.md)) if you're working on the server without a screen.

@@ -31,6 +31,10 @@
 #include "town.h"
 
 #include "widgets/graph_widget.h"
+#include "widgets/mobile_widget.h"
+#include "mobile_gui.h"
+#include "dropdown_type.h"
+#include "dropdown_func.h"
 
 #include "table/strings.h"
 #include "table/sprites.h"
@@ -168,6 +172,47 @@ struct ValuesInterval {
 /* BASE OF GRAPHS */
 /*****************/
 
+/** The graphs of the mobile layout's Graphs tab, in its dropdown's order. */
+enum class MobileGraph : uint8_t { OperatingProfit, Income, Delivered, Performance, CompanyValue, PaymentRates, End };
+
+static MobileGraph _mobile_graph = MobileGraph::OperatingProfit; ///< The graph the Graphs tab shows.
+
+/** Names of the mobile graphs. */
+static const StringID _mobile_graph_names[] = {
+	STR_MOBILE_GRAPH_OPERATING_PROFIT, STR_MOBILE_GRAPH_INCOME, STR_MOBILE_GRAPH_DELIVERED, STR_MOBILE_GRAPH_PERFORMANCE,
+	STR_MOBILE_GRAPH_COMPANY_VALUE, STR_MOBILE_GRAPH_PAYMENT_RATES,
+};
+
+/**
+ * The mobile graph a window class shows.
+ * @param cls The class.
+ * @return The graph, or MobileGraph::End for another window.
+ */
+static MobileGraph GetMobileGraphOfClass(WindowClass cls)
+{
+	switch (cls) {
+		case WindowClass::OperatingProfitGraph: return MobileGraph::OperatingProfit;
+		case WindowClass::IncomeGraph: return MobileGraph::Income;
+		case WindowClass::DeliveredCargoGraph: return MobileGraph::Delivered;
+		case WindowClass::PerformanceGraph: return MobileGraph::Performance;
+		case WindowClass::CompanyValueGraph: return MobileGraph::CompanyValue;
+		case WindowClass::CargoPaymentRatesGraph: return MobileGraph::PaymentRates;
+		default: return MobileGraph::End;
+	}
+}
+
+/**
+ * Is a window of this class one of the Graphs tab's graphs?
+ * @param cls The class.
+ * @return \c true for the six graphs.
+ */
+bool IsMobileGraphClass(WindowClass cls)
+{
+	return GetMobileGraphOfClass(cls) != MobileGraph::End;
+}
+
+static void SelectMobileGraph(MobileGraph graph);
+
 struct BaseGraphWindow : Window {
 protected:
 	static const int GRAPH_MAX_DATASETS     =  64;
@@ -225,6 +270,101 @@ protected:
 	uint8_t month_increment = 3; ///< month increment between vertical lines. must be divisor of 12.
 
 	bool draw_dates = true; ///< Should we draw months and years on the time axis?
+
+	int mobile_legend_rows = 1; ///< Rows of chips in the mobile legend.
+
+	/** A company or cargo in the mobile legend. */
+	struct MobileLegendChip {
+		std::string text; ///< Its name.
+		PixelColour colour; ///< Its line colour.
+		bool on; ///< Shown in the graph.
+		int id; ///< Passed to ToggleMobileLegend().
+	};
+
+	static constexpr int MOBILE_CHIP_HEIGHT = 32; ///< Height of a legend chip, in GUI pixels at 1x.
+	static constexpr int MOBILE_LEGEND_MAX_ROWS = 4; ///< Rows of chips at most; more are cut off.
+
+	/** @return Whether this window has the mobile layout. */
+	bool IsMobileGraphLayout() const
+	{
+		return this->GetWidget<NWidgetBase>(WID_MGRAPH_LEGEND) != nullptr;
+	}
+
+	/** Mobile layout: hide the desktop parts the graph code needs, and the dropdown outside the Graphs tab. */
+	void SetupMobileLayout()
+	{
+		if (!this->IsMobileGraphLayout()) return;
+		this->GetWidget<NWidgetStacked>(WID_MGRAPH_SEL_HIDDEN)->SetDisplayedPlane(SZSP_HORIZONTAL);
+		this->GetWidget<NWidgetStacked>(WID_MGRAPH_SEL_TYPE)->SetDisplayedPlane(GetMobileGraphOfClass(this->window_desc.cls) == MobileGraph::End ? SZSP_HORIZONTAL : 0); // window_class is set later, in FinishInitNested().
+	}
+
+	/** @return The legend's chips: the companies or cargoes. */
+	virtual std::vector<MobileLegendChip> GetMobileLegend() const { return {}; }
+
+	/**
+	 * Show or hide a legend entry in the graph.
+	 * @param id The chip's id.
+	 */
+	virtual void ToggleMobileLegend([[maybe_unused]] int id) {}
+
+	/**
+	 * Lay the legend's chips out in rows, left to right.
+	 * @param r The legend, inset.
+	 * @param chips The chips.
+	 * @param[out] rows The rows needed.
+	 * @return Each chip's rectangle (cut off past #MOBILE_LEGEND_MAX_ROWS).
+	 */
+	static std::vector<Rect> LayoutMobileLegend(const Rect &r, const std::vector<MobileLegendChip> &chips, int &rows)
+	{
+		std::vector<Rect> rects;
+		int h = ScaleGUITrad(MOBILE_CHIP_HEIGHT);
+		int gap = ScaleGUITrad(4);
+		int swatch = GetCharacterHeight(FontSize::Normal);
+		bool rtl = _current_text_dir == TD_RTL;
+		int x = 0;
+		int row = 0;
+		for (const MobileLegendChip &chip : chips) {
+			int w = std::min<int>(r.Width(), GetStringBoundingBox(chip.text).width + swatch + 3 * ScaleGUITrad(6));
+			if (x > 0 && x + w > r.Width()) {
+				x = 0;
+				row++;
+			}
+			Rect c = rtl ? Rect{r.right - x - w + 1, 0, r.right - x, 0} : Rect{r.left + x, 0, r.left + x + w - 1, 0};
+			c.top = r.top + row * (h + gap);
+			c.bottom = c.top + h - 1;
+			rects.push_back(c);
+			x += w + gap;
+		}
+		rows = chips.empty() ? 1 : row + 1;
+		return rects;
+	}
+
+	/**
+	 * Draw the mobile legend.
+	 * @param r The legend widget.
+	 */
+	void DrawMobileLegend(const Rect &r) const
+	{
+		std::vector<MobileLegendChip> chips = this->GetMobileLegend();
+		int rows;
+		std::vector<Rect> rects = LayoutMobileLegend(r.Shrink(ScaleGUITrad(4)), chips, rows);
+		int line = GetCharacterHeight(FontSize::Normal);
+		bool rtl = _current_text_dir == TD_RTL;
+		for (size_t i = 0; i < chips.size(); i++) {
+			const Rect &c = rects[i];
+			if (c.bottom > r.bottom) break;
+			DrawFrameRect(c, Colours::Grey, chips[i].on ? FrameFlags{FrameFlag::Lowered} : FrameFlags{});
+			Rect in = c.Shrink(ScaleGUITrad(6), 0);
+			Rect swatch = in.WithWidth(line, rtl).WithY(CentreBounds(c.top, c.bottom, line), CentreBounds(c.top, c.bottom, line) + line - 1);
+			if (chips[i].on) {
+				GfxFillRect(swatch, chips[i].colour);
+			} else {
+				DrawFrameRect(swatch, Colours::Grey, FrameFlag::Lowered);
+			}
+			Rect text = in.Indent(line + ScaleGUITrad(6), rtl);
+			DrawString(text.left, text.right, CentreBounds(c.top, c.bottom, line), chips[i].text, chips[i].on ? TextColour::Black : TextColour::Grey);
+		}
+	}
 
 	/**
 	 * These values are used if the graph is being plotted against values
@@ -505,17 +645,27 @@ protected:
 		/* if there are not enough datapoints to fill the graph, align to the right */
 		x += (this->num_vert_lines - this->num_on_x_axis) * x_sep;
 
+		/* A narrow graph (the mobile layout) labels every n-th point, each label as wide as n points. */
+		int label_step = 1;
+		if (this->IsMobileGraphLayout() && x_sep != 0) {
+			int widest = this->draw_dates ? GetStringBoundingBox(GetString(STR_GRAPH_X_LABEL_MONTH, STR_MONTH_ABBREV_SEP)).width : GetStringBoundingBox(GetString(STR_GRAPH_Y_LABEL_NUMBER, GetParamMaxValue((this->num_on_x_axis + 1) * this->x_values_increment, 0, FontSize::Small))).width;
+			label_step = std::max(1, (widest + ScaleGUITrad(4) + std::abs(x_sep) - 1) / std::abs(x_sep));
+		}
+		int label_sep = x_sep * label_step;
+
 		/* Draw x-axis labels and markings for graphs based on financial quarters and years.  */
 		if (this->draw_dates) {
 			TimerGameEconomy::Month mo = this->month;
 			TimerGameEconomy::Year yr = this->year;
 			for (int i = 0; i < this->num_on_x_axis; i++) {
-				if (rtl) {
-					DrawStringMultiLineWithClipping(x + x_sep, x, y, this->height,
+				if (i % label_step != 0) {
+					/* Skipped label. */
+				} else if (rtl) {
+					DrawStringMultiLineWithClipping(x + label_sep, x, y, this->height,
 						GetString(mo == 0 ? STR_GRAPH_X_LABEL_MONTH_YEAR : STR_GRAPH_X_LABEL_MONTH, STR_MONTH_ABBREV_JAN + mo, yr),
 						GRAPH_AXIS_LABEL_COLOUR, AlignmentH::Start);
 				} else {
-					DrawStringMultiLineWithClipping(x, x + x_sep, y, this->height,
+					DrawStringMultiLineWithClipping(x, x + label_sep, y, this->height,
 						GetString(mo == 0 ? STR_GRAPH_X_LABEL_MONTH_YEAR : STR_GRAPH_X_LABEL_MONTH, STR_MONTH_ABBREV_JAN + mo, yr),
 						GRAPH_AXIS_LABEL_COLOUR, AlignmentH::Start);
 				}
@@ -543,10 +693,12 @@ protected:
 			}
 
 			for (int i = 0; i < this->num_on_x_axis; i++) {
-				if (rtl) {
-					DrawString(x + x_sep + 1, x - 1, y, GetString(STR_GRAPH_Y_LABEL_NUMBER, label), GRAPH_AXIS_LABEL_COLOUR, AlignmentH::Centre);
+				if (i % label_step != 0) {
+					/* Skipped label. */
+				} else if (rtl) {
+					DrawString(x + label_sep + 1, x - 1, y, GetString(STR_GRAPH_Y_LABEL_NUMBER, label), GRAPH_AXIS_LABEL_COLOUR, AlignmentH::Centre);
 				} else {
-					DrawString(x + 1, x + x_sep - 1, y, GetString(STR_GRAPH_Y_LABEL_NUMBER, label), GRAPH_AXIS_LABEL_COLOUR, AlignmentH::Centre);
+					DrawString(x + 1, x + label_sep - 1, y, GetString(STR_GRAPH_Y_LABEL_NUMBER, label), GRAPH_AXIS_LABEL_COLOUR, AlignmentH::Centre);
 				}
 
 				label += iterator;
@@ -675,6 +827,13 @@ public:
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
 	{
 		switch (widget) {
+			case WID_MGRAPH_TYPE: {
+				Dimension d{};
+				for (StringID str : _mobile_graph_names) d = maxdim(d, GetStringBoundingBox(str));
+				size.width = std::max(size.width, d.width + padding.width);
+				break;
+			}
+
 			case WID_GRAPH_RANGE_MATRIX:
 				this->UpdateMatrixSize(widget, size, resize, this->ranges | std::views::transform(&GraphRange::label));
 				break;
@@ -683,7 +842,20 @@ public:
 				this->UpdateMatrixSize(widget, size, resize, this->scales | std::views::transform(&GraphScale::label));
 				break;
 
+			case WID_MGRAPH_LEGEND: {
+				int h = ScaleGUITrad(MOBILE_CHIP_HEIGHT);
+				size.height = this->mobile_legend_rows * h + (this->mobile_legend_rows - 1) * ScaleGUITrad(4) + 2 * ScaleGUITrad(4);
+				break;
+			}
+
 			case WID_GRAPH_GRAPH: {
+				if (this->IsMobileGraphLayout()) {
+					/* Drawn to whatever the sheet gives it; the x-axis labels thin out to fit. */
+					size.width = std::max<uint>(size.width, ScaleGUITrad(160));
+					size.height = std::max<uint>(size.height, ScaleGUITrad(100));
+					fill.width = fill.height = resize.width = resize.height = 1;
+					break;
+				}
 				uint x_label_width = 0;
 
 				/* Draw x-axis labels and markings for graphs based on financial quarters and years.  */
@@ -726,6 +898,10 @@ public:
 		switch (widget) {
 			case WID_GRAPH_GRAPH:
 				this->DrawGraph(r);
+				break;
+
+			case WID_MGRAPH_LEGEND:
+				this->DrawMobileLegend(r);
 				break;
 
 			case WID_GRAPH_RANGE_MATRIX: {
@@ -777,6 +953,29 @@ public:
 			case WID_GRAPH_KEY_BUTTON:
 				ShowGraphLegend();
 				break;
+
+			case WID_MGRAPH_TYPE: {
+				DropDownList list;
+				for (MobileGraph g = MobileGraph::OperatingProfit; g != MobileGraph::End; g = static_cast<MobileGraph>(to_underlying(g) + 1)) {
+					list.push_back(MakeDropDownListStringItem(_mobile_graph_names[to_underlying(g)], to_underlying(g)));
+				}
+				ShowDropDownList(this, std::move(list), to_underlying(GetMobileGraphOfClass(this->window_class)), widget);
+				break;
+			}
+
+			case WID_MGRAPH_LEGEND: {
+				std::vector<MobileLegendChip> chips = this->GetMobileLegend();
+				int rows;
+				std::vector<Rect> rects = LayoutMobileLegend(this->GetWidget<NWidgetBase>(widget)->GetCurrentRect().Shrink(ScaleGUITrad(4)), chips, rows);
+				for (size_t i = 0; i < chips.size(); i++) {
+					if (!rects[i].Contains(pt)) continue;
+					SndClickBeep();
+					this->ToggleMobileLegend(chips[i].id);
+					this->SetDirty();
+					break;
+				}
+				break;
+			}
 
 			case WID_GRAPH_RANGE_MATRIX: {
 				int row = GetRowFromWidget(pt.y, widget, 0, GetCharacterHeight(FontSize::Small) + WidgetDimensions::scaled.framerect.Vertical());
@@ -834,6 +1033,35 @@ public:
 		this->UpdateStatistics(false);
 	}
 
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		if (widget == WID_MGRAPH_TYPE) {
+			MobileGraph graph = GetMobileGraphOfClass(this->window_class);
+			return graph == MobileGraph::End ? std::string{} : GetString(_mobile_graph_names[to_underlying(graph)]);
+		}
+		return this->Window::GetWidgetString(widget, stringid);
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget != WID_MGRAPH_TYPE || index == to_underlying(GetMobileGraphOfClass(this->window_class))) return;
+		/* This window is replaced: nothing may touch it after this. */
+		SelectMobileGraph(static_cast<MobileGraph>(index));
+	}
+
+	void OnResize() override
+	{
+		if (!this->IsMobileGraphLayout()) return;
+		/* The legend wraps to the sheet's width: as many rows as its chips need. */
+		int rows;
+		LayoutMobileLegend(this->GetWidget<NWidgetBase>(WID_MGRAPH_LEGEND)->GetCurrentRect().Shrink(ScaleGUITrad(4)), this->GetMobileLegend(), rows);
+		rows = std::min(rows, MOBILE_LEGEND_MAX_ROWS);
+		if (rows != this->mobile_legend_rows) {
+			this->mobile_legend_rows = rows;
+			this->ReInit();
+		}
+	}
+
 	/**
 	 * Some data on this window has become invalid.
 	 * @param data Information about the changed data.
@@ -869,11 +1097,29 @@ public:
 		this->UpdateStatistics(true);
 
 		this->CreateNestedTree();
+		this->SetupMobileLayout();
 
 		auto *wid = this->GetWidget<NWidgetCore>(WID_GRAPH_FOOTER);
 		wid->SetString(TimerGameEconomy::UsingWallclockUnits() ? STR_GRAPH_LAST_72_MINUTES_TIME_LABEL : STR_EMPTY);
 
 		this->FinishInitNested(number);
+	}
+
+	std::vector<MobileLegendChip> GetMobileLegend() const override
+	{
+		std::vector<MobileLegendChip> chips;
+		for (const Company *c : Company::Iterate()) {
+			chips.push_back({GetString(STR_COMPANY_NAME, c->index), GetColourGradient(c->colour, Shade::Lighter), !_legend_excluded_companies.Test(c->index), c->index.base()});
+		}
+		return chips;
+	}
+
+	void ToggleMobileLegend(int id) override
+	{
+		_legend_excluded_companies.Flip(static_cast<CompanyID>(id));
+		/* The desktop legend and the other graphs follow, as with the desktop legend window. */
+		InvalidateWindowData(WindowClass::GraphLegend, 0);
+		this->UpdateStatistics(false);
 	}
 
 	void UpdateStatistics(bool initialize) override
@@ -940,6 +1186,36 @@ public:
 };
 
 
+/** The mobile layout of a graph: which graph, the graph at the sheet's size, the legend as chips. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_graph_widgets = {
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MGRAPH_SEL_TYPE),
+		NWidget(WWT_PANEL, Colours::Grey),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_MGRAPH_TYPE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetPadding(4), SetToolTip(STR_MOBILE_GRAPH_TYPE_TOOLTIP),
+		EndContainer(),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_GRAPH_BACKGROUND),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_GRAPH_GRAPH), SetFill(1, 1), SetResize(1, 1),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_MGRAPH_LEGEND), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_GRAPH_LEGEND_TOOLTIP), EndContainer(),
+	/* The desktop parts the graph code looks up; never shown. */
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MGRAPH_SEL_HIDDEN),
+		NWidget(NWID_VERTICAL),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_GRAPH_FOOTER),
+			NWidget(NWID_HORIZONTAL),
+				NWidget(WWT_MATRIX, Colours::Grey, WID_GRAPH_MATRIX), SetResize(0, 1), SetMatrixDataTip(1, 0), SetScrollbar(WID_GRAPH_MATRIX_SCROLLBAR), /* A resize step: the cargo graph divides by it. */
+				NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_GRAPH_MATRIX_SCROLLBAR),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_operating_profit_desc(WindowPosition::Manual, {}, 300, 300, WindowClass::OperatingProfitGraph, WindowClass::None, {}, _nested_mobile_graph_widgets);
+static WindowDesc _mobile_income_graph_desc(WindowPosition::Manual, {}, 300, 300, WindowClass::IncomeGraph, WindowClass::None, {}, _nested_mobile_graph_widgets);
+static WindowDesc _mobile_delivered_cargo_graph_desc(WindowPosition::Manual, {}, 300, 300, WindowClass::DeliveredCargoGraph, WindowClass::None, {}, _nested_mobile_graph_widgets);
+static WindowDesc _mobile_performance_history_desc(WindowPosition::Manual, {}, 300, 300, WindowClass::PerformanceGraph, WindowClass::None, {}, _nested_mobile_graph_widgets);
+static WindowDesc _mobile_company_value_graph_desc(WindowPosition::Manual, {}, 300, 300, WindowClass::CompanyValueGraph, WindowClass::None, {}, _nested_mobile_graph_widgets);
+static WindowDesc _mobile_cargo_payment_rates_desc(WindowPosition::Manual, {}, 300, 300, WindowClass::CargoPaymentRatesGraph, WindowClass::None, {}, _nested_mobile_graph_widgets);
+
 /********************/
 /* OPERATING PROFIT */
 /********************/
@@ -990,7 +1266,7 @@ static WindowDesc _operating_profit_desc(
 
 void ShowOperatingProfitGraph()
 {
-	AllocateWindowDescFront<OperatingProfitGraphWindow>(_operating_profit_desc, 0);
+	AllocateWindowDescFront<OperatingProfitGraphWindow>(IsMobileLayout() ? _mobile_operating_profit_desc : _operating_profit_desc, 0);
 }
 
 
@@ -1043,7 +1319,7 @@ static WindowDesc _income_graph_desc(
 
 void ShowIncomeGraph()
 {
-	AllocateWindowDescFront<IncomeGraphWindow>(_income_graph_desc, 0);
+	AllocateWindowDescFront<IncomeGraphWindow>(IsMobileLayout() ? _mobile_income_graph_desc : _income_graph_desc, 0);
 }
 
 /*******************/
@@ -1095,7 +1371,7 @@ static WindowDesc _delivered_cargo_graph_desc(
 
 void ShowDeliveredCargoGraph()
 {
-	AllocateWindowDescFront<DeliveredCargoGraphWindow>(_delivered_cargo_graph_desc, 0);
+	AllocateWindowDescFront<DeliveredCargoGraphWindow>(IsMobileLayout() ? _mobile_delivered_cargo_graph_desc : _delivered_cargo_graph_desc, 0);
 }
 
 /***********************/
@@ -1154,7 +1430,7 @@ static WindowDesc _performance_history_desc(
 
 void ShowPerformanceHistoryGraph()
 {
-	AllocateWindowDescFront<PerformanceHistoryGraphWindow>(_performance_history_desc, 0);
+	AllocateWindowDescFront<PerformanceHistoryGraphWindow>(IsMobileLayout() ? _mobile_performance_history_desc : _performance_history_desc, 0);
 }
 
 /*****************/
@@ -1206,7 +1482,7 @@ static WindowDesc _company_value_graph_desc(
 
 void ShowCompanyValueGraph()
 {
-	AllocateWindowDescFront<CompanyValueGraphWindow>(_company_value_graph_desc, 0);
+	AllocateWindowDescFront<CompanyValueGraphWindow>(IsMobileLayout() ? _mobile_company_value_graph_desc : _company_value_graph_desc, 0);
 }
 
 struct BaseCargoGraphWindow : BaseGraphWindow {
@@ -1227,6 +1503,7 @@ struct BaseCargoGraphWindow : BaseGraphWindow {
 
 		this->vscroll = this->GetScrollbar(WID_GRAPH_MATRIX_SCROLLBAR);
 		this->vscroll->SetCount(this->cargo_types.Count());
+		this->SetupMobileLayout();
 
 		auto *wid = this->GetWidget<NWidgetCore>(WID_GRAPH_FOOTER);
 		wid->SetString(TimerGameEconomy::UsingWallclockUnits() ? footer_wallclock : footer_calendar);
@@ -1382,6 +1659,23 @@ struct BaseCargoGraphWindow : BaseGraphWindow {
 	void OnResize() override
 	{
 		this->vscroll->SetCapacityFromWidget(this, WID_GRAPH_MATRIX);
+		this->BaseGraphWindow::OnResize();
+	}
+
+	std::vector<MobileLegendChip> GetMobileLegend() const override
+	{
+		std::vector<MobileLegendChip> chips;
+		for (const CargoSpec *cs : _sorted_cargo_specs) {
+			if (!this->cargo_types.Test(cs->Index())) continue;
+			chips.push_back({GetString(cs->name), cs->legend_colour, !this->GetExcludedCargoTypes().Test(cs->Index()), cs->Index()});
+		}
+		return chips;
+	}
+
+	void ToggleMobileLegend(int id) override
+	{
+		this->GetExcludedCargoTypes().Flip(static_cast<CargoType>(id));
+		this->excluded_data = this->GetExcludedCargoTypes().base();
 	}
 };
 
@@ -1496,7 +1790,7 @@ static WindowDesc _cargo_payment_rates_desc(
 
 void ShowCargoPaymentRates()
 {
-	AllocateWindowDescFront<PaymentRatesGraphWindow>(_cargo_payment_rates_desc, 0);
+	AllocateWindowDescFront<PaymentRatesGraphWindow>(IsMobileLayout() ? _mobile_cargo_payment_rates_desc : _cargo_payment_rates_desc, 0);
 }
 
 /*****************************/
@@ -2125,6 +2419,34 @@ static WindowDesc _performance_rating_detail_desc(
 	{},
 	_nested_performance_rating_detail_widgets
 );
+
+/** Show the graph the mobile Graphs tab shows last. */
+void ShowMobileGraph()
+{
+	switch (_mobile_graph) {
+		case MobileGraph::Income: ShowIncomeGraph(); break;
+		case MobileGraph::Delivered: ShowDeliveredCargoGraph(); break;
+		case MobileGraph::Performance: ShowPerformanceHistoryGraph(); break;
+		case MobileGraph::CompanyValue: ShowCompanyValueGraph(); break;
+		case MobileGraph::PaymentRates: ShowCargoPaymentRates(); break;
+		default: ShowOperatingProfitGraph(); break;
+	}
+}
+
+/**
+ * Switch the Graphs tab to another graph: the tab opens it in place of the current one.
+ * @param graph The graph.
+ */
+static void SelectMobileGraph(MobileGraph graph)
+{
+	_mobile_graph = graph;
+	if (MobileReopenHubTab()) return;
+	/* No hub (shouldn't happen): show it on its own. */
+	for (Window *w : Window::Iterate()) {
+		if (IsMobileGraphClass(w->window_class)) w->Close();
+	}
+	ShowMobileGraph();
+}
 
 void ShowPerformanceRatingDetail()
 {

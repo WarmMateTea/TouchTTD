@@ -19,6 +19,8 @@ void ShowPerformanceHistoryGraph();
 void ShowCompanyValueGraph();
 void ShowCargoPaymentRates();
 void ShowPerformanceRatingDetail();
+void ShowMobileGraph();
+bool IsMobileGraphClass(WindowClass cls);
 void ShowIndustryProductionGraph(WindowNumber window_number);
 void ShowTownCargoGraph(WindowNumber window_number);
 
