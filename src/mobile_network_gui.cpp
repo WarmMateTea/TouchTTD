@@ -49,6 +49,98 @@ struct MobileChatLine {
 static std::deque<MobileChatLine> _mobile_chat; ///< The chat, oldest first.
 static uint _mobile_chat_unread = 0; ///< Lines added while the chat sheet was closed.
 
+/* --- A refused join --- */
+
+/**
+ * Would the server let us into this company? Servers refuse silently when the company keeps an allow list of player
+ * keys and ours isn't on it; the allow list is part of the company, so the client can tell beforehand.
+ * @param company The company.
+ * @return \c true when the server will move us.
+ */
+static bool CanJoinCompany(CompanyID company)
+{
+	if (_network_server) return true;
+	const Company *c = Company::GetIfValid(company);
+	if (c == nullptr || c->allow_any) return true;
+	const NetworkClientInfo *ci = NetworkClientInfo::GetByClientID(_network_own_client_id);
+	return ci != nullptr && c->allow_list.Contains(ci->public_key);
+}
+
+/** "Can't join <company>": watch or start a new company; Back returns to the company list (round 6 §2.2). */
+struct MobileJoinRefusedWindow : Window {
+	CompanyID company; ///< The company that refused.
+
+	MobileJoinRefusedWindow(WindowDesc &desc, CompanyID company) : Window(desc), company(company)
+	{
+		this->InitNested(1);
+	}
+
+	void FindWindowPlacementAndResize([[maybe_unused]] int def_width, [[maybe_unused]] int def_height, [[maybe_unused]] bool allow_resize) override
+	{
+		/* As a confirmation: centred and at most 320 wide in landscape, along the bottom of the map in portrait. */
+		Rect map = GetMobileVisibleMapRect();
+		int margin = ScaleGUITrad(8);
+		bool landscape = IsMobileLandscapeLayout();
+		int width = landscape ? std::min(ScaleGUITrad(320), map.Width() - 2 * margin) : map.Width() - 2 * margin;
+		ResizeWindow(this, std::max(0, width - this->width), 0, false);
+		this->left = landscape ? CentreBounds(map.left, map.right + 1, this->width) : map.left + margin;
+		this->top = landscape ? CentreBounds(map.top, map.bottom + 1, this->height) : map.bottom + 1 - margin - this->height;
+		this->SetDirty();
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		if (widget == WID_MJR_CAPTION) size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+		/* Wrapped to the width the window will get. */
+		if (widget == WID_MJR_TEXT) size.height = GetStringHeight(GetString(STR_MOBILE_MP_JOIN_REFUSED_TEXT), std::max<uint>(size.width, ScaleGUITrad(280)));
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget == WID_MJR_CAPTION) DrawMobileTitle(r, GetString(STR_MOBILE_MP_JOIN_REFUSED_TITLE, this->company));
+		if (widget == WID_MJR_TEXT) DrawStringMultiLine(r, GetString(STR_MOBILE_MP_JOIN_REFUSED_TEXT), TextColour::Black, {AlignmentH::Start, AlignmentV::Top});
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		switch (widget) {
+			case WID_MJR_WATCH:
+				/* Spectate, if we're in a company now; and leave the company list. */
+				if (_local_company != COMPANY_SPECTATOR) NetworkClientRequestMove(COMPANY_SPECTATOR);
+				CloseWindowById(WindowClass::MobileCompanyChoice, 0);
+				this->Close();
+				break;
+			case WID_MJR_NEW:
+				Command<Commands::CompanyControl>::Post(CompanyCtrlAction::New, CompanyID::Invalid(), CompanyRemoveReason::None, _network_own_client_id);
+				CloseWindowById(WindowClass::MobileCompanyChoice, 0);
+				this->Close();
+				break;
+		}
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_join_refused_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey, WID_MJR_CAPTION), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_VERTICAL), SetPIP(0, 10, 0), SetPadding(10),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MJR_TEXT), SetMinimalSize(200, 12), SetFill(1, 0), SetResize(1, 0),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MJR_WATCH), SetMinimalSize(100, 40), SetStringTip(STR_MOBILE_MP_WATCH),
+				NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_MJR_NEW), SetMinimalSize(130, 40), SetStringTip(STR_MOBILE_MP_NEW_COMPANY_VERB),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+};
+
+/* The confirmation's class: Back closes it, as any confirmation. */
+static WindowDesc _mobile_join_refused_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::ConfirmPopupQuery, WindowClass::None,
+	{},
+	_nested_mobile_join_refused_widgets
+);
+
 /* --- Choosing a company --- */
 
 /** Join a company, start a new one, or spectate (§15.3). */
@@ -140,6 +232,11 @@ struct MobileCompanyChoiceWindow : Window {
 		const Row rw = this->rows[index];
 		if (rw.new_company) {
 			Command<Commands::CompanyControl>::Post(CompanyCtrlAction::New, CompanyID::Invalid(), CompanyRemoveReason::None, _network_own_client_id);
+		} else if (rw.company != _local_company && !CanJoinCompany(rw.company)) {
+			/* Asking would be refused without a word: say so, and offer the other ways in. */
+			CloseWindowByClass(WindowClass::ConfirmPopupQuery);
+			new MobileJoinRefusedWindow(_mobile_join_refused_desc, rw.company);
+			return;
 		} else if (rw.company != _local_company) {
 			if (_network_server) {
 				NetworkServerDoMove(ClientID::Server, rw.company);

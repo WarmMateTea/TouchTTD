@@ -262,6 +262,14 @@ enum MobileCompanyChoiceWidgets : WidgetID {
 	WID_MCC_LIST, ///< Companies, New company, Spectate.
 };
 
+/** Widgets of the "Can't join" dialog in multiplayer (round 6 design §2.2). */
+enum MobileJoinRefusedWidgets : WidgetID {
+	WID_MJR_CAPTION, ///< "Can't join <company>".
+	WID_MJR_TEXT, ///< Why, and what to do.
+	WID_MJR_WATCH, ///< Watch (spectate).
+	WID_MJR_NEW, ///< Start a new company.
+};
+
 /** Widgets of the mobile chat sheet (round 5 design, batch 13). */
 enum MobileChatWidgets : WidgetID {
 	WID_MCH_TITLE, ///< Title.

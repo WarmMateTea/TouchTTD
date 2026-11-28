@@ -8,7 +8,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 |---|---|---|
 | 1 | Round 5 review fixes (§1) | done, headless |
 | 2 | Footprints for pending HQ and industries (§2.4) | done, headless |
-| 3 | Refused-join dialog (§2.2) | |
+| 3 | Refused-join dialog (§2.2) | done, headless (two clients on a local server) |
 | 4 | Airport and tree pickers, download progress (§4.1–4.3) | |
 | 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | |
 | 6 | Skin hooks + Classic, pixel-identical (§5.3.1) | |
@@ -50,3 +50,12 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 ### Findings
 - Every exit from a pending placement must clear the frozen highlight: nothing else resets `_thd.freeze`, and a stuck one stops all tile highlighting.
 - The industry estimate (`CommandResultCapture` in test mode) passes when the company can't afford it; only the real build says "not enough cash". The status line shows the cost, so the player sees why, but a check against the bank balance would warn earlier (backlog).
+
+## 3. Refused-join dialog (§2.2)
+
+### Steps
+- **Predicting the refusal** (`CanJoinCompany()`, `mobile_network_gui.cpp`): the server refuses a move silently (`ReceiveClientMove()` only logs "Wrong public key") when the company keeps an allow list without our key. The allow list is part of the company, so the client checks it against its own key (`NetworkClientInfo::GetByClientID(_network_own_client_id)->public_key`) before asking. A server's own player is never refused.
+- **The dialog** (`MobileJoinRefusedWindow`, widgets `WID_MJR_*`): the confirmation pattern, not destructive (grey title): "Can't join <company>", the explanation, **Watch** (spectate if in a company; closes the company list) and a green **New company**. It uses the confirmation's window class, so Back closes it and the company list stays open, still connected. `L06`.
+
+### Tips
+- Testing a refusal headless: start `tools/mobile/local_server.sh`, join with one headless client and start a company, stop it, then join with a second run (every `run_headless.sh` run writes a fresh config, hence a new player key) and tap that company.
