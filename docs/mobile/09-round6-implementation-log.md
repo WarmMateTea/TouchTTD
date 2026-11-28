@@ -11,7 +11,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | 3 | Refused-join dialog (§2.2) | done, headless (two clients on a local server) |
 | 4 | Airport and tree pickers, download progress (§4.1–4.3) | done, headless |
 | 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | done, headless (story pages and docks untested: no game script, no coast) |
-| 6 | Skin hooks + Classic, pixel-identical (§5.3.1) | |
+| 6 | Skin hooks + Classic, pixel-identical (§5.3.1) | done, verified pixel-identical headless |
 | 7 | Slate (§5.3.2) | |
 | 8 | Flat, with radius and TTF (§5.3.3) | |
 | 9 | Glass, with alpha and margin (§5.3.4) | |
@@ -97,3 +97,18 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 ### Not done (item 5)
 - Range chips for the town and industry graphs.
 - Docks untested headless (the test map has no coast).
+
+## 6. Skin hooks, Classic pixel-identical (§5.3.1)
+
+### Steps
+- **`src/mobile_skin.cpp`, `mobile_skin.h`** (new): `MobileSkinDesc` (§5.1): the colour tokens of §5.2 (`MobileSkinTokens`, 24-bit RGB plus alpha), frame style (Bevel / FlatBorder / Flat), corner radius (panels and buttons), chrome margin, a TrueType font file, mono icons. The table holds Classic, Slate, Flat and Glass with the designer's values; Classic's tokens are unused (it draws as today). `GetMobileSkin()` returns Classic until the setting exists (item 7).
+- **Hooks**, each returning the classic result for Classic and for the desktop layout (`IsMobileSkinned()` is false there):
+  - `MobileSkinDrawFrame()` at the top of `DrawFrameRect()` (`widget.cpp`): panels, buttons (raised, lowered, disabled) and insets/edit boxes all go through that one function, told apart by `FrameFlags`;
+  - `MobileSkinTextColour(meaning, classic)`: text colours by meaning (`MobileSkinText`); first used for the money in the status pill;
+  - `MobileSkinIcon(classic)`: the icon lookup;
+  - `MobileSkinChromeMargin()`: added to the margin of the layout pass (`RelocateMobileWindows()`).
+- **Verified pixel-identical**: `tools/mobile/skin_screenshots.sh` takes the same three scenes (paused game with the World hub's Towns tab; the rail toolbar with a pending track; portrait with the Company hub) with a given binary. The binary from before the hooks and the new one differ only on the map (animated smoke and water, also between two runs of the same binary), at the cursor, and in the "World population" figure (the game ran a few ticks longer before the pause); every frame, button, inset and text of the interface is identical.
+
+### Tips
+- Running an **older binary** for a comparison: it needs the language file it was built with (a changed `english.txt` gives "No available language packs"). Make a directory with links to the build's `ai`, `baseset`, `game`, `media`, `bin`, copy the old binary in as `openttd`, and generate its `lang/english.lng` from the old `english.txt` with `build/src/strgen/strgen -s <dir with english.txt> -d <dir>/lang <english.txt>`. A binary copied anywhere without its data starts to a black screen.
+- Headless screenshots of a paused game are deterministic in the interface but not on the map (animations run while paused); compare UI regions with `compare -metric AE` on crops.

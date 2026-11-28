@@ -58,4 +58,5 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 - `tools/mobile/`: headless run and screenshot scripts
 - `src/os/android/android_bridge.cpp`: calls from the game into the Android activity (JNI)
 - `os/android/`: Android build (`build.sh`, vcpkg manifest and triplet, Gradle project from SDL3's template)
+- `src/mobile_skin.cpp`, `src/mobile_skin.h`: skins of the mobile layout (token table, drawing hooks), round 6
 - `src/mobile_network_gui.cpp`: multiplayer in the mobile layout (company choice, chat button and sheet), round 5 batch 13.

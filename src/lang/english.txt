@@ -1454,6 +1454,10 @@ STR_MOBILE_CONTENT_PROGRESS                                     :{BYTES} of {BYT
 STR_MOBILE_CONTENT_DOWNLOAD_FILE                                :{RAW_STRING} ({COMMA} of {COMMA})
 STR_MOBILE_CONTENT_DOWNLOAD_DONE                                :Download complete
 STR_MOBILE_STORY_EMPTY                                          :No story yet. A game script can write one
+STR_MOBILE_SKIN_CLASSIC                                         :Classic
+STR_MOBILE_SKIN_SLATE                                           :Slate
+STR_MOBILE_SKIN_FLAT                                            :Flat
+STR_MOBILE_SKIN_GLASS                                           :Glass
 STR_MOBILE_REFIT_TITLE                                          :Refit {RAW_STRING}
 STR_MOBILE_REFIT_WHOLE_TRAIN                                    :Whole train
 STR_MOBILE_REFIT_ONLY_THIS                                      :Only this vehicle

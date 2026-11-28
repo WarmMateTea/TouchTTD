@@ -280,6 +280,8 @@ add_files(
     mobile_build.h
     mobile_company_gui.cpp
     mobile_network_gui.cpp
+    mobile_skin.cpp
+    mobile_skin.h
     mobile_network_gui.h
     mobile_company_gui.h
     mobile_gui.cpp

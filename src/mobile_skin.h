@@ -1,0 +1,107 @@
+/*
+ * This file is part of OpenTTD.
+ * OpenTTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenTTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenTTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/**
+ * @file mobile_skin.h Skins of the mobile layout (round 6 design, section 5): a table of colour tokens plus a few drawing
+ * hooks. Classic is today's drawing; the hooks return the classic result for it, and on the desktop layout.
+ */
+
+#ifndef MOBILE_SKIN_H
+#define MOBILE_SKIN_H
+
+#include "gfx_type.h"
+#include "strings_type.h"
+#include "window_gui.h"
+
+/** The skins, in the order of the setting. */
+enum class MobileSkinId : uint8_t {
+	Classic, ///< Today's drawing and colours; the default.
+	Slate, ///< Dark, flat with a 1 px border.
+	Flat, ///< Light, flat, rounded.
+	Glass, ///< Dark, translucent over the map, rounded.
+	End,
+};
+
+/** How frames (panels, buttons, insets) are drawn. */
+enum class MobileFrameStyle : uint8_t {
+	Bevel, ///< The classic bevel.
+	FlatBorder, ///< Flat, with a 1 px border.
+	Flat, ///< Flat, no border.
+};
+
+/** A colour of the token table: 24-bit RGB and an alpha (255 opaque). */
+struct MobileSkinColour {
+	uint32_t rgb = 0; ///< 0xRRGGBB.
+	uint8_t alpha = 255; ///< 255 is opaque.
+};
+
+/** What a text colour means; a skin maps each to a token (round 6 design, 5.2). */
+enum class MobileSkinText : uint8_t {
+	Primary, ///< Running text on panels.
+	Secondary, ///< Second lines, hints.
+	Money, ///< Money in the status pill.
+	Negative, ///< Negative money, red percentages.
+	Warning, ///< Warning status lines and errors.
+	Button, ///< Button labels.
+	ButtonDisabled, ///< Disabled button labels.
+	Title, ///< Sheet title bars.
+};
+
+/** The colour tokens of a skin (round 6 design, table 5.2). */
+struct MobileSkinTokens {
+	MobileSkinColour panel_bg; ///< Sheet, bar and dock background.
+	MobileSkinColour panel_bar_bg; ///< Button-only bars (Glass is more transparent there).
+	MobileSkinColour panel_edge; ///< Outer border of flat styles.
+	MobileSkinColour panel_highlight; ///< 1 px inner top line (Slate).
+	MobileSkinColour title_bg; ///< Sheet title bars.
+	MobileSkinColour title_text;
+	MobileSkinColour button_bg; ///< Button face.
+	MobileSkinColour button_bg_pressed; ///< Lowered or held.
+	MobileSkinColour button_text; ///< Button label and icon tint.
+	MobileSkinColour button_text_disabled;
+	MobileSkinColour select_bg; ///< Active tool, chosen tab or option.
+	MobileSkinColour select_text;
+	MobileSkinColour go_bg; ///< Build, Start, Continue: the primary action.
+	MobileSkinColour go_text;
+	MobileSkinColour stop_bg; ///< Remove, Demolish, Stop, Quit: destructive.
+	MobileSkinColour stop_text;
+	MobileSkinColour text_primary; ///< Running text on panels.
+	MobileSkinColour text_secondary; ///< Second lines, hints.
+	MobileSkinColour text_money; ///< Money in the pill.
+	MobileSkinColour text_negative; ///< Negative money.
+	MobileSkinColour text_warning; ///< Warning lines.
+	MobileSkinColour inset_bg; ///< Status line, edit boxes, list wells.
+	MobileSkinColour inset_text;
+	MobileSkinColour news_bg; ///< News banner.
+	MobileSkinColour news_text;
+	MobileSkinColour error_bg; ///< Error banner.
+	MobileSkinColour error_text;
+	MobileSkinColour tip_bg; ///< First-run tips.
+	MobileSkinColour tip_text;
+};
+
+/** A skin: colour tokens and the few drawing choices a skin may make (round 6 design, 5.1). */
+struct MobileSkinDesc {
+	MobileSkinId id; ///< Which skin.
+	StringID name; ///< Its name in Settings.
+	MobileSkinTokens colours; ///< The colours; unused for Classic.
+	MobileFrameStyle frame; ///< How frames are drawn.
+	uint8_t radius; ///< Corner radius of panels, GUI pixels at 1x.
+	uint8_t button_radius; ///< Corner radius of buttons, GUI pixels at 1x.
+	uint8_t chrome_margin; ///< Extra gap around floating chrome, GUI pixels at 1x (Glass).
+	const char *font; ///< TrueType font file for the skin, or nullptr for the sprite font.
+	bool mono_icons; ///< Mono icon sheet tinted with button_text (until it exists, classic sprites).
+};
+
+const MobileSkinDesc &GetMobileSkin();
+bool IsMobileSkinned();
+bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colour, FrameFlags flags);
+TextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic);
+SpriteID MobileSkinIcon(SpriteID classic);
+int MobileSkinChromeMargin();
+
+#endif /* MOBILE_SKIN_H */
