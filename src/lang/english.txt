@@ -1414,6 +1414,10 @@ STR_MOBILE_MP_CHOOSE_COMPANY                                    :Choose a compan
 STR_MOBILE_MP_PLAYERS                                           :{COMMA} player{P "" s}
 STR_MOBILE_MP_NEW_COMPANY                                       :+ New company
 STR_MOBILE_MP_SPECTATE                                          :Spectate
+STR_MOBILE_MP_JOIN_REFUSED_TITLE                                :Can't join {COMPANY}
+STR_MOBILE_MP_JOIN_REFUSED_TEXT                                 :This server only lets approved players into this company. Ask its owner to add you, or start your own.
+STR_MOBILE_MP_WATCH                                             :Watch
+STR_MOBILE_MP_NEW_COMPANY_VERB                                  :New company
 STR_MOBILE_MP_CHAT                                              :Chat
 STR_MOBILE_MP_CHAT_UNREAD                                       :Chat {COMMA}
 STR_MOBILE_MP_CHAT_TOOLTIP                                      :{BLACK}Chat with the other players
