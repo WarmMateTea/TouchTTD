@@ -49,6 +49,8 @@
 #include "core/string_consumer.hpp"
 #include "timetable.h"
 #include "timetable_cmd.h"
+#include "date_gui.h"
+#include "timer/timer_game_tick.h"
 #include "group.h"
 #include "group_cmd.h"
 #include "autoreplace_func.h"
@@ -1266,8 +1268,13 @@ static WindowDesc _mobile_stops_bar_desc(
 struct MobileTrainWindow : Window {
 	bool details = false; ///< Showing the Details tab.
 	bool timetable = false; ///< Showing the Timetable tab.
-	VehicleOrderID timetable_order = 0; ///< Order whose wait time is being typed.
-	bool querying_wait = false; ///< The text query is a wait time, not a name.
+	VehicleOrderID timetable_order = 0; ///< Order whose travel or wait time is being typed.
+	ModifyTimetableFlags timetable_mtf = MTF_WAIT_TIME; ///< Which time is being typed: travel or wait.
+	bool querying_wait = false; ///< The text query is a timetable time, not a name.
+	bool querying_start = false; ///< The text query is the start in seconds from now (timetables in seconds).
+
+	/** Entries of the start date dropdown. */
+	enum StartDateEntry : int { START_NOW, START_NEXT_MONTH, START_CHOOSE };
 	VehicleID details_vehicle = VehicleID::Invalid(); ///< Vehicle whose details block the Details tab scrolls to.
 	Scrollbar *timetable_scroll = nullptr;
 	Scrollbar *details_scroll = nullptr;
@@ -1758,17 +1765,20 @@ struct MobileTrainWindow : Window {
 					Rect rr = tr.WithHeight(row);
 					int y = CentreBounds(rr.top, rr.bottom, 2 * line);
 					DrawString(rr.left, rr.right, y, GetOrderName(o), TextColour::Black);
-					std::string times;
 					if (o.IsType(OT_CONDITIONAL) || o.IsType(OT_IMPLICIT)) {
-						times = GetString(STR_MOBILE_TIMETABLE_NONE);
+						DrawString(rr.left, rr.right, y + line, STR_MOBILE_TIMETABLE_NONE, TextColour::Black);
 					} else {
+						/* Travel in the left half, wait in the right: a tap on either sets that time (round 6 §4.4). */
 						auto [travel_str, travel] = GetTimetableParameters(o.GetTimetabledTravel());
 						auto [wait_str, wait] = GetTimetableParameters(o.GetTimetabledWait());
 						std::string travel_text = o.IsTravelTimetabled() ? GetString(STR_MOBILE_TIMETABLE_TRAVEL, travel_str, travel) : GetString(STR_MOBILE_TIMETABLE_TRAVEL_UNSET);
-						std::string wait_text = o.IsWaitTimetabled() ? GetString(STR_MOBILE_TIMETABLE_WAIT, wait_str, wait) : GetString(STR_MOBILE_TIMETABLE_WAIT_UNSET);
-						times = travel_text + GetString(STR_MOBILE_ORDERS_SEPARATOR) + wait_text;
+						std::string wait_text = o.IsWaitTimetabled() ? GetString(STR_MOBILE_TIMETABLE_WAIT_CAPS, wait_str, wait) : GetString(STR_MOBILE_TIMETABLE_WAIT_UNSET_CAPS);
+						bool rtl = _current_text_dir == TD_RTL;
+						Rect half = rr.WithWidth(rr.Width() / 2, rtl);
+						Rect other = rr.Indent(rr.Width() / 2, rtl);
+						DrawString(half.left, half.right, y + line, travel_text, TextColour::Black);
+						DrawString(other.left, other.right, y + line, wait_text, TextColour::Black);
 					}
-					DrawString(rr.left, rr.right, y + line, times, TextColour::Black);
 					GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
 					tr.top += row;
 				}
@@ -1858,6 +1868,11 @@ struct MobileTrainWindow : Window {
 	{
 		const Vehicle *v = this->GetTrain();
 		if (widget == WID_MTR_AUTOFILL && v != nullptr) return GetString(STR_MOBILE_TIMETABLE_AUTOFILL, v->vehicle_flags.Test(VehicleFlag::AutofillTimetable) ? STR_CONFIG_SETTING_ON : STR_CONFIG_SETTING_OFF);
+		if (widget == WID_MTR_START_DATE && v != nullptr) {
+			if (!v->vehicle_flags.Test(VehicleFlag::TimetableStarted) && v->timetable_start == 0) return GetString(STR_MOBILE_TIMETABLE_START_UNSET);
+			if (v->timetable_start == 0) return GetString(STR_MOBILE_TIMETABLE_STARTED);
+			return GetString(STR_MOBILE_TIMETABLE_START_AT, GetDateFromStartTick(v->timetable_start));
+		}
 		return this->Window::GetWidgetString(widget, stringid);
 	}
 
@@ -1908,10 +1923,53 @@ struct MobileTrainWindow : Window {
 		return this->GetMobileDropDownTitleForLists(widget);
 	}
 
+	/**
+	 * Set when the timetable starts, from the start date dropdown.
+	 * @param entry The entry chosen.
+	 */
+	void OnStartDate(StartDateEntry entry)
+	{
+		const Vehicle *v = this->GetTrain();
+		if (v == nullptr) return;
+		switch (entry) {
+			case START_NOW:
+				Command<Commands::SetTimetableStart>::Post(STR_ERROR_CAN_T_TIMETABLE_VEHICLE, v->index, false, TimerGameTick::counter);
+				break;
+			case START_NEXT_MONTH: {
+				TimerGameEconomy::YearMonthDay ymd = TimerGameEconomy::ConvertDateToYMD(TimerGameEconomy::date);
+				TimerGameEconomy::Year year = ymd.year;
+				TimerGameEconomy::Month month = ymd.month + 1;
+				if (month == 12) {
+					month = 0;
+					++year;
+				}
+				Command<Commands::SetTimetableStart>::Post(STR_ERROR_CAN_T_TIMETABLE_VEHICLE, v->index, false, GetStartTickFromDate(TimerGameEconomy::ConvertYMDToDate(year, month, 1)));
+				break;
+			}
+			case START_CHOOSE:
+				if (_settings_client.gui.timetable_mode == TimetableMode::Seconds) {
+					/* Timetables in seconds start a number of seconds from now. */
+					this->querying_start = true;
+					ShowQueryString({}, STR_TIMETABLE_START_SECONDS_QUERY, 6, this, CS_NUMERAL, QueryStringFlag::AcceptUnchanged);
+				} else {
+					ShowSetDateWindow(this, v->index.base(), TimerGameEconomy::date, TimerGameEconomy::year, TimerGameEconomy::year + MAX_TIMETABLE_START_YEARS,
+						[](const Window *w, TimerGameEconomy::Date date) {
+							const Vehicle *veh = static_cast<const MobileTrainWindow *>(w)->GetTrain();
+							if (veh != nullptr) Command<Commands::SetTimetableStart>::Post(STR_ERROR_CAN_T_TIMETABLE_VEHICLE, veh->index, false, GetStartTickFromDate(date));
+						});
+				}
+				break;
+		}
+	}
+
 	void OnDropdownSelect(WidgetID widget, int index, int) override
 	{
 		if (widget == WID_MTR_RENAME) {
 			this->OnTitleMenu(index);
+			return;
+		}
+		if (widget == WID_MTR_START_DATE) {
+			this->OnStartDate(static_cast<StartDateEntry>(index));
 			return;
 		}
 		if (widget == WID_MTR_STRIP) {
@@ -1986,15 +2044,36 @@ struct MobileTrainWindow : Window {
 			case WID_MTR_MORE_TIMETABLE:
 				ShowTimetableWindow(v);
 				break;
+			case WID_MTR_START_DATE: {
+				DropDownList list;
+				list.push_back(MakeDropDownListStringItem(STR_MOBILE_TIMETABLE_START_NOW, START_NOW));
+				if (!TimerGameEconomy::UsingWallclockUnits()) list.push_back(MakeDropDownListStringItem(STR_MOBILE_TIMETABLE_START_NEXT_MONTH, START_NEXT_MONTH));
+				list.push_back(MakeDropDownListStringItem(STR_MOBILE_TIMETABLE_START_CHOOSE, START_CHOOSE));
+				ShowDropDownList(this, std::move(list), -1, widget);
+				break;
+			}
+			case WID_MTR_CLEAR_TIMETABLE:
+				ShowQuery(GetEncodedString(STR_MOBILE_TIMETABLE_CLEAR_TITLE), GetEncodedString(STR_MOBILE_TIMETABLE_CLEAR_TEXT), this, [](Window *w, bool confirmed) {
+					if (!confirmed) return;
+					const Vehicle *veh = static_cast<MobileTrainWindow *>(w)->GetTrain();
+					if (veh == nullptr) return;
+					Command<Commands::ChangeTimetableBulk>::Post(STR_ERROR_CAN_T_TIMETABLE_VEHICLE, veh->index, MTF_WAIT_TIME, 0);
+					Command<Commands::ChangeTimetableBulk>::Post(STR_ERROR_CAN_T_TIMETABLE_VEHICLE, veh->index, MTF_TRAVEL_TIME, 0);
+				}, false, STR_MOBILE_TIMETABLE_CLEAR_VERB, true);
+				break;
 			case WID_MTR_TIMETABLE: {
-				/* A tap on an order sets how long it waits there. */
-				int row = (pt.y - this->GetWidget<NWidgetBase>(WID_MTR_TIMETABLE)->pos_y - WidgetDimensions::scaled.framerect.top) / ScaleGUITrad(MOBILE_ORDER_ROW);
+				/* A tap on an order's left half sets its travel time, on its right half its wait. */
+				const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MTR_TIMETABLE);
+				int row = (pt.y - nwid->pos_y - WidgetDimensions::scaled.framerect.top) / ScaleGUITrad(MOBILE_ORDER_ROW);
 				VehicleOrderID index = static_cast<VehicleOrderID>(this->timetable_scroll->GetPosition() + std::max(0, row));
 				const Order *o = v->GetOrder(index);
 				if (o == nullptr || o->IsType(OT_CONDITIONAL) || o->IsType(OT_IMPLICIT)) break;
+				bool left = pt.x < nwid->pos_x + static_cast<int>(nwid->current_x) / 2;
+				bool travel = left != (_current_text_dir == TD_RTL);
 				this->timetable_order = index;
+				this->timetable_mtf = travel ? MTF_TRAVEL_TIME : MTF_WAIT_TIME;
 				this->querying_wait = true;
-				uint units = o->GetTimetabledWait() / std::max<TimerGameTick::Ticks>(1, TicksPerTimetableUnit());
+				uint units = (travel ? o->GetTimetabledTravel() : o->GetTimetabledWait()) / std::max<TimerGameTick::Ticks>(1, TicksPerTimetableUnit());
 				ShowQueryString(GetString(STR_JUST_INT, units), STR_TIMETABLE_CHANGE_TIME_QUERY, 6, this, CS_NUMERAL, {});
 				break;
 			}
@@ -2056,7 +2135,13 @@ struct MobileTrainWindow : Window {
 		if (v != nullptr && this->querying_wait) {
 			this->querying_wait = false;
 			uint64_t units = ParseInteger<uint64_t>(*str, 10, true).value_or(0);
-			Command<Commands::ChangeTimetable>::Post(STR_ERROR_CAN_T_TIMETABLE_VEHICLE, v->index, this->timetable_order, MTF_WAIT_TIME, ClampTo<uint16_t>(units * TicksPerTimetableUnit()));
+			Command<Commands::ChangeTimetable>::Post(STR_ERROR_CAN_T_TIMETABLE_VEHICLE, v->index, this->timetable_order, this->timetable_mtf, ClampTo<uint16_t>(units * TicksPerTimetableUnit()));
+			return;
+		}
+		if (v != nullptr && this->querying_start) {
+			this->querying_start = false;
+			uint64_t seconds = ParseInteger<uint64_t>(*str, 10, true).value_or(0);
+			Command<Commands::SetTimetableStart>::Post(STR_ERROR_CAN_T_TIMETABLE_VEHICLE, v->index, false, TimerGameTick::counter + seconds * Ticks::TICKS_PER_SECOND);
 			return;
 		}
 		Command<Commands::RenameVehicle>::Post(v != nullptr ? STR_ERROR_CAN_T_RENAME_TRAIN + to_underlying(v->type) : STR_ERROR_CAN_T_RENAME_TRAIN, static_cast<VehicleID>(this->window_number), *str);
@@ -2121,9 +2206,11 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_train_widgets
 				NWidget(WWT_PANEL, Colours::Grey, WID_MTR_TIMETABLE), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MTR_TIMETABLE_SCROLL), SetToolTip(STR_MOBILE_TIMETABLE_TOOLTIP), EndContainer(),
 				NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MTR_TIMETABLE_SCROLL),
 			EndContainer(),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_MTR_START_DATE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_TIMETABLE_START_TOOLTIP),
 			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
 				NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_AUTOFILL), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TIMETABLE_AUTOFILL, STR_TIMETABLE_AUTOFILL_TOOLTIP),
-				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_MORE_TIMETABLE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TIMETABLE_MORE, STR_MOBILE_TIMETABLE_MORE),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_CLEAR_TIMETABLE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TIMETABLE_CLEAR, STR_MOBILE_TIMETABLE_CLEAR),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_MORE_TIMETABLE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TIMETABLE_MORE_SHORT, STR_MOBILE_TIMETABLE_MORE),
 			EndContainer(),
 		EndContainer(),
 	EndContainer(),

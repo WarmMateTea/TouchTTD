@@ -10,7 +10,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | 2 | Footprints for pending HQ and industries (§2.4) | done, headless |
 | 3 | Refused-join dialog (§2.2) | done, headless (two clients on a local server) |
 | 4 | Airport and tree pickers, download progress (§4.1–4.3) | done, headless |
-| 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | |
+| 5 | Timetable editing, performance rating, story book, the two graphs, dock/airport join (§4.4–4.8) | timetable done; rest in progress |
 | 6 | Skin hooks + Classic, pixel-identical (§5.3.1) | |
 | 7 | Slate (§5.3.2) | |
 | 8 | Flat, with radius and TTF (§5.3.3) | |
@@ -69,3 +69,11 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 
 ### Findings
 - The catchment toggle works in the picker, but the **pending airport** doesn't show its catchment: the review flow's frozen highlight adds the catchment only for stations (`ShowFrozen()`, `sel.station`). That's item 5 (dock/airport catchment and join).
+
+## 5. Remaining windows (§4.4–4.8)
+
+### 5a. Timetable editing (§4.4)
+- **Travel and wait** (`MobileTrainWindow`, Timetable tab, `mobile_vehicle_gui.cpp`): each row shows "Travel …" in its left half and "Wait …" in its right half; a tap on a half asks for that time (number keyboard) and posts `ChangeTimetable` with `MTF_TRAVEL_TIME` or `MTF_WAIT_TIME` (`timetable_mtf`).
+- **Start date** (`WID_MTR_START_DATE`, dropdown): "Start: not set" / "Start: running" / "Start: 9th Mar 1950"; entries Now (`TimerGameTick::counter`), Next month (the 1st, economy calendar; not offered in wallclock mode) and Choose… (the desktop date picker, `ShowSetDateWindow()`; in seconds mode a number of seconds from now, as the desktop asks), all through `SetTimetableStart`.
+- **Clear** (`WID_MTR_CLEAR_TIMETABLE`): asks (destructive), then `ChangeTimetableBulk` with 0 for wait and for travel times.
+- Bottom rows: the start date dropdown; Autofill: On/Off · Clear · More ›. `L11`.
