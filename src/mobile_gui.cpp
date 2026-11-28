@@ -21,6 +21,7 @@
 #include "stdafx.h"
 #include "mobile_gui.h"
 #include "mobile_company_gui.h"
+#include "mobile_network_gui.h"
 #include "gui.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -1632,6 +1633,7 @@ void ShowMobileVitalWindows()
 	/* ShowVitalWindows() can be called more than once, e.g. after world generation. */
 	if (FindWindowById(WindowClass::MobileStatus, 0) == nullptr) new MobileStatusWindow(_mobile_status_desc);
 	if (FindWindowById(WindowClass::MobileMinimap, 0) == nullptr) new MobileMinimapWindow(_mobile_minimap_desc);
+	UpdateMobileChatButton();
 	RelocateMobileWindows();
 	ShowMobileTips();
 }
@@ -1804,6 +1806,13 @@ void RelocateMobileWindows()
 	if (Window *status = FindWindowById(WindowClass::MobileStatus, 0); status != nullptr) {
 		int x = landscape ? map_left + margin : std::max(map_left + margin, corner);
 		MoveWindowTo(status, x, GetTopChromeY(x, x + status->width - 1, safe));
+	}
+
+	/* The chat button, right of the status pill while online. */
+	if (Window *chat = FindWindowById(WindowClass::MobileChatButton, 0); chat != nullptr) {
+		if (Window *status = FindWindowById(WindowClass::MobileStatus, 0); status != nullptr) {
+			MoveWindowTo(chat, status->left + status->width + margin, status->top);
+		}
 	}
 
 	if (Window *minimap = FindWindowById(WindowClass::MobileMinimap, 0); minimap != nullptr) {

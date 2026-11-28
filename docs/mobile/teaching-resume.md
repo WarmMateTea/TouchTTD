@@ -61,6 +61,8 @@ The original path still holds. The new code adds examples that are **closer to y
 
 - **Passing a hint down to a driver:** `NotifyEditBoxGainedFocus()` (`window.cpp`) and `VideoDriver_SDL_Base::EditBoxGainedFocus()` (`sdl3_v.cpp`). The driver interface has no parameter for "numbers only", so the window code leaves the answer in a global just before calling it. Compare with changing the virtual's signature in every video driver.
 
+- **Thinking about latency:** "Building..." (`NetworkOwnCommandsPending()` in `network/network_command.cpp`, `IsMobileBuildWaiting()` in `mobile_build.cpp`). In single player a command runs at once; in multiplayer it goes to the server and comes back a few frames later. Follow one track-building command from `MobileBuildConfirm()` through `NetworkSendCommand()` to `NetworkExecuteLocalCommandQueue()`.
+
 ## Tools you can use while learning
 
 - `tools/mobile/run_headless.sh` and `shot.sh` (see [`00-toolchain.md`](00-toolchain.md)) if you're working on the server without a screen.

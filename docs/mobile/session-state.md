@@ -16,7 +16,7 @@ Last updated: 28 Nov 2026 (night, round 5). Read this first, then `README.md` (t
   - **Round 4 (27–28 Nov):** design fixes, touch dropdown, depot → New train → orders → Start, train list, main menu with Continue, New game with presets, confirmations, save/load, settings with search, top chrome against the cutout. Verified headless and partly on the phone. Log: `07-round4-implementation-log.md`.
   - **Android build:** `os/android/build.sh`, APK published as GitHub pre-releases (`android-<commit count>`); latest: `android-33331` (commit `d5986b7e62`, 28 Nov, round 4). Logs: `02-android-build-plan.md`, `03-android-build-log.md`.
 
-  - **Round 5 (28 Nov, in progress):** `handoffs/10-design-to-impl-round5.md`, built batch by batch in its order; progress table at the top of `08-round5-implementation-log.md`. Done: batch 1 (main menu logo/Continue, cells, settings fixes, dropdown titles), batch 2 (Settings with Game Options), batch 3 (signals), batch 4 (road and tram), batch 5 (other vehicles, refit), batch 6 (finances), batch 7 (industries), batch 8 (towns, subsidies, goals, news, land info), batch 9 (landscape, water, air), batch 10 (vehicle details, timetable, autoreplace, groups), batch 11 (company, colours, league, graphs), batch 12 (text input, numeric keyboard, help, about, high scores, text viewer, online content). Next: batch 13, tablets, first run, multiplayer (handoff §15).
+  - **Round 5 (28 Nov, in progress):** `handoffs/10-design-to-impl-round5.md`, built batch by batch in its order; progress table at the top of `08-round5-implementation-log.md`. Done: batch 1 (main menu logo/Continue, cells, settings fixes, dropdown titles), batch 2 (Settings with Game Options), batch 3 (signals), batch 4 (road and tram), batch 5 (other vehicles, refit), batch 6 (finances), batch 7 (industries), batch 8 (towns, subsidies, goals, news, land info), batch 9 (landscape, water, air), batch 10 (vehicle details, timetable, autoreplace, groups), batch 11 (company, colours, league, graphs), batch 12 (text input, numeric keyboard, help, about, high scores, text viewer, online content), batch 13 (tablets, first-run tips, multiplayer: server list, company choice, chat, "Building..."). **Round 5 is complete**; next: test it on the phone, then the design session (handoff §17 asks for screenshots per batch and suggests a polish round 6 with skins).
 
 ## Waiting on
 
@@ -43,7 +43,8 @@ Last updated: 28 Nov 2026 (night, round 5). Read this first, then `README.md` (t
 
 ## Gotchas learned the hard way
 
-- Never wait on or kill processes with `pgrep -f`/`pkill -f` using text from the waiting command's own command line: it matches itself.
+- Never wait on or kill processes with `pgrep -f`/`pkill -f` using text from the waiting command's own command line: it matches itself (and `pkill -f` kills the tool's own shell: exit 144).
+- `IsMobileLayout()` is false at the main menu; windows reachable from it use `IsMobileMenus()`.
 - In a vertical NWidget container, hide with `SZSP_HORIZONTAL`, not `SZSP_NONE`, or the window can't widen.
 - `CommandResultCapture` can't nest (an assert); close its scope before calling code that may capture.
 - Unsigned widget sizes (`current_x`) underflow in position math; cast to `int`.

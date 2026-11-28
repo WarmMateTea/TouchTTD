@@ -81,6 +81,7 @@ MobileBuildState GetMobileBuildState();
 MobileBuildKind GetMobileBuildKind();
 std::string GetMobileBuildStatus(TextColour &colour);
 bool MobileBuildCanConfirm();
+bool IsMobileBuildWaiting();
 bool MobileBuildCanCancel();
 bool MobileBuildHasUndo();
 Money GetMobileBuildUndoCost();

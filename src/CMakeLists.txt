@@ -279,6 +279,8 @@ add_files(
     mobile_build.cpp
     mobile_build.h
     mobile_company_gui.cpp
+    mobile_network_gui.cpp
+    mobile_network_gui.h
     mobile_company_gui.h
     mobile_gui.cpp
     mobile_industry_gui.cpp

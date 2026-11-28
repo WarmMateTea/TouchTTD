@@ -1457,7 +1457,7 @@ void ShowNetworkContentListWindow(ContentVector *cv, ContentType type1, ContentT
 	}
 
 	CloseWindowById(WindowClass::Network, NetworkWindowNumber::ContentList);
-	if (IsMobileLayout()) {
+	if (IsMobileMenus()) {
 		new NetworkContentListWindow(_mobile_network_content_list_desc, cv != nullptr, types, true, updates_only);
 		return;
 	}

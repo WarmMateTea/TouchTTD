@@ -18,7 +18,7 @@ Design input: [`handoffs/10-design-to-impl-round5.md`](handoffs/10-design-to-imp
 | 10. Details, timetable, autoreplace, groups | done, headless (landscape and portrait) |
 | 11. Company, league, graphs | done, headless (landscape and portrait) |
 | 12. Online content, help, text input | done, headless (numeric keyboard needs the phone) |
-| 13. Tablets, first run, multiplayer | tablets and tips done, headless; multiplayer next |
+| 13. Tablets, first run, multiplayer | done, headless (multiplayer against a local dedicated server) |
 
 ## Batch 1: fonts, main menu, cells, fixes, leftovers (§2, §3)
 
@@ -307,3 +307,33 @@ Design input: [`handoffs/10-design-to-impl-round5.md`](handoffs/10-design-to-imp
 
 ### Not done
 - If the game is left before the last tip, the next game starts the tips again from the first (no tip index is saved).
+
+## Batch 13, part B: multiplayer (§15.3)
+
+### Steps
+- **Server list** (`NetworkGameWindow`, `network/network_gui.cpp`): a mobile desc, full screen: ‹ · "Multiplayer" · Refresh; search box and Add server; "Your name"; rows of 48 (lock when password protected, name over "players · map size · year", the compatibility blot); Host a game and a green Join. It searches the internet and the LAN as it opens. Desktop parts the code looks up (the sortable header, last joined, details, NewGRF buttons) sit in a hidden selection (`WID_MSV_SEL_HIDDEN`; prefix `WID_MSV_` because `WID_MNG_` and `WID_MSL_` were taken). Join asks for a password through the (mobile) text query, as before.
+- **Mobile also at the main menu** for full-screen windows: the server list, online content, the text viewer and the text query now check `IsMobileMenus()` (mobile layout in a game *or* at the main menu); `IsMobileLayout()` is false at the main menu, so the Multiplayer button had opened the desktop list.
+- **Choosing a company** (`MobileCompanyChoiceWindow`, new `src/mobile_network_gui.cpp`): rows of 48 (company icon, name, "n players"), "+ New company" (`Commands::CompanyControl`, `CompanyCtrlAction::New`), Spectate. `ShowClientList()` opens it in the mobile layout, so it appears on joining a server (the client calls `ShowClientList()` after loading the map) and wherever the client list is asked for.
+- **Chat** (`mobile_network_gui.cpp`): a 40×40 chat button (`SPR_CHAT`) right of the status pill while online (`UpdateMobileChatButton()` from `ShowMobileVitalWindows()`, placed by the layout pass), with a red unread badge. It opens a chat sheet: the messages (newest at the bottom, wrapped, black), a text box and Send (`NetworkClientSendChat` / `NetworkServerSendChat` to everyone), and Companies (the company choice). `NetworkAddChatMessage()` also feeds `MobileAddChatMessage()`; `NetworkInitChatMessage()` clears it.
+- **"Building..."** (round 3 design §1.2): the network code counts our own commands in flight (`NetworkOwnCommandsPending()`, `network_command.cpp`: up in `NetworkSendCommand()`, down when a packet marked `my_cmd` executes, forgotten after 10 s since a refused command never returns). While it is above zero the review's status line says "Building...", Build is disabled, and Undo is estimated only once the server has built it (`_mb.undo_after_build`, checked every 100 ms). The Done line uses the review's estimate for the cost (the sent command has none yet).
+- `tools/mobile/local_server.sh` starts a local dedicated server on 127.0.0.1:3979 for tests; `tools/mobile/stop_headless.sh` now also stops every Xvfb it left (about 50 had piled up, one per display number used).
+- New window classes `MobileCompanyChoice`, `MobileChat`, `MobileChatButton`; widgets `WID_MCC_*`, `WID_MCH_*`, `WID_MCB_*`, `WID_MSV_*`.
+- Screenshots `L60`–`L64`.
+
+### Findings
+- `IsMobileLayout()` is only true in a game; the main menu's windows must use `IsMobileMenus()`.
+- **Widget prefixes collide easily**: `WID_MNG_` (new game) and `WID_MSL_` (save/load) were already ours. Check with the enum scan in the batch 13 notes (a Python loop over `src/widgets/*.h` listing prefixes used by more than one enum); only upstream's `WID_C_`, `WID_GL_`, `WID_M_`, `WID_TF_`, `WID_TT_` are shared.
+- A client joining a company created by another client identity may be refused (companies keep an allow list of client keys, and every headless run has a new key); the mobile choice makes the same request as the desktop client list.
+- `pkill -f "<pattern>"` run from the shell tool kills that shell too (its command line contains the pattern): exit code 144. Use `ps` + `awk` on the config path, as the tools do.
+- Over the network a command's result arrives later: anything that reads the map right after posting (Undo estimates, costs) must wait for it.
+
+### Tips
+- Multiplayer headless: `tools/mobile/local_server.sh`, then a client with `START=menu tools/mobile/run_headless.sh 2714 1222`; main menu > Multiplayer > Add server `127.0.0.1:3979` > Join. Stop the server with `tools/mobile/local_server.sh stop`.
+
+### Not done
+- No ping column (the server list has no ping data); no private messages or team chat from the chat sheet.
+- Hosting ("Host a game") opens the desktop start-server window.
+- The company choice has no company passwords/allow-list handling of its own.
+
+## Round 5 summary
+All 13 batches are built and tested headless; the phone was unreachable all night (Tailscale down). Device testing, the numeric keyboard and the touch-only gestures (order drag, land info long press) are the open items, with the per-batch "Not done" lists and `backlog.md`.

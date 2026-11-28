@@ -1303,7 +1303,7 @@ void ShowQueryString(std::string_view str, StringID caption, uint maxsize, Windo
 	assert(parent != nullptr);
 
 	CloseWindowByClass(WindowClass::QueryString);
-	bool mobile = IsMobileLayout();
+	bool mobile = IsMobileMenus();
 	new QueryStringWindow(str, caption, (flags.Test(QueryStringFlag::LengthIsInChars) ? MAX_CHAR_LENGTH : 1) * maxsize, maxsize, mobile ? _mobile_query_string_desc : _query_string_desc, parent, afilter, flags, mobile);
 }
 

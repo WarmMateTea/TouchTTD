@@ -181,6 +181,19 @@ static constexpr auto _cmd_dispatch = MakeDispatchTable(std::make_integer_sequen
 
 /** Local queue of packets waiting for handling. */
 static CommandQueue _local_wait_queue;
+static uint _own_commands_pending = 0; ///< Our commands sent to the server (or queued on it) and not executed yet.
+static std::chrono::steady_clock::time_point _own_command_sent{}; ///< When we last sent one.
+
+/**
+ * How many of our own commands wait for the server to execute them? The mobile layout shows "Building..." meanwhile.
+ * A command the server drops never comes back, so after a few seconds without news the count is forgotten.
+ * @return The number of commands in flight.
+ */
+uint NetworkOwnCommandsPending()
+{
+	if (_own_commands_pending > 0 && std::chrono::steady_clock::now() - _own_command_sent > std::chrono::seconds(10)) _own_commands_pending = 0;
+	return _own_commands_pending;
+}
 /** Local queue of packets waiting for execution. */
 static CommandQueue _local_execution_queue;
 
@@ -215,6 +228,9 @@ void NetworkSendCommand(Commands cmd, StringID err_message, CommandCallback *cal
 	c.err_msg  = err_message;
 	c.callback = callback;
 	c.data     = cmd_data;
+
+	_own_commands_pending++;
+	_own_command_sent = std::chrono::steady_clock::now();
 
 	if (_network_server) {
 		/* If we are the server, we queue the command in our 'special' queue.
@@ -275,6 +291,7 @@ void NetworkExecuteLocalCommandQueue()
 		}
 
 		/* We can execute this command */
+		if (cp->my_cmd && _own_commands_pending > 0) _own_commands_pending--;
 		_current_company = cp->company;
 		size_t cb_index = FindCallbackIndex(cp->callback);
 		assert(cb_index < _callback_tuple_size);
@@ -294,6 +311,7 @@ void NetworkFreeLocalCommandQueue()
 {
 	_local_wait_queue.clear();
 	_local_execution_queue.clear();
+	_own_commands_pending = 0;
 }
 
 /**

@@ -120,7 +120,7 @@ static WindowDesc _textfile_desc(
 	_nested_textfile_widgets
 );
 
-TextfileWindow::TextfileWindow(Window *parent, TextfileType file_type) : Window(IsMobileLayout() ? _mobile_textfile_desc : _textfile_desc), file_type(file_type), mobile(IsMobileLayout())
+TextfileWindow::TextfileWindow(Window *parent, TextfileType file_type) : Window(IsMobileMenus() ? _mobile_textfile_desc : _textfile_desc), file_type(file_type), mobile(IsMobileMenus())
 {
 	/* Init of nested tree is deferred.
 	 * TextfileWindow::ConstructWindow must be called by the inheriting window. */

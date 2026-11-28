@@ -52,6 +52,7 @@ void NetworkClientsToSpectators(CompanyID cid);
 bool NetworkClientConnectGame(std::string_view connection_string, CompanyID default_company, const std::string &join_server_password = "");
 void NetworkClientJoinGame();
 void NetworkClientRequestMove(CompanyID company);
+uint NetworkOwnCommandsPending();
 void NetworkClientSendRcon(std::string_view password, std::string_view command);
 void NetworkClientSendChat(NetworkAction action, NetworkChatDestinationType type, int dest, std::string_view msg, int64_t data = 0);
 bool NetworkClientPreferTeamChat(const NetworkClientInfo *cio);

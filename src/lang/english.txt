@@ -923,6 +923,7 @@ STR_MOBILE_BUILD_HINT_PLACE                                     :Tap the map to 
 STR_MOBILE_BUILD_HINT_SIGNALS                                   :Tap a track for one signal, or drag along it
 STR_MOBILE_BUILD_HINT_REMOVE_SIGNALS                            :Tap or drag over signals to remove them
 STR_MOBILE_BUILD_STATUS_LIFT                                    :Lift to review
+STR_MOBILE_BUILD_STATUS_BUILDING                                :Building...
 STR_MOBILE_BUILD_STATUS_COST                                    :{COMMA} tile{P "" s} · {RAW_STRING}
 STR_MOBILE_BUILD_STATUS_REMOVE                                  :Remove {COMMA} tile{P "" s} · {RAW_STRING}
 STR_MOBILE_BUILD_STATUS_DEMOLISH                                :Demolish {COMMA} tile{P "" s} · {RAW_STRING}
@@ -1399,6 +1400,27 @@ STR_MOBILE_TIP_NEXT                                             :Next
 STR_MOBILE_TIP_GOT_IT                                           :Got it
 STR_MOBILE_TIP_SKIP                                             :Skip tips
 STR_MOBILE_TIP_SKIP_TOOLTIP                                     :{BLACK}Don't show tips again (Settings, Phone, Show tips brings them back)
+STR_MOBILE_MP_TITLE                                             :Multiplayer
+STR_MOBILE_MP_REFRESH                                           :Refresh
+STR_MOBILE_MP_ADD_SERVER                                        :Add server
+STR_MOBILE_MP_YOUR_NAME                                         :Your name
+STR_MOBILE_MP_HOST                                              :Host a game
+STR_MOBILE_MP_JOIN                                              :Join
+STR_MOBILE_MP_NO_SERVERS                                        :Looking for servers...
+STR_MOBILE_MP_SERVER_DETAILS                                    :{COMMA}/{COMMA} players · {COMMA}×{COMMA} · {NUM}
+STR_MOBILE_MP_SERVER_ASKING                                     :Asking the server...
+STR_MOBILE_MP_SERVER_OFFLINE                                    :Offline
+STR_MOBILE_MP_CHOOSE_COMPANY                                    :Choose a company
+STR_MOBILE_MP_PLAYERS                                           :{COMMA} player{P "" s}
+STR_MOBILE_MP_NEW_COMPANY                                       :+ New company
+STR_MOBILE_MP_SPECTATE                                          :Spectate
+STR_MOBILE_MP_CHAT                                              :Chat
+STR_MOBILE_MP_CHAT_TOOLTIP                                      :{BLACK}Chat with the other players
+STR_MOBILE_MP_CHAT_TEXT_TOOLTIP                                 :{BLACK}Type a message to everyone
+STR_MOBILE_MP_CHAT_EMPTY                                        :No messages yet
+STR_MOBILE_MP_SEND                                              :Send
+STR_MOBILE_MP_COMPANIES                                         :Companies
+STR_MOBILE_MP_COMPANIES_TOOLTIP                                 :{BLACK}Join another company, start one, or spectate
 STR_MOBILE_REFIT_TITLE                                          :Refit {RAW_STRING}
 STR_MOBILE_REFIT_WHOLE_TRAIN                                    :Whole train
 STR_MOBILE_REFIT_ONLY_THIS                                      :Only this vehicle

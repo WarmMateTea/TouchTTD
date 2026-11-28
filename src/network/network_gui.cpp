@@ -53,6 +53,11 @@
 #	include <emscripten.h>
 #endif
 
+#include "../widgets/mobile_widget.h"
+#include "../mobile_gui.h"
+#include "../mobile_network_gui.h"
+#include "../zoom_func.h"
+
 #include "../safeguards.h"
 
 static void ShowNetworkStartServerWindow();
@@ -201,6 +206,41 @@ protected:
 
 	Dimension lock{}; ///< Dimension of lock icon.
 	Dimension blot{}; ///< Dimension of compatibility icon.
+	bool mobile = false; ///< Mobile layout (round 5 design §15.3).
+
+	static constexpr int MOBILE_ROW = 48; ///< Height of a mobile row, in GUI pixels at 1x.
+
+	/**
+	 * Draw a server as a mobile row: lock, name over "players · map size · year", and the compatibility blot.
+	 * @param r The row.
+	 * @param ngl The server.
+	 */
+	void DrawMobileServerRow(const Rect &r, const NetworkGame *ngl) const
+	{
+		bool rtl = _current_text_dir == TD_RTL;
+		int line = GetCharacterHeight(FontSize::Normal);
+		if (ngl == this->server) GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(Colours::Grey, Shade::Lighter));
+		Rect tr = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		Rect lock = tr.WithWidth(this->lock.width, rtl);
+		if (ngl->status == NetworkGameStatus::Online && ngl->info.use_password) DrawSpriteIgnorePadding(SPR_LOCK, PAL_NONE, lock, {AlignmentH::Centre, AlignmentV::Middle});
+		Rect blot = tr.WithWidth(this->blot.width, !rtl);
+		if (ngl->status == NetworkGameStatus::Online) {
+			PaletteID pal = ngl->info.compatible ? PALETTE_TO_GREEN : (ngl->info.version_compatible ? PALETTE_TO_YELLOW : PALETTE_TO_RED);
+			DrawSpriteIgnorePadding(SPR_BLOT, pal, blot, {AlignmentH::Centre, AlignmentV::Middle});
+		}
+		Rect text = tr.Indent(this->lock.width + WidgetDimensions::scaled.hsep_wide, rtl).Indent(this->blot.width + WidgetDimensions::scaled.hsep_wide, !rtl);
+		int y = CentreBounds(r.top, r.bottom, 2 * line);
+		DrawString(text.left, text.right, y, ngl->info.server_name, TextColour::Black);
+		std::string details;
+		if (ngl->status == NetworkGameStatus::Online) {
+			TimerGameCalendar::YearMonthDay ymd = TimerGameCalendar::ConvertDateToYMD(ngl->info.calendar_date);
+			details = GetString(STR_MOBILE_MP_SERVER_DETAILS, ngl->info.clients_on, ngl->info.clients_max, ngl->info.map_width, ngl->info.map_height, ymd.year);
+		} else {
+			details = GetString(ngl->refreshing ? STR_MOBILE_MP_SERVER_ASKING : STR_MOBILE_MP_SERVER_OFFLINE);
+		}
+		DrawString(text.left, text.right, y + line, details, TextColour::Black);
+		GfxFillRect(r.left, r.bottom, r.right, r.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+	}
 
 	/**
 	 * (Re)build the GUI network game list (a.k.a. this->servers) as some
@@ -446,10 +486,11 @@ public:
 	 * Create the window.
 	 * @param desc The description of the window.
 	 */
-	NetworkGameWindow(WindowDesc &desc) : Window(desc), name_editbox(NETWORK_CLIENT_NAME_LENGTH), filter_editbox(120)
+	NetworkGameWindow(WindowDesc &desc, bool mobile = false) : Window(desc), name_editbox(NETWORK_CLIENT_NAME_LENGTH), filter_editbox(120), mobile(mobile)
 	{
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_NG_SCROLLBAR);
+		if (mobile) this->GetWidget<NWidgetStacked>(WID_MSV_SEL_HIDDEN)->SetDisplayedPlane(SZSP_HORIZONTAL);
 		this->FinishInitNested(NetworkWindowNumber::Game);
 
 		this->querystrings[WID_NG_CLIENT] = &this->name_editbox;
@@ -457,7 +498,8 @@ public:
 
 		this->querystrings[WID_NG_FILTER] = &this->filter_editbox;
 		this->filter_editbox.cancel_button = QueryString::ACTION_CLEAR;
-		this->SetFocusedWidget(WID_NG_FILTER);
+		/* On a phone a focused box would raise the keyboard at once. */
+		if (!mobile) this->SetFocusedWidget(WID_NG_FILTER);
 
 		/* As the Game Coordinator doesn't support "websocket" servers yet, we
 		 * let "os/emscripten/pre.js" hardcode a list of servers people can
@@ -474,6 +516,13 @@ public:
 		this->servers.SetSortFuncs(NetworkGameWindow::sorter_funcs);
 		this->servers.SetFilterFuncs(NetworkGameWindow::filter_funcs);
 		this->servers.ForceRebuild();
+
+		if (mobile) {
+			/* The mobile list searches at once; Refresh searches again. */
+			_network_coordinator_client.GetListing();
+			NetworkUDPSearchGame();
+			this->searched_internet = true;
+		}
 	}
 
 	/** Save the last sorting state. */
@@ -492,8 +541,17 @@ public:
 	{
 		switch (widget) {
 			case WID_NG_MATRIX:
+				if (this->mobile) {
+					fill.height = resize.height = ScaleGUITrad(MOBILE_ROW);
+					size.height = 3 * resize.height;
+					break;
+				}
 				fill.height = resize.height = std::max<uint>(this->blot.height, GetCharacterHeight(FontSize::Normal)) + padding.height;
 				size.height = 12 * resize.height;
+				break;
+
+			case WID_MSV_TITLE:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
 				break;
 
 			case WID_NG_LASTJOINED:
@@ -539,7 +597,21 @@ public:
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		switch (widget) {
+			case WID_MSV_TITLE:
+				DrawMobileTitle(r, GetString(STR_MOBILE_MP_TITLE));
+				break;
+
 			case WID_NG_MATRIX: {
+				if (this->mobile) {
+					Rect row = r.WithHeight(ScaleGUITrad(MOBILE_ROW));
+					auto [first, last] = this->vscroll->GetVisibleRangeIterators(this->servers);
+					if (first == last) DrawString(r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0), STR_MOBILE_MP_NO_SERVERS, TextColour::Black);
+					for (auto it = first; it != last; ++it) {
+						this->DrawMobileServerRow(row, *it);
+						row = row.Translate(0, ScaleGUITrad(MOBILE_ROW));
+					}
+					break;
+				}
 				uint16_t y = r.top;
 
 				auto [first, last] = this->vscroll->GetVisibleRangeIterators(this->servers);
@@ -591,6 +663,7 @@ public:
 				!sel->info.compatible); // Revision mismatch
 
 		this->SetWidgetLoweredState(WID_NG_REFRESH, sel != nullptr && sel->refreshing);
+		if (this->mobile) this->GetWidget<NWidgetCore>(WID_NG_JOIN)->colour = this->IsWidgetDisabled(WID_NG_JOIN) ? Colours::Grey : Colours::Green;
 
 		/* 'NewGRF Settings' button invisible if no NewGRF is used */
 		bool changed = false;
@@ -691,9 +764,37 @@ public:
 		}
 	}
 
+	void FindWindowPlacementAndResize(int def_width, int def_height, bool allow_resize) override
+	{
+		if (!this->mobile) {
+			this->Window::FindWindowPlacementAndResize(def_width, def_height, allow_resize);
+			return;
+		}
+		/* Full screen within the safe area, in whole rows (ResizeWindow() wants multiples of the resize step). */
+		Rect area = GetMobileVisibleMapRect();
+		int dx = area.Width() - this->width;
+		int dy = area.Height() - this->height;
+		if (this->nested_root->resize_x > 1) dx -= dx % static_cast<int>(this->nested_root->resize_x);
+		if (this->nested_root->resize_y > 1) dy -= dy % static_cast<int>(this->nested_root->resize_y);
+		ResizeWindow(this, dx, dy, false);
+		this->left = area.left;
+		this->top = area.top;
+		this->SetDirty();
+	}
+
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		switch (widget) {
+			case WID_MSV_BACK:
+				this->Close();
+				break;
+
+			case WID_MSV_SEARCH:
+				_network_coordinator_client.GetListing();
+				NetworkUDPSearchGame();
+				this->searched_internet = true;
+				break;
+
 			case WID_NG_NAME:    // Sort by name
 			case WID_NG_CLIENTS: // Sort by connected clients
 			case WID_NG_MAPSIZE: // Sort by map size
@@ -951,6 +1052,63 @@ static constexpr std::initializer_list<NWidgetPart> _nested_network_game_widgets
 	EndContainer(),
 };
 
+/** The server list in the mobile layout (round 5 design §15.3). */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_network_game_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey, WID_NG_MAIN),
+		NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MSV_BACK), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_BACK, STR_TOOLTIP_CLOSE_WINDOW),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MSV_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MSV_SEARCH), SetMinimalSize(100, 40), SetStringTip(STR_MOBILE_MP_REFRESH, STR_NETWORK_SERVER_LIST_SEARCH_SERVER_INTERNET_TOOLTIP),
+		EndContainer(),
+		NWidget(NWID_HORIZONTAL), SetPadding(0, 4, 4, 4), SetPIP(0, 4, 0),
+			NWidget(WWT_EDITBOX, Colours::Grey, WID_NG_FILTER), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_LIST_FILTER_OSKTITLE, STR_LIST_FILTER_TOOLTIP),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NG_ADD), SetMinimalSize(110, 32), SetStringTip(STR_MOBILE_MP_ADD_SERVER, STR_NETWORK_SERVER_LIST_ADD_SERVER_TOOLTIP),
+		EndContainer(),
+		NWidget(NWID_HORIZONTAL), SetPadding(0, 4, 4, 4), SetPIP(0, 4, 0),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_NG_CLIENT_LABEL), SetMinimalSize(0, 32), SetStringTip(STR_MOBILE_MP_YOUR_NAME), SetTextStyle(TextColour::Black), SetAlignment({AlignmentH::Start, AlignmentV::Middle}),
+			NWidget(WWT_EDITBOX, Colours::Grey, WID_NG_CLIENT), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_NETWORK_SERVER_LIST_PLAYER_NAME_OSKTITLE, STR_NETWORK_SERVER_LIST_ENTER_NAME_TOOLTIP),
+		EndContainer(),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_MATRIX, Colours::Grey, WID_NG_MATRIX), SetResize(1, 1), SetFill(1, 1), SetMatrixDataTip(1, 0, STR_NETWORK_SERVER_LIST_CLICK_GAME_TO_SELECT), SetScrollbar(WID_NG_SCROLLBAR),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_NG_SCROLLBAR),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NG_START), SetMinimalSize(120, 40), SetStringTip(STR_MOBILE_MP_HOST, STR_NETWORK_SERVER_LIST_START_SERVER_TOOLTIP),
+			NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+			NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_NG_JOIN), SetMinimalSize(120, 40), SetStringTip(STR_MOBILE_MP_JOIN),
+		EndContainer(),
+	EndContainer(),
+	/* The desktop parts the window code looks up; never shown. */
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MSV_SEL_HIDDEN),
+		NWidget(NWID_VERTICAL),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_NG_FILTER_LABEL),
+			NWidgetFunction([]() -> std::unique_ptr<NWidgetBase> { return std::make_unique<NWidgetServerListHeader>(); }),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_NG_LASTJOINED_LABEL),
+			NWidget(WWT_PANEL, Colours::Grey, WID_NG_LASTJOINED), EndContainer(),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_NG_LASTJOINED_SPACER),
+			NWidget(WWT_PANEL, Colours::Grey, WID_NG_DETAILS), EndContainer(),
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_NG_NEWGRF_MISSING_SEL),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NG_NEWGRF_MISSING),
+			EndContainer(),
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_NG_NEWGRF_SEL),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NG_NEWGRF),
+			EndContainer(),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NG_REFRESH),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NG_SEARCH_INTERNET),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_NG_SEARCH_LAN),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_network_game_window_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::Network, WindowClass::None,
+	{},
+	_nested_mobile_network_game_widgets
+);
+
 /** Description of the NetworkGameWindow. */
 static WindowDesc _network_game_window_desc(
 	WindowPosition::Center, "list_servers", 1000, 730,
@@ -974,6 +1132,11 @@ void ShowNetworkGameWindow()
 		}
 	}
 
+	/* Also at the main menu, where multiplayer starts. */
+	if (IsMobileMenus()) {
+		new NetworkGameWindow(_mobile_network_game_window_desc, true);
+		return;
+	}
 	new NetworkGameWindow(_network_game_window_desc);
 }
 
@@ -2075,6 +2238,11 @@ public:
 /** Open the client list window. */
 void ShowClientList()
 {
+	/* The mobile layout lists the companies to join instead (it opens on joining a server, too). */
+	if (IsMobileLayout()) {
+		ShowMobileCompanyChoice();
+		return;
+	}
 	AllocateWindowDescFront<NetworkClientListWindow>(_client_list_desc, 0);
 }
 
