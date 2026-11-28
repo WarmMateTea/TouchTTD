@@ -175,6 +175,50 @@ enum MobileAutoreplaceWidgets : WidgetID {
 	WID_MAR_KEEP_LENGTH, ///< Remove wagons to keep the length, on or off.
 };
 
+/** Widgets of the mobile Companies tab (round 5 design, batch 11). */
+enum MobileCompaniesWidgets : WidgetID {
+	WID_MCL_LIST, ///< The companies.
+	WID_MCL_SCROLL, ///< Scrollbar of the list.
+};
+
+/** Widgets of the mobile company window (round 5 design, batch 11). */
+enum MobileCompanyWidgets : WidgetID {
+	WID_MCO_TITLE, ///< The company's name.
+	WID_MCO_SEL_RENAME, ///< Selection showing Rename for the own company.
+	WID_MCO_RENAME, ///< Rename the company or its president.
+	WID_MCO_CLOSE, ///< Close.
+	WID_MCO_SEL_BODY, ///< Selection: the information, or the colours.
+	WID_MCO_FACE, ///< The president's face.
+	WID_MCO_INFO, ///< President, founded, value.
+	WID_MCO_DETAILS, ///< Vehicles per type.
+	WID_MCO_INFRASTRUCTURE, ///< Infrastructure (the desktop window).
+	WID_MCO_PRIMARY, ///< Colours: the main colour.
+	WID_MCO_SECONDARY, ///< Colours: the second colour.
+	WID_MCO_SEL_BUTTONS, ///< Selection: the own company's buttons, Done (colours), the headquarters review, or nothing.
+	WID_MCO_COLOURS, ///< Colours.
+	WID_MCO_FACE_BUTTON, ///< Face (the desktop window).
+	WID_MCO_HQ, ///< Build or move the headquarters.
+	WID_MCO_DONE, ///< Colours: back to the information.
+	WID_MCO_STATUS, ///< Headquarters review: the hint, cost or error.
+	WID_MCO_CANCEL, ///< Headquarters review: cancel.
+	WID_MCO_BUILD, ///< Headquarters review: build.
+};
+
+/** Widgets of the mobile League tab (round 5 design, batch 11). */
+enum MobileLeagueWidgets : WidgetID {
+	WID_MLG_LIST, ///< The companies by performance.
+	WID_MLG_SCROLL, ///< Scrollbar of the list.
+	WID_MLG_RATING, ///< Performance rating (the desktop window).
+};
+
+/** Widgets the graph windows add in the mobile layout (round 5 design, batch 11); above the desktop's #GraphWidgets. */
+enum MobileGraphWidgets : WidgetID {
+	WID_MGRAPH_SEL_TYPE = 100, ///< Selection hiding the graph dropdown (graphs outside the Graphs tab).
+	WID_MGRAPH_TYPE, ///< Which graph.
+	WID_MGRAPH_LEGEND, ///< The companies or cargoes, as chips that toggle.
+	WID_MGRAPH_SEL_HIDDEN, ///< Selection hiding the desktop parts the graph code expects.
+};
+
 /** Widgets of the mobile group manager (round 5 design, batch 10). */
 enum MobileGroupsWidgets : WidgetID {
 	WID_MGR_TITLE, ///< Title.

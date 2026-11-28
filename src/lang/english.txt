@@ -1329,6 +1329,39 @@ STR_MOBILE_REPLACE_WITH                                         :{RIGHT_ARROW} {
 STR_MOBILE_REPLACE_RENEW                                        :Renew old vehicles: {STRING}
 STR_MOBILE_REPLACE_RENEW_TOOLTIP                                :{BLACK}Replace vehicles with a new one of the same model when they get old
 STR_MOBILE_REPLACE_KEEP_LENGTH                                  :Remove wagons to keep the length: {STRING}
+STR_MOBILE_GRAPH_OPERATING_PROFIT                               :Operating profit
+STR_MOBILE_GRAPH_INCOME                                         :Income
+STR_MOBILE_GRAPH_DELIVERED                                      :Cargo delivered
+STR_MOBILE_GRAPH_PERFORMANCE                                    :Performance
+STR_MOBILE_GRAPH_COMPANY_VALUE                                  :Company value
+STR_MOBILE_GRAPH_PAYMENT_RATES                                  :Cargo payment rates
+STR_MOBILE_GRAPH_TYPE_TOOLTIP                                   :{BLACK}Choose the graph
+STR_MOBILE_GRAPH_LEGEND_TOOLTIP                                 :{BLACK}Tap to show or hide one in the graph
+STR_MOBILE_COMPANIES_VALUE                                      :Value {CURRENCY_LONG}
+STR_MOBILE_COMPANIES_YOU                                        :{COMPANY} (you)
+STR_MOBILE_COMPANY_PRESIDENT                                    :{PRESIDENT_NAME}, president
+STR_MOBILE_COMPANY_FOUNDED                                      :Founded {NUM}
+STR_MOBILE_COMPANY_VALUE                                        :Value {CURRENCY_LONG}
+STR_MOBILE_COMPANY_VEHICLES                                     :Vehicles
+STR_MOBILE_COMPANY_INFRASTRUCTURE                               :Infrastructure {RIGHT_ARROW}
+STR_MOBILE_COMPANY_COLOURS                                      :Colours
+STR_MOBILE_COMPANY_FACE                                         :Face
+STR_MOBILE_COMPANY_HQ                                           :Headquarters
+STR_MOBILE_COMPANY_DONE                                         :Done
+STR_MOBILE_COMPANY_MAIN_COLOUR                                  :Main colour
+STR_MOBILE_COMPANY_SECOND_COLOUR                                :Second colour
+STR_MOBILE_COMPANY_RENAME_COMPANY                               :Rename company
+STR_MOBILE_COMPANY_RENAME_PRESIDENT                             :Rename president
+STR_MOBILE_COMPANY_MENU_TOOLTIP                                 :{BLACK}Rename the company or its president
+STR_MOBILE_COMPANY_HQ_TAP                                       :Tap where the headquarters go (2×2 tiles)
+STR_MOBILE_COMPANY_HQ_BUILD                                     :Build headquarters · {CURRENCY_LONG}
+STR_MOBILE_COMPANY_HQ_MOVE                                      :Move headquarters · {CURRENCY_LONG}
+STR_MOBILE_COMPANY_HQ_MOVE_TITLE                                :Move the headquarters?
+STR_MOBILE_COMPANY_HQ_MOVE_TEXT                                 :The old building is removed. Moving costs {CURRENCY_LONG}.
+STR_MOBILE_COMPANY_HQ_MOVE_VERB                                 :Move
+STR_MOBILE_LEAGUE_RANK                                          :{COMMA}.
+STR_MOBILE_LEAGUE_TITLE                                         :{STRING} · {COMMA} points
+STR_MOBILE_LEAGUE_RATING                                        :Performance rating {RIGHT_ARROW}
 STR_MOBILE_REFIT_TITLE                                          :Refit {RAW_STRING}
 STR_MOBILE_REFIT_WHOLE_TRAIN                                    :Whole train
 STR_MOBILE_REFIT_ONLY_THIS                                      :Only this vehicle

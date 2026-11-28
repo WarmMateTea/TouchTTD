@@ -833,6 +833,12 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileGroups,
 
+	/**
+	 * Mobile layout: the Companies tab; %Window numbers:
+	 *   - 0 = #MobileCompaniesWidgets
+	 */
+	MobileCompanies,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

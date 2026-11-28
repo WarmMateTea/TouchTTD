@@ -20,6 +20,7 @@
 
 #include "stdafx.h"
 #include "mobile_gui.h"
+#include "mobile_company_gui.h"
 #include "gui.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -106,6 +107,17 @@ struct HubTab {
 	StringID label; ///< Text on the tab button.
 	WindowClass content; ///< Class of the window the tab opens.
 	void (*open)(); ///< Opens the window.
+	bool (*matches)(WindowClass cls) = nullptr; ///< Classes the tab may show besides \c content (the Graphs tab's graphs).
+
+	/**
+	 * Is a window of this class the tab's content?
+	 * @param cls The class.
+	 * @return \c true when it is.
+	 */
+	bool Shows(WindowClass cls) const
+	{
+		return cls == this->content || (this->matches != nullptr && this->matches(cls));
+	}
 };
 
 /** Static description of a hub. */
@@ -133,9 +145,9 @@ static const HubTab _vehicles_tabs[] = {
 static const HubTab _company_tabs[] = {
 	{STR_MOBILE_TAB_FINANCES, WindowClass::Finances, [] { ShowCompanyFinances(_local_company); }},
 	{STR_MOBILE_TAB_STATIONS, WindowClass::StationList, [] { ShowCompanyStations(_local_company); }},
-	{STR_MOBILE_TAB_COMPANIES, WindowClass::Company, [] { ShowCompany(_local_company); }},
+	{STR_MOBILE_TAB_COMPANIES, WindowClass::MobileCompanies, [] { ShowMobileCompanies(); }},
 	{STR_MOBILE_TAB_LEAGUE, WindowClass::CompanyLeague, [] { ShowFirstLeagueTable(); }},
-	{STR_MOBILE_TAB_GRAPHS, WindowClass::OperatingProfitGraph, [] { ShowOperatingProfitGraph(); }},
+	{STR_MOBILE_TAB_GRAPHS, WindowClass::OperatingProfitGraph, [] { ShowMobileGraph(); }, IsMobileGraphClass},
 };
 
 static const HubInfo _hubs[] = {
@@ -408,7 +420,7 @@ static void CloseMobileSheet()
  */
 static bool _opening_sheet_content = false; ///< A hub tab is opening its content (see MobileShowFinancesInHub).
 
-static void OpenSheetContent(WindowClass cls, void (*open)())
+static void OpenSheetContent(WindowClass cls, void (*open)(), bool (*matches)(WindowClass cls) = nullptr)
 {
 	CloseSheetContent();
 	_opening_sheet_content = true;
@@ -417,7 +429,7 @@ static void OpenSheetContent(WindowClass cls, void (*open)())
 
 	/* The window that was just opened, or brought to the front, is the frontmost of its class. */
 	for (Window *w : Window::IterateFromFront()) {
-		if (w->window_class != cls) continue;
+		if (w->window_class != cls && (matches == nullptr || !matches(w->window_class))) continue;
 		_sheet.content_cls = w->window_class;
 		_sheet.content_num = w->window_number;
 		break;
@@ -709,7 +721,7 @@ struct MobileHubTabsWindow : Window {
 	void OnPaint() override
 	{
 		uint8_t current = _last_hub_tab[to_underlying(this->hub)];
-		bool showing_tab = GetSheetContent() != nullptr && GetSheetContent()->window_class == _hubs[to_underlying(this->hub)].tabs[current].content;
+		bool showing_tab = GetSheetContent() != nullptr && _hubs[to_underlying(this->hub)].tabs[current].Shows(GetSheetContent()->window_class);
 		for (WidgetID widget = WID_MHUB_TAB_FIRST; widget <= WID_MHUB_TAB_LAST; ++widget) {
 			this->SetWidgetLoweredState(widget, showing_tab && widget - WID_MHUB_TAB_FIRST == current);
 		}
@@ -744,7 +756,7 @@ struct MobileHubTabsWindow : Window {
 		const HubInfo &info = _hubs[to_underlying(this->hub)];
 		if (index >= info.tabs.size()) return;
 		_last_hub_tab[to_underlying(this->hub)] = index;
-		OpenSheetContent(info.tabs[index].content, info.tabs[index].open);
+		OpenSheetContent(info.tabs[index].content, info.tabs[index].open, info.tabs[index].matches);
 		this->SetDirty();
 	}
 
@@ -815,6 +827,18 @@ static void ShowMobileHubTab(MobileHub hub, uint8_t tab)
 		return;
 	}
 	ToggleMobileHub(hub);
+}
+
+/**
+ * Open the current tab of the open hub again, e.g. after the Graphs tab's graph was changed.
+ * @return \c false when no hub is open.
+ */
+bool MobileReopenHubTab()
+{
+	MobileHubTabsWindow *open = dynamic_cast<MobileHubTabsWindow *>(FindWindowById(WindowClass::MobileHubTabs, 0));
+	if (open == nullptr) return false;
+	open->OpenTab(_last_hub_tab[to_underlying(open->hub)]);
+	return true;
 }
 
 /**

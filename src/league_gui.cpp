@@ -27,6 +27,9 @@
 #include "table/strings.h"
 #include "table/sprites.h"
 
+#include "mobile_gui.h"
+#include "mobile_company_gui.h"
+
 #include "safeguards.h"
 
 
@@ -201,6 +204,10 @@ static WindowDesc _performance_league_desc(
 
 void ShowPerformanceLeagueTable()
 {
+	if (IsMobileLayout()) {
+		ShowMobileLeague();
+		return;
+	}
 	AllocateWindowDescFront<PerformanceLeagueWindow>(_performance_league_desc, 0);
 }
 
