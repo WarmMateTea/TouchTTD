@@ -88,6 +88,8 @@ struct MobileFinancesWindow : Window {
 	{
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_MFIN_SCROLL);
+		this->window_number = company;
+		this->UpdateCompare(false);
 		this->FinishInitNested(company);
 		this->owner = company;
 		this->UpdateRows();
@@ -97,6 +99,29 @@ struct MobileFinancesWindow : Window {
 	const Company *GetCompany() const
 	{
 		return Company::GetIfValid(static_cast<CompanyID>(this->window_number));
+	}
+
+	/**
+	 * Years before this one that have figures: none in the company's first year, at most the two the game keeps.
+	 * @return The number of earlier years.
+	 */
+	int GetPastYears() const
+	{
+		const Company *c = this->GetCompany();
+		if (c == nullptr) return 0;
+		return std::clamp((TimerGameEconomy::year - c->inaugurated_year).base(), 0, 2);
+	}
+
+	/**
+	 * Compare with a year that has figures; in the first year there is none, so the second column goes
+	 * (round 6 design §1.1).
+	 * @param reinit Re-initialise the window when the column comes or goes.
+	 */
+	void UpdateCompare(bool reinit = true)
+	{
+		int past = this->GetPastYears();
+		this->compare = std::clamp(this->compare, past > 0 ? 1 : 0, past);
+		if (this->GetWidget<NWidgetStacked>(WID_MFIN_SEL_COMPARE)->SetDisplayedPlane(past > 0 ? 0 : SZSP_NONE) && reinit) this->ReInit();
 	}
 
 	/**
@@ -222,9 +247,12 @@ struct MobileFinancesWindow : Window {
 				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
 				/* Two value columns at the right, each as wide as the year labels above them. */
 				int col = ScaleGUITrad(VALUE_COLUMN);
+				/* One value column in the company's first year (no earlier year to compare with). */
+				int columns = this->compare > 0 ? 2 : 1;
 				Rect second = tr.WithWidth(col, !rtl);
-				Rect first = tr.Indent(col + WidgetDimensions::scaled.hsep_wide, !rtl).WithWidth(col, !rtl);
-				Rect names = tr.Indent(2 * (col + WidgetDimensions::scaled.hsep_wide), !rtl);
+				Rect first = columns == 2 ? tr.Indent(col + WidgetDimensions::scaled.hsep_wide, !rtl).WithWidth(col, !rtl) : second;
+				Rect names = tr.Indent(columns * (col + WidgetDimensions::scaled.hsep_wide), !rtl);
+				bool compare = columns == 2;
 
 				int y = r.top + WidgetDimensions::scaled.framerect.top - this->vscroll->GetPosition();
 				for (const Row &row : this->GetRows()) {
@@ -246,7 +274,7 @@ struct MobileFinancesWindow : Window {
 						}
 						DrawString(names.left, names.right, ty, STR_MOBILE_FINANCES_PROFIT, TextColour::Black);
 						DrawValue(first.left, first.right, ty, now, true);
-						DrawValue(second.left, second.right, ty, then, true);
+						if (compare) DrawValue(second.left, second.right, ty, then, true);
 					} else if (row.item == -1) {
 						const FinancesGroup &group = _finances_groups[row.group];
 						bool can_expand = group.items.size() > 1;
@@ -256,7 +284,7 @@ struct MobileFinancesWindow : Window {
 						Rect name = names.Indent(ad.width + WidgetDimensions::scaled.hsep_normal, rtl);
 						DrawString(name.left, name.right, ty, group.name, TextColour::Black);
 						DrawValue(first.left, first.right, ty, this->GetGroupValue(0, row.group), false);
-						DrawValue(second.left, second.right, ty, this->GetGroupValue(this->compare, row.group), false);
+						if (compare) DrawValue(second.left, second.right, ty, this->GetGroupValue(this->compare, row.group), false);
 						GfxFillRect(r.left, y + h - 1, r.right, y + h - 1, GetColourGradient(Colours::Grey, Shade::Dark));
 					} else {
 						ExpensesType type = *(_finances_groups[row.group].items.begin() + row.item);
@@ -264,7 +292,7 @@ struct MobileFinancesWindow : Window {
 						/* The desktop's category names are gold; here they are text like the rest. */
 						DrawString(name.left, name.right, ty, STR_FINANCES_SECTION_CONSTRUCTION + to_underlying(type), ExtendedTextColour{TextColour::Black, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}});
 						DrawValue(first.left, first.right, ty, this->GetValue(0, type), false);
-						DrawValue(second.left, second.right, ty, this->GetValue(this->compare, type), false);
+						if (compare) DrawValue(second.left, second.right, ty, this->GetValue(this->compare, type), false);
 					}
 					y += h;
 				}
@@ -368,7 +396,7 @@ struct MobileFinancesWindow : Window {
 			case WID_MFIN_REPAY: this->ShowLoanMenu(true); break;
 			case WID_MFIN_COMPARE: {
 				DropDownList list;
-				for (int period = 1; period <= 2; period++) {
+				for (int period = 1; period <= this->GetPastYears(); period++) {
 					list.push_back(MakeDropDownListStringItem(GetString(STR_JUST_INT, TimerGameEconomy::year - period), period));
 				}
 				ShowDropDownList(this, std::move(list), this->compare, widget);
@@ -398,6 +426,7 @@ struct MobileFinancesWindow : Window {
 	void OnInvalidateData([[maybe_unused]] int data = 0, [[maybe_unused]] bool gui_scope = true) override
 	{
 		if (!gui_scope) return;
+		this->UpdateCompare();
 		this->UpdateRows();
 		this->SetDirty();
 	}
@@ -413,7 +442,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_finances_widg
 		NWidget(NWID_HORIZONTAL), SetPadding(4, 4 + MOBILE_TEXT_INSET, 4, 4), SetPIP(0, 4, 0),
 			NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
 			NWidget(WWT_TEXT, Colours::Invalid, WID_MFIN_YEAR), SetMinimalSize(VALUE_COLUMN, 28), SetAlignment({AlignmentH::End, AlignmentV::Middle}), SetTextStyle(TextColour::Black, FontSize::Normal),
-			NWidget(WWT_DROPDOWN, Colours::Grey, WID_MFIN_COMPARE), SetMinimalSize(VALUE_COLUMN, 28), SetToolTip(STR_MOBILE_FINANCES_COMPARE_TOOLTIP),
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_MFIN_SEL_COMPARE),
+				NWidget(WWT_DROPDOWN, Colours::Grey, WID_MFIN_COMPARE), SetMinimalSize(VALUE_COLUMN, 28), SetToolTip(STR_MOBILE_FINANCES_COMPARE_TOOLTIP),
+			EndContainer(),
 		EndContainer(),
 	EndContainer(),
 	NWidget(NWID_HORIZONTAL),

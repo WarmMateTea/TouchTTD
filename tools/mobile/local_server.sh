@@ -8,9 +8,10 @@ WORK=${WORK:-/tmp/ttd-local-server}
 CFG="$WORK/server.cfg"
 mkdir -p "$WORK"
 # Match by config path with ps, not pkill -f: pkill -f would also match the shell running this script.
-pids() { ps -C openttd -o pid=,args= | awk -v cfg="$CFG" 'index($0, "-c " cfg) { print $1 }'; }
-P=$(pids); [ -n "$P" ] && kill $P 2>/dev/null && sleep 1
-[ "${1:-}" = stop ] && exit 0
+pids() { { ps -C openttd -o pid=,args= || true; } | awk -v cfg="$CFG" 'index($0, "-c " cfg) { print $1 }'; }
+P=$(pids)
+if [ -n "$P" ]; then kill $P 2>/dev/null || true; sleep 1; fi
+if [ "${1:-}" = stop ]; then exit 0; fi
 cat > "$CFG" <<CFG
 [network]
 server_name = TouchTTD test server
