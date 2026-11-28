@@ -1375,6 +1375,10 @@ STR_MOBILE_COMPANY_HQ_MOVE_TEXT                                 :The old buildin
 STR_MOBILE_COMPANY_HQ_MOVE_VERB                                 :Move
 STR_MOBILE_LEAGUE_RANK                                          :{COMMA}.
 STR_MOBILE_LEAGUE_TITLE                                         :{STRING} · {COMMA} points
+STR_MOBILE_PERFORMANCE_TITLE                                    :Performance rating
+STR_MOBILE_PERFORMANCE_POINTS                                   :{COMMA} / {COMMA}
+STR_MOBILE_PERFORMANCE_DETAIL_MONEY                             :{CURRENCY_SHORT} of {CURRENCY_SHORT}
+STR_MOBILE_PERFORMANCE_DETAIL_COUNT                             :{COMMA} of {COMMA}
 STR_MOBILE_LEAGUE_RATING                                        :Performance rating {RIGHT_ARROW}
 STR_MOBILE_HELP_TITLE                                           :Help and manuals
 STR_MOBILE_HELP_README                                          :Readme {RIGHT_ARROW}

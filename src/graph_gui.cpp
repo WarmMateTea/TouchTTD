@@ -35,6 +35,7 @@
 #include "mobile_gui.h"
 #include "dropdown_type.h"
 #include "dropdown_func.h"
+#include "mobile_company_gui.h"
 
 #include "table/strings.h"
 #include "table/sprites.h"
@@ -2450,6 +2451,10 @@ static void SelectMobileGraph(MobileGraph graph)
 
 void ShowPerformanceRatingDetail()
 {
+	if (IsMobileLayout()) {
+		ShowMobilePerformance();
+		return;
+	}
 	AllocateWindowDescFront<PerformanceRatingDetailWindow>(_performance_rating_detail_desc, 0);
 }
 
