@@ -28,6 +28,9 @@
 #include FT_GLYPH_H
 #include FT_TRUETYPE_TABLES_H
 
+#include "../mobile_skin.h"
+#include FT_MULTIPLE_MASTERS_H
+
 #include "../safeguards.h"
 
 /** Font cache for fonts that are based on a freetype font. */
@@ -210,6 +213,25 @@ GlyphID FreeTypeFontCache::MapCharToGlyph(char32_t key, bool allow_fallback)
 
 FT_Library _ft_library = nullptr;
 
+/**
+ * Set the weight of a variable font, on its 'wght' axis.
+ * @param face The font.
+ * @param weight The weight, or 0 to keep the font's default.
+ */
+static void SetVariableWeight(FT_Face face, int weight)
+{
+	if (weight <= 0) return;
+	FT_MM_Var *mm = nullptr;
+	if (FT_Get_MM_Var(face, &mm) != FT_Err_Ok || mm == nullptr) return;
+	std::vector<FT_Fixed> coords(mm->num_axis);
+	for (FT_UInt i = 0; i < mm->num_axis; i++) {
+		const FT_Var_Axis &axis = mm->axis[i];
+		coords[i] = axis.tag == FT_MAKE_TAG('w', 'g', 'h', 't') ? std::clamp<FT_Fixed>(weight * 65536, axis.minimum, axis.maximum) : axis.def;
+	}
+	FT_Set_Var_Design_Coordinates(face, mm->num_axis, coords.data());
+	FT_Done_MM_Var(_ft_library, mm);
+}
+
 class FreeTypeFontCacheFactory : public FontCacheFactory {
 public:
 	FreeTypeFontCacheFactory() : FontCacheFactory("freetype", "FreeType font provider") {}
@@ -260,6 +282,9 @@ public:
 			FT_Done_Face(face);
 			return nullptr;
 		}
+
+		/* A variable font (the mobile layout's Glass skin uses one): pick the weight the skin asks for. */
+		if (FT_HAS_MULTIPLE_MASTERS(face)) SetVariableWeight(face, GetMobileSkinFontWeight());
 
 		return LoadFont(fs, face, font_name, GetFontCacheFontSize(fs));
 	}

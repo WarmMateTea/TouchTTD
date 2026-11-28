@@ -11,6 +11,7 @@
 #include "mobile_skin.h"
 #include "mobile_gui.h"
 #include "palette_func.h"
+#include "table/sprites.h"
 #include "settings_type.h"
 #include "gfx_func.h"
 #include "zoom_func.h"
@@ -74,7 +75,7 @@ static const MobileSkinDesc _mobile_skins[] = {
 			.inset_bg = Rgb(0x000000, 30), .inset_text = Rgb(0xEEF2F7),
 			.news_bg = Rgb(0xFFD34D), .news_text = Rgb(0x17130A), .error_bg = Rgb(0xE5484D), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x3D8BFF), .tip_text = Rgb(0xFFFFFF),
 		},
-		MobileFrameStyle::FlatBorder, 8, 7, 6, "Manrope-Medium.ttf", true,
+		MobileFrameStyle::FlatBorder, 8, 7, 6, "Manrope-Variable.ttf", true,
 	},
 };
 static_assert(std::size(_mobile_skins) == to_underlying(MobileSkinId::End));
@@ -242,25 +243,99 @@ bool IsMobileSkinned()
 }
 
 /**
+ * How a token with an alpha is drawn: UI drawing is palette based, so a real blend isn't available. A dark token
+ * (Glass panels, wells) darkens what is below by repeating the game's transparency darkening (60 % brightness per
+ * pass); a light one (Glass buttons and edges, white at 8-18 %) is mixed into the panel colour and drawn solid.
+ * @param c The token.
+ * @param under The colour it lies on, for light tokens.
+ * @param[out] passes Darkening passes for a dark token; 0 for a solid colour.
+ * @return The solid colour (when \a passes is 0).
+ */
+static PixelColour ResolveToken(const MobileSkinColour &c, const MobileSkinColour &under, int &passes)
+{
+	passes = 0;
+	if (c.alpha == 255) return PixelColour{TokenIndex(c)};
+	auto channel = [](uint32_t rgb, int shift) { return static_cast<int>((rgb >> shift) & 0xFF); };
+	int luma = (channel(c.rgb, 16) * 3 + channel(c.rgb, 8) * 6 + channel(c.rgb, 0)) / 10;
+	if (luma < 128) {
+		/* Brightness left after the overlay: 1 - alpha; each pass leaves 154/256 of it. */
+		double left = 1.0 - c.alpha / 255.0;
+		passes = std::clamp(static_cast<int>(std::lround(std::log(std::max(left, 0.01)) / std::log(154.0 / 256.0))), 1, 6);
+		return PixelColour{0};
+	}
+	uint32_t mixed = 0;
+	for (int shift : {16, 8, 0}) {
+		int v = (channel(c.rgb, shift) * c.alpha + channel(under.rgb, shift) * (255 - c.alpha)) / 255;
+		mixed |= static_cast<uint32_t>(v) << shift;
+	}
+	return PixelColour{TokenIndex({mixed, 255})};
+}
+
+/**
+ * Fill a rectangle: a solid colour, or darkening passes for a translucent token.
+ * @param r The rectangle.
+ * @param colour The solid colour.
+ * @param passes Darkening passes instead (0 for solid).
+ */
+static void FillToken(const Rect &r, PixelColour colour, int passes)
+{
+	if (passes == 0) {
+		GfxFillRect(r, colour);
+		return;
+	}
+	for (int i = 0; i < passes; i++) GfxFillRect(r, PALETTE_TO_TRANSPARENT, FillRectMode::Recolour);
+}
+
+/**
  * Fill a rectangle with rounded corners: each of the first and last \a radius rows is inset by the circle.
  * @param r The rectangle.
  * @param radius The corner radius in pixels.
  * @param colour The colour.
  */
-static void FillRoundedRect(const Rect &r, int radius, PixelColour colour)
+static void FillRoundedRect(const Rect &r, int radius, PixelColour colour, int passes = 0)
 {
 	if (radius <= 0) {
-		GfxFillRect(r, colour);
+		FillToken(r, colour, passes);
 		return;
 	}
 	for (int y = 0; y < radius; y++) {
 		/* Distance of this row's middle from the circle's centre. */
 		double dy = radius - y - 0.5;
 		int inset = radius - static_cast<int>(std::lround(std::sqrt(std::max(0.0, static_cast<double>(radius) * radius - dy * dy))));
-		GfxFillRect(r.left + inset, r.top + y, r.right - inset, r.top + y, colour);
-		GfxFillRect(r.left + inset, r.bottom - y, r.right - inset, r.bottom - y, colour);
+		FillToken({r.left + inset, r.top + y, r.right - inset, r.top + y}, colour, passes);
+		if (r.bottom - y != r.top + y) FillToken({r.left + inset, r.bottom - y, r.right - inset, r.bottom - y}, colour, passes);
 	}
-	if (r.top + radius <= r.bottom - radius) GfxFillRect(r.left, r.top + radius, r.right, r.bottom - radius, colour);
+	if (r.top + radius <= r.bottom - radius) FillToken({r.left, r.top + radius, r.right, r.bottom - radius}, colour, passes);
+}
+
+/**
+ * Draw only the outline of a rounded rectangle (for translucent panels, where filling the edge colour first would
+ * cover the map).
+ * @param r The rectangle.
+ * @param radius The corner radius in pixels.
+ * @param colour The colour.
+ * @param px Line width.
+ */
+static void DrawRoundedOutline(const Rect &r, int radius, PixelColour colour, int px)
+{
+	GfxFillRect(r.left + radius, r.top, r.right - radius, r.top + px - 1, colour);
+	GfxFillRect(r.left + radius, r.bottom - px + 1, r.right - radius, r.bottom, colour);
+	GfxFillRect(r.left, r.top + radius, r.left + px - 1, r.bottom - radius, colour);
+	GfxFillRect(r.right - px + 1, r.top + radius, r.right, r.bottom - radius, colour);
+	/* The corners, as the edge pixels of the rounded fill. */
+	int prev = radius;
+	for (int y = 0; y < radius; y++) {
+		double dy = radius - y - 0.5;
+		int inset = radius - static_cast<int>(std::lround(std::sqrt(std::max(0.0, static_cast<double>(radius) * radius - dy * dy))));
+		int from = std::min(inset, prev);
+		int to = std::max(inset, prev) + px - 1;
+		if (y == 0) from = inset, to = radius;
+		GfxFillRect(r.left + from, r.top + y, r.left + to, r.top + y, colour);
+		GfxFillRect(r.right - to, r.top + y, r.right - from, r.top + y, colour);
+		GfxFillRect(r.left + from, r.bottom - y, r.left + to, r.bottom - y, colour);
+		GfxFillRect(r.right - to, r.bottom - y, r.right - from, r.bottom - y, colour);
+		prev = inset;
+	}
 }
 
 /**
@@ -287,8 +362,9 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	if (_cur_dpi != nullptr) _mobile_skin_frame = {left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
 
 	Rect r{left, top, right, bottom};
-	PixelColour bg{TokenIndex(GetSurfaceBackground(t, s))};
-	PixelColour edge{TokenIndex(t.panel_edge)};
+	int bg_passes, edge_passes;
+	PixelColour bg = ResolveToken(GetSurfaceBackground(t, s), t.panel_bg, bg_passes);
+	PixelColour edge = ResolveToken(t.panel_edge, t.panel_bg, edge_passes);
 	int px = std::max(1, ScaleGUITrad(1));
 
 	/* Rounded corners: panels and titles take the panel radius, buttons and wells the button radius. */
@@ -296,12 +372,18 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	int radius = std::min({ScaleGUITrad(panel ? skin.radius : skin.button_radius), r.Width() / 2, r.Height() / 2});
 	if (radius > 0) {
 		bool border = skin.frame == MobileFrameStyle::FlatBorder;
-		FillRoundedRect(r, radius, border ? edge : bg);
-		if (border && !flags.Test(FrameFlag::BorderOnly)) FillRoundedRect(r.Shrink(px), std::max(0, radius - px), bg);
+		if (border && bg_passes > 0) {
+			/* Translucent: darken once, then draw the edge as a line and darken the inside further. */
+			if (!flags.Test(FrameFlag::BorderOnly)) FillRoundedRect(r.Shrink(px), std::max(0, radius - px), bg, bg_passes);
+			DrawRoundedOutline(r, radius, edge, px);
+			return true;
+		}
+		FillRoundedRect(r, radius, border ? edge : bg, border ? edge_passes : bg_passes);
+		if (border && !flags.Test(FrameFlag::BorderOnly)) FillRoundedRect(r.Shrink(px), std::max(0, radius - px), bg, bg_passes);
 		return true;
 	}
 
-	if (!flags.Test(FrameFlag::BorderOnly)) GfxFillRect(r, bg);
+	if (!flags.Test(FrameFlag::BorderOnly)) FillToken(r, bg, bg_passes);
 
 	if (skin.frame == MobileFrameStyle::Flat) return true;
 	/* FlatBorder: a border of 1 GUI pixel in the edge token, and Slate's lighter line along the top inside. */
@@ -348,6 +430,16 @@ ExtendedTextColour MobileSkinTextColour(MobileSkinText meaning, TextColour class
 SpriteID MobileSkinIcon(SpriteID classic)
 {
 	return classic;
+}
+
+/**
+ * The weight to use for a variable TrueType font: the skin's font is the variable Manrope (Glass), whose default is
+ * ExtraLight.
+ * @return The weight (the font's 'wght' axis), or 0 to leave the font's default.
+ */
+int GetMobileSkinFontWeight()
+{
+	return IsMobileSkinned() ? 500 : 0;
 }
 
 /** @return Whether text is drawn without its drop shadow: the skins are flat (never on the map). */

@@ -14,7 +14,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | 6 | Skin hooks + Classic, pixel-identical (§5.3.1) | done, verified pixel-identical headless |
 | 7 | Slate (§5.3.2) | done, headless; Classic re-verified pixel-identical |
 | 8 | Flat, with radius and TTF (§5.3.3) | done, headless; Classic re-verified |
-| 9 | Glass, with alpha and margin (§5.3.4) | |
+| 9 | Glass, with alpha and margin (§5.3.4) | done, headless; Classic re-verified |
 | 10 | Ghost signals (§2.3) | |
 | 11 | Infrastructure, newspaper picture, "Random face" (§4.9–4.12) | |
 | 12 | Mono icon sheet (§5.3.5) | artwork, not code |
@@ -146,3 +146,20 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 ### Findings
 - **The map's labels change font too**: town and station names use the normal font, so with Flat they are in Inter. The design says a skin must not change the map; separate fonts for viewport signs would need a font size of their own. Kept for now; a question for the designer.
 - Scrollbars and the edit box's clear button keep their classic look (they fill with the widget colour's gradient directly, not through `DrawFrameRect()`). Backlog.
+
+## 9. Glass (§5.3.4)
+
+### Steps
+- **Translucent panels without a real blend** (`ResolveToken()`, `FillToken()`, `mobile_skin.cpp`): UI drawing is palette based (8 bpp and 32 bpp alike), so a token with an alpha is drawn one of two ways:
+  - a **dark** token (Glass `panel.bg` #0E1218 at 85 %, title bars, `inset.bg` black at 30 %) darkens what is below by repeating the game's own transparency darkening (`PALETTE_TO_TRANSPARENT`, 60 % brightness per pass): the number of passes is chosen so the brightness left is about 1 − alpha (85 % → 4 passes, 30 % → 1). That is the "darkening blend, no blur" of the design;
+  - a **light** token (Glass `button.bg` white at 8 %, pressed 18 %, `panel.edge` 14 %) is mixed into the panel colour and drawn solid.
+  Translucent rounded panels draw the darkened inside and then the edge as an outline (`DrawRoundedOutline()`), because filling the edge colour first would cover the map.
+- **Chrome margin**: Glass's 6 GUI px are added to the layout pass's margin (`MobileSkinChromeMargin()`, item 6): the pill, minimap button, dock and sheet float away from the edges.
+- **Manrope**: Google Fonts only ships it as a variable font (`Manrope[wght].ttf`, SIL OFL 1.1), bundled as `media/baseset/Manrope-Variable.ttf` with `Manrope-LICENSE.txt`. Its default weight is 200 (ExtraLight), so the FreeType loader (`freetypefontcache.cpp`) sets the weight of any variable font to what the skin asks for (`GetMobileSkinFontWeight()`: 500 on a skin, untouched otherwise) with `FT_Get_MM_Var()` / `FT_Set_Var_Design_Coordinates()` (`SetVariableWeight()`).
+- The setting now offers all four: Classic, Slate, Flat, Glass.
+- Screenshots: `screenshots/round6/skins/glass-{L,P}-{shell,towns,rail,menu}.png`, `glass-L-confirm.png`.
+
+### Findings
+- At the design's 85 % the panels are nearly black over the map; the map shows through only at the edges and in bars. That's the value the design chose for readability over a busy town (§5.2); 72 % for button-only bars isn't separate yet (the frame hook doesn't know which window it draws; all panels use 85 %).
+- Palette mapping again: Glass's green `#2FB36B` becomes a pale grey-green. A 32 bpp fill path for skin colours would give exact values (backlog, with Slate's finding).
+- A static Manrope Medium would have needed a font tool (fontTools) that isn't installed here; setting the weight at load works for any variable font and keeps the official file.
