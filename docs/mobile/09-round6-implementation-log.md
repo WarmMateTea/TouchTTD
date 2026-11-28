@@ -17,7 +17,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | 9 | Glass, with alpha and margin (§5.3.4) | done, headless; Classic re-verified |
 | 10 | Ghost signals (§2.3) | done, headless |
 | 11 | Infrastructure, newspaper picture, "Random face" (§4.9–4.12) | done, headless (newspaper picture untested: no company or vehicle news in the test games) |
-| 12 | Mono icon sheet (§5.3.5) | artwork, not code |
+| 12 | Mono icon sheet (§5.3.5) | artwork, not code: the hook (`MobileSkinIcon()`) is in place; Flat and Glass use classic sprites until the sheet exists |
 | – | Device pass (§3) | waits for the phone (Tailscale down) |
 
 ## 1. Round 5 review fixes (§1)
