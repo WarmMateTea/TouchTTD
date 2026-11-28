@@ -852,7 +852,13 @@ struct MobileCompanyWindow : Window {
 				this->colours = widget == WID_MCO_COLOURS;
 				this->UpdatePlanes();
 				break;
-			case WID_MCO_FACE_BUTTON: ShowCompanyManagerFaceWindow(this); break;
+			case WID_MCO_FACE_BUTTON: {
+				/* A new random face of the same style (round 6 design, 4.12: covers most uses of the face editor). */
+				CompanyManagerFace face = c->face;
+				RandomiseCompanyManagerFace(face, _interactive_random);
+				Command<Commands::SetCompanyManagerFace>::Post(face.style, face.bits);
+				break;
+			}
 			case WID_MCO_PRIMARY:
 			case WID_MCO_SECONDARY: {
 				bool primary = widget == WID_MCO_PRIMARY;
@@ -976,7 +982,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_company_widge
 		NWidget(WWT_PANEL, Colours::Grey),
 			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPadding(4), SetPIP(0, 4, 0),
 				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MCO_COLOURS), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_COMPANY_COLOURS, STR_COMPANY_VIEW_COLOUR_SCHEME_TOOLTIP),
-				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MCO_FACE_BUTTON), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_COMPANY_FACE, STR_COMPANY_VIEW_NEW_FACE_TOOLTIP),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MCO_FACE_BUTTON), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_COMPANY_RANDOM_FACE, STR_FACE_NEW_FACE_TOOLTIP),
 				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MCO_HQ), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_COMPANY_HQ, STR_COMPANY_VIEW_BUILD_HQ_TOOLTIP),
 			EndContainer(),
 		EndContainer(),

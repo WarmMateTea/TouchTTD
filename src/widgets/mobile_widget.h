@@ -198,7 +198,7 @@ enum MobileCompanyWidgets : WidgetID {
 	WID_MCO_SECONDARY, ///< Colours: the second colour.
 	WID_MCO_SEL_BUTTONS, ///< Selection: the own company's buttons, Done (colours), the headquarters review, or nothing.
 	WID_MCO_COLOURS, ///< Colours.
-	WID_MCO_FACE_BUTTON, ///< Face (the desktop window).
+	WID_MCO_FACE_BUTTON, ///< Random face.
 	WID_MCO_HQ, ///< Build or move the headquarters.
 	WID_MCO_DONE, ///< Colours: back to the information.
 	WID_MCO_STATUS, ///< Headquarters review: the hint, cost or error.

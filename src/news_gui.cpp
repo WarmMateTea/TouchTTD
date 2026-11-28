@@ -753,6 +753,38 @@ struct MobileNewspaperWindow : Window {
 		return {line, std::string{}};
 	}
 
+	/**
+	 * Draw the news picture, centred, in newspaper grey: a company's president for company news, the vehicle for a
+	 * new vehicle.
+	 * @param r Where; its top is the picture's top.
+	 * @return The first row below the picture (r.top without one).
+	 */
+	int DrawPicture(const Rect &r) const
+	{
+		switch (this->ni->style) {
+			case NewsStyle::Company: {
+				const CompanyNewsInformation *cni = static_cast<const CompanyNewsInformation *>(this->ni->data.get());
+				if (cni == nullptr) return r.top;
+				Dimension d{static_cast<uint>(ScaleGUITrad(92)), static_cast<uint>(ScaleGUITrad(119))};
+				Rect face{CentreBounds(r.left, r.right, d.width), r.top, CentreBounds(r.left, r.right, d.width) + static_cast<int>(d.width) - 1, r.top + static_cast<int>(d.height) - 1};
+				DrawCompanyManagerFace(cni->face, cni->colour, face);
+				if (!this->ni->flags.Test(NewsFlag::InColour)) GfxFillRect(face, PALETTE_NEWSPAPER, FillRectMode::Recolour);
+				return face.bottom + 1 + ScaleGUITrad(4);
+			}
+			case NewsStyle::Vehicle: {
+				if (!std::holds_alternative<EngineID>(this->ni->ref1)) return r.top;
+				EngineID engine = std::get<EngineID>(this->ni->ref1);
+				int h = ScaleGUITrad(40);
+				Rect band = r.WithHeight(h);
+				DrawVehicleEngine(band.left, band.right, CentreBounds(band.left, band.right, 0), CentreBounds(band.top, band.bottom, 0), engine, GetEnginePalette(engine, _local_company), EngineImageType::Preview);
+				if (!this->ni->flags.Test(NewsFlag::InColour)) GfxFillRect(band, PALETTE_NEWSPAPER, FillRectMode::Recolour);
+				return band.bottom + 1 + ScaleGUITrad(4);
+			}
+			default:
+				return r.top;
+		}
+	}
+
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
 	{
 		switch (widget) {
@@ -778,6 +810,8 @@ struct MobileNewspaperWindow : Window {
 				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), ScaleGUITrad(8));
 				const ExtendedTextColour black{TextColour::Black, ExtendedTextColourFlag::Forced};
 				tr.top = DrawStringMultiLine(tr, GetString(STR_JUST_DATE_LONG, this->ni->date), black, AlignmentH::Start) + ScaleGUITrad(4);
+				/* The picture above the headline (round 6 design, 4.11): the president's face, or the new vehicle. */
+				tr.top = this->DrawPicture(tr);
 				auto [headline, body] = this->SplitText();
 				int large = GetCharacterHeight(FontSize::Large);
 				Rect hr = tr.WithHeight(std::min(tr.Height(), 3 * large));

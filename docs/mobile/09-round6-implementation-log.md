@@ -16,7 +16,7 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
 | 8 | Flat, with radius and TTF (§5.3.3) | done, headless; Classic re-verified |
 | 9 | Glass, with alpha and margin (§5.3.4) | done, headless; Classic re-verified |
 | 10 | Ghost signals (§2.3) | done, headless |
-| 11 | Infrastructure, newspaper picture, "Random face" (§4.9–4.12) | |
+| 11 | Infrastructure, newspaper picture, "Random face" (§4.9–4.12) | done, headless (newspaper picture untested: no company or vehicle news in the test games) |
 | 12 | Mono icon sheet (§5.3.5) | artwork, not code |
 | – | Device pass (§3) | waits for the phone (Tailscale down) |
 
@@ -173,3 +173,13 @@ Design input: [`handoffs/12-design-to-impl-round6.md`](handoffs/12-design-to-imp
   - `RecordGhostSignal()` skips conversions and tracks that already have a signal, and works out the signal positions as the command would (the copied positions of the row, or the default: both sides, one for path signals).
 - **Drawing** (`DrawSignals()`, `DrawSingleSignal()`, `rail_cmd.cpp`): a tile with a ghost is drawn through the signal code even without signals of its own; the ghost uses the pending type and variant. The ghosts last while the review is pending (`SetState()` clears them) and their tiles are repainted when they change.
 - **Solid, not see-through**: the game's transparency drawing only darkens a sprite, which can't be seen on grass. The design's fallback applies: the real sprite, solid, over the pending stretch's white highlight. `L16` (ghosts, then the same three signals built).
+
+## 11. Infrastructure, newspaper picture, Random face (§4.9–4.12)
+
+### Steps
+- **Infrastructure** (`CompanyInfrastructureWindow`, `company_gui.cpp`): a mobile desc (title, ✕ `WID_CI_MOBILE_CLOSE`, the list with rows of 32); the same item list as the desktop, drawn as label ··· "count · £x a year" (just the count when maintenance is off), section headers in dark green, and "Total maintenance" at the bottom. Opened from the company window's "Infrastructure ›" over it in the sheet. `L18`.
+- **Random face** (§4.12): the company window's Face button became "Random face": `RandomiseCompanyManagerFace()` on a copy of the current face (same style), then `Commands::SetCompanyManagerFace`. The desktop face editor is no longer reachable from the mobile layout. `L17`.
+- **Newspaper picture** (§4.11, `MobileNewspaperWindow::DrawPicture()`, `news_gui.cpp`): between the date and the headline, centred: the president's face for company news (`NewsStyle::Company`), the vehicle for a new vehicle (`NewsStyle::Vehicle`), in newspaper grey unless the paper is in colour. Drawn at its natural size, not scaled to the sheet width (sprites don't scale here).
+
+### Not done
+- The newspaper picture is untested: neither test game produced company or new-vehicle news in the time tried.
