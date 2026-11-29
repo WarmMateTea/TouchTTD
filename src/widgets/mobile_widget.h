@@ -175,6 +175,7 @@ enum MobileAutoreplaceWidgets : WidgetID {
 	WID_MAR_RENEW, ///< Renew old vehicles, on or off.
 	WID_MAR_SEL_KEEP_LENGTH, ///< Selection showing the keep-length toggle for trains.
 	WID_MAR_KEEP_LENGTH, ///< Remove wagons to keep the length, on or off.
+	WID_MAR_GROUP, ///< Which group the replacements are for.
 };
 
 /** Widgets of the mobile Companies tab (round 5 design, batch 11). */

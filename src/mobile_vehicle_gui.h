@@ -17,6 +17,7 @@
 #include "tile_type.h"
 #include "window_type.h"
 #include "station_type.h"
+#include "group_type.h"
 #include "network/network_type.h"
 
 struct BaseStation;
@@ -25,7 +26,7 @@ struct Vehicle;
 void ShowMobileDepotWindow(TileIndex tile, VehicleType type);
 void ShowMobileRefitWindow(const Vehicle *v);
 void ShowMobileGroups(VehicleType type);
-void ShowMobileAutoreplace(VehicleType type);
+void ShowMobileAutoreplace(VehicleType type, GroupID group = ALL_GROUP);
 void ShowMobileNewTrainWindow(TileIndex tile, VehicleID target);
 void ShowMobileTrainWindow(const Vehicle *v, bool add_stops = false, bool show_details = false);
 void MobileStopAddingStops();

@@ -1343,6 +1343,10 @@ STR_MOBILE_GROUP_DELETE_TEXT                                    :Its vehicles st
 STR_MOBILE_REPLACE_VEHICLES                                     :Replace vehicles {RIGHT_ARROW}
 STR_MOBILE_REPLACE_VEHICLES_TOOLTIP                             :{BLACK}Choose new models to replace old ones when they visit a depot
 STR_MOBILE_REPLACE_TITLE                                        :Replace vehicles
+STR_MOBILE_REPLACE_GROUP                                        :For: {RAW_STRING}
+STR_MOBILE_REPLACE_GROUP_TITLE                                  :Replace vehicles in
+STR_MOBILE_REPLACE_GROUP_ALL                                    :All vehicles
+STR_MOBILE_REPLACE_GROUP_TOOLTIP                                :{BLACK}Replacements apply to all vehicles, the ungrouped ones, or one group
 STR_MOBILE_REPLACE_NONE                                         :No vehicles of this kind yet
 STR_MOBILE_REPLACE_MODEL                                        :{ENGINE} · {COMMA} in use
 STR_MOBILE_REPLACE_NOT_REPLACED                                 :Not replaced
