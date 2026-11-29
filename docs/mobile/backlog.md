@@ -24,20 +24,24 @@ Left over: a "Continue" entry on the main menu (the menus are in design round 4)
 - **Rail and road toolbars on MobileToolbarWindow**: they predate the base class and keep their own copies of the status, Cancel and Build logic.
 - **Steppers: hold to repeat** (round 5 design §4): Settings' − value + steps once per tap. A held finger is a long press today (tooltip); repeating needs the gesture layer to send repeated clicks while a stepper button is held.
 - **Station picker Type row** for NewGRF station classes/types (design round 3 §3.2) isn't built; base game unaffected.
-- **Per-group autoreplace and group extras** (round 5 §12): the mobile Replace vehicles sheet sets replacements for `ALL_GROUP` only; `Commands::SetAutoreplace` takes a group, so a group picker at the top of the sheet would do it. The group manager lacks colours, sub-groups and "add shared vehicles" (`Commands::SetGroupLivery`, `AlterGroupMode::SetParent`, `Commands::AddSharedVehiclesToGroup`).
+- **Group extras** (round 5 §12; per-group autoreplace done in round 7): the group manager lacks colours, sub-groups and "add shared vehicles" (`Commands::SetGroupLivery`, `AlterGroupMode::SetParent`, `Commands::AddSharedVehiclesToGroup`).
 - **Timetable: travel times and start date** (round 5 §12): the mobile Timetable tab sets wait times only; travel times (`MTF_TRAVEL_TIME`), clearing, and the start date are in the desktop timetable window behind "More timetable options ›".
 - **Company window leftovers** (round 5 §13.1): the face is drawn at desktop size (no 64-tall row); the face editor and infrastructure are desktop windows; while placing the headquarters the highlight follows the pointer rather than staying on the pending 2×2 (keep `_thd` on the pending tile, as the review flow's `ShowFrozen()` does).
-- **Range chips for the town and industry graphs** (round 6 §4.7): the mobile layout draws all ranges (produced, transported, delivered, waiting); a second row of chips toggling `excluded_range` would let players hide some, and the scale (months/quarters/years) has no control either.
 - **Online content leftovers** (round 5 §14.1): the download progress window is the desktop one (restyle: bar, "x of y MB", Cancel 40 tall); details are a panel under the list, not an inline expansion; the state icons are the small desktop sprites.
 - **Text input leftovers** (round 5 §14.3): preselect the text so typing replaces it (needs a selection in `Textbuf`); a verb per query ("Rename", "Save") instead of OK; move the box above the keyboard instead of to the top (needs the keyboard height from SDL: `SDL_GetTextInputArea`/screen keyboard events).
 - **Multiplayer leftovers** (round 5 §15.3): a ping per server (needs the coordinator's data), team and private chat, the start-server window in a mobile layout, and for company owners, adding a player to the allow list from the mobile layout (the desktop client list has it).
 - **First-run tips resume** (round 5 §15.2): remember the tip reached, so leaving mid-way doesn't restart them.
-- **Estimates don't check money**: an industry (and probably any) estimate in test mode succeeds when the company can't afford it; only the real build fails with "not enough cash". Compare the estimate's cost with `Company::money` (plus the loan headroom) before offering Fund/Build.
-- **Skins: scrollbars and edit box clear button** (round 6, item 8): they keep the classic colours (`DrawVerticalScrollbar()`, `DrawHorizontalScrollbar()` and `QueryString::DrawEditBox()` fill with the widget colour's gradient directly). Give them a hook like `MobileSkinDrawFrame()`.
-- **Skins and map labels** (round 6, item 8): the skin's TrueType font also draws town and station names on the map (they use the normal font). Viewport signs would need their own font size to keep the sprite font.
-- **Skins: exact colours and bar transparency** (round 6, items 7-9): skin colours are the nearest palette colours (Slate's panels, Glass's green differ from the tokens); a 32 bpp fill path for skin frames would give the exact RGB and real alpha. Glass button-only bars should be 72 % (the frame hook needs to know the window: e.g. a flag set by the dock and toolbars while they draw).
+- **Skins: exact colours** (round 6, items 7-9; round 7 design §3.2: palette is fine for v1): a 32 bpp fill path for skin frames would give the exact RGB and real alpha. Only if Glass still disappoints on the phone after round 7.
 - **Depot entrance arrow** is the white one-way road arrow; `PALETTE_TO_YELLOW` doesn't recolour it. A real yellow arrow needs a sprite.
 
 ## Glass: stale pixels under translucent panels (found in the round 7 device pass) — FIXED in round 7 part C (the map is drawn under translucent windows)
 
 Glass darkens whatever the screen buffer holds under a panel (`MobileSkinDrawFrame`, repeated `PALETTE_TO_TRANSPARENT` passes). Where the map doesn't redraw first, old pixels show through. Seen on the phone: a darker rectangle where the status pill was before a sheet covered it, and the main menu's version line under the navigation bar after Continue (gone at the next full redraw). Headless: ghost text of another row in the Online content list. A fix probably needs the area under a translucent frame redrawn (the viewport, or a solid fill under the window's own bounds) before the darkening. Look at it together with round 7 §2.3 (single 65 % level).
+
+## Glass: the sheet's top strip is darker (round 7, part C)
+
+Where the hub tabs window overlaps the sheet's other windows, Glass darkens twice; the rest of the sheet is one level. Look at it after the device pass (round 7 §3 check 13 decides Glass's level anyway).
+
+## Industry picker: "Place it" when the company can't pay (round 7, part D)
+
+The money check comes at the review after placing; the picker's "Place it · £x" button is still green when the price is above the company's money. Could grey it, or say "(not enough money)".

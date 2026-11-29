@@ -16,7 +16,8 @@ Its ranked scope: (1) the device pass, (2) review fixes §1.1–§1.7, (3) skinn
 | 6 | Tap the face for the face editor (§3.4) | Built (part C) |
 | 7a | Money checks in estimates | Built (part D) |
 | 7b | Range and scale chips for town and industry graphs | Built (part E) |
-| 7c–8 | Per-group autoreplace, mono icons | Not started |
+| 7c | Per-group autoreplace | Built (part F) |
+| 8 | Mono icon sheet | Artwork (designer offered to draw it) |
 
 ---
 
@@ -226,3 +227,14 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
 ### Findings
 
 - **Crash fixed before commit:** `for (char32_t c : Utf8View(GetString(str)))` iterates a destroyed temporary (the range-for keeps only the view alive). The garbage reached the layouter's `NOT_REACHED` for `\0`/`\n` (`gfx_layout.cpp` line 70). Always keep the string in a local first.
+
+---
+
+## Part F: per-group autoreplace (§4.7, from the backlog)
+
+- `MobileAutoreplaceWindow` (`mobile_vehicle_gui.cpp`) has a `group` and a dropdown under its title, `WID_MAR_GROUP` (appended to `MobileAutoreplaceWidgets`): "For: All vehicles / Ungrouped trains / Group 1…".
+- The model list (`GetGroupNumEngines`), the current replacement (`EngineReplacementForCompany`) and `Commands::SetAutoreplace` all use it instead of `ALL_GROUP`.
+- `ShowMobileAutoreplace(type, group)`: the train list's "Replace vehicles" passes the group it is filtered by.
+- The window's own `OnClick` now handles the group dropdown and hands everything else to `OnClickReplace` (the former `OnClick`).
+- Screenshot: `screenshots/round7/L-autoreplace-group.png` (the `b11test.sav` save, Group 1).
+- Still not in the mobile layout: group colours, sub-groups, "add shared vehicles" (backlog).

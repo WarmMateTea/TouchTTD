@@ -2471,9 +2471,10 @@ struct MobileAutoreplaceWindow : Window {
 	VehicleType type; ///< The vehicle type.
 	std::vector<EngineID> engines; ///< The models in use.
 	EngineID menu_engine = EngineID::Invalid(); ///< Model whose replacement dropdown is open.
+	GroupID group = ALL_GROUP; ///< Replacements of this group: ALL_GROUP for all vehicles, DEFAULT_GROUP for ungrouped ones.
 	Scrollbar *vscroll = nullptr;
 
-	MobileAutoreplaceWindow(WindowDesc &desc, VehicleType type) : Window(desc), type(type)
+	MobileAutoreplaceWindow(WindowDesc &desc, VehicleType type, GroupID group) : Window(desc), type(type), group(group)
 	{
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_MAR_SCROLL);
@@ -2486,7 +2487,7 @@ struct MobileAutoreplaceWindow : Window {
 	{
 		this->engines.clear();
 		for (const Engine *e : Engine::IterateType(this->type)) {
-			if (GetGroupNumEngines(_local_company, ALL_GROUP, e->index) > 0) this->engines.push_back(e->index);
+			if (GetGroupNumEngines(_local_company, this->group, e->index) > 0) this->engines.push_back(e->index);
 		}
 		this->vscroll->SetCount(this->engines.size());
 	}
@@ -2534,8 +2535,8 @@ struct MobileAutoreplaceWindow : Window {
 		for (auto it = first; it != last; ++it) {
 			Rect rr = tr.WithHeight(row);
 			int y = CentreBounds(rr.top, rr.bottom, 2 * line);
-			DrawString(rr.left, rr.right, y, GetString(STR_MOBILE_REPLACE_MODEL, *it, GetGroupNumEngines(_local_company, ALL_GROUP, *it)), TextColour::Black);
-			EngineID with = c == nullptr ? EngineID::Invalid() : EngineReplacementForCompany(c, *it, ALL_GROUP);
+			DrawString(rr.left, rr.right, y, GetString(STR_MOBILE_REPLACE_MODEL, *it, GetGroupNumEngines(_local_company, this->group, *it)), TextColour::Black);
+			EngineID with = c == nullptr ? EngineID::Invalid() : EngineReplacementForCompany(c, *it, this->group);
 			std::string text = with == EngineID::Invalid() ? GetString(STR_MOBILE_REPLACE_NOT_REPLACED) : GetString(STR_MOBILE_REPLACE_WITH, with);
 			DrawString(rr.left, rr.right, y + line, text, with == EngineID::Invalid() ? TextColour::Black : TextColour::DarkGreen);
 			DrawString(rr.left, rr.right, CentreBounds(rr.top, rr.bottom, line), STR_JUST_RIGHT_ARROW, TextColour::Black, AlignmentH::End);
@@ -2544,7 +2545,8 @@ struct MobileAutoreplaceWindow : Window {
 		}
 	}
 
-	void OnClick(Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	/** The other buttons and the list: a click as OnClick() gets it. */
+	void OnClickReplace(Point pt, WidgetID widget)
 	{
 		const Company *c = Company::GetIfValid(_local_company);
 		if (c == nullptr) return;
@@ -2561,7 +2563,7 @@ struct MobileAutoreplaceWindow : Window {
 				if (it == this->engines.end()) break;
 				/* The models that can replace it: same type, and for trains and road vehicles the same rail or road type. */
 				this->menu_engine = *it;
-				EngineID current = EngineReplacementForCompany(c, *it, ALL_GROUP);
+				EngineID current = EngineReplacementForCompany(c, *it, this->group);
 				DropDownList list;
 				list.push_back(MakeDropDownListStringItem(STR_MOBILE_REPLACE_NOT_REPLACED, EngineID::Invalid().base()));
 				for (const Engine *e : Engine::IterateType(this->type)) {
@@ -2578,23 +2580,57 @@ struct MobileAutoreplaceWindow : Window {
 		}
 	}
 
+	/** @return The name of the group whose replacements are shown. */
+	std::string GetGroupName() const
+	{
+		if (this->group == ALL_GROUP) return GetString(STR_MOBILE_REPLACE_GROUP_ALL);
+		if (this->group == DEFAULT_GROUP) return GetString(STR_GROUP_DEFAULT_TRAINS + to_underlying(this->type));
+		return GetString(STR_GROUP_NAME, this->group);
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget != WID_MAR_GROUP) {
+			this->OnClickReplace(pt, widget);
+			return;
+		}
+		/* Replacements apply to all vehicles, the ungrouped ones, or a group (round 7 design, 4.7). */
+		this->menu_engine = EngineID::Invalid();
+		DropDownList list;
+		list.push_back(MakeDropDownListStringItem(STR_MOBILE_REPLACE_GROUP_ALL, ALL_GROUP.base()));
+		list.push_back(MakeDropDownListStringItem(STR_GROUP_DEFAULT_TRAINS + to_underlying(this->type), DEFAULT_GROUP.base()));
+		for (const Group *g : Group::Iterate()) {
+			if (g->owner != _local_company || g->vehicle_type != this->type) continue;
+			list.push_back(MakeDropDownListStringItem(GetString(STR_GROUP_NAME, g->index), g->index.base()));
+		}
+		ShowDropDownList(this, std::move(list), this->group.base(), widget);
+	}
+
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
 	{
+		if (widget == WID_MAR_GROUP) return GetString(STR_MOBILE_REPLACE_GROUP, this->GetGroupName());
 		const Company *c = Company::GetIfValid(_local_company);
 		if (c != nullptr && widget == WID_MAR_RENEW) return GetString(STR_MOBILE_REPLACE_RENEW, c->settings.engine_renew ? STR_CONFIG_SETTING_ON : STR_CONFIG_SETTING_OFF);
 		if (c != nullptr && widget == WID_MAR_KEEP_LENGTH) return GetString(STR_MOBILE_REPLACE_KEEP_LENGTH, c->settings.renew_keep_length ? STR_CONFIG_SETTING_ON : STR_CONFIG_SETTING_OFF);
 		return this->Window::GetWidgetString(widget, stringid);
 	}
 
-	std::string GetMobileDropDownTitle(WidgetID) const override
+	std::string GetMobileDropDownTitle(WidgetID widget) const override
 	{
+		if (widget == WID_MAR_GROUP) return GetString(STR_MOBILE_REPLACE_GROUP_TITLE);
 		return this->menu_engine == EngineID::Invalid() ? std::string{} : GetString(STR_ENGINE_NAME, this->menu_engine);
 	}
 
 	void OnDropdownSelect(WidgetID widget, int index, int) override
 	{
+		if (widget == WID_MAR_GROUP) {
+			this->group = GroupID(index);
+			this->BuildList();
+			this->SetDirty();
+			return;
+		}
 		if (widget != WID_MAR_LIST || this->menu_engine == EngineID::Invalid()) return;
-		Command<Commands::SetAutoreplace>::Post(ALL_GROUP, this->menu_engine, EngineID(index), false);
+		Command<Commands::SetAutoreplace>::Post(this->group, this->menu_engine, EngineID(index), false);
 	}
 
 	void OnInvalidateData([[maybe_unused]] int data = 0, [[maybe_unused]] bool gui_scope = true) override
@@ -2613,6 +2649,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_autoreplace_w
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PANEL, Colours::Grey, WID_MAR_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MAR_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(WWT_DROPDOWN, Colours::Grey, WID_MAR_GROUP), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetPadding(4), SetToolTip(STR_MOBILE_REPLACE_GROUP_TOOLTIP),
 	EndContainer(),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PANEL, Colours::Grey, WID_MAR_LIST), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MAR_SCROLL), EndContainer(),
@@ -2638,11 +2677,12 @@ static WindowDesc _mobile_autoreplace_desc(
 /**
  * Show autoreplace for a vehicle type over the vehicle list.
  * @param type The vehicle type.
+ * @param group The group to start with: the one the list shows, ALL_GROUP for all vehicles.
  */
-void ShowMobileAutoreplace(VehicleType type)
+void ShowMobileAutoreplace(VehicleType type, GroupID group)
 {
 	CloseWindowByClass(WindowClass::ReplaceVehicle);
-	MobileDockOverlayInSheet(new MobileAutoreplaceWindow(_mobile_autoreplace_desc, type));
+	MobileDockOverlayInSheet(new MobileAutoreplaceWindow(_mobile_autoreplace_desc, type, group));
 }
 
 /* --- Train list --- */
@@ -2791,7 +2831,7 @@ struct MobileTrainListWindow : Window {
 		switch (widget) {
 			case WID_MTL_CLOSE: this->Close(); break;
 			case WID_MTL_SORT: ShowDropDownMenu(this, sort_names, this->sort, WID_MTL_SORT, 0, 0); break;
-			case WID_MTL_REPLACE: ShowMobileAutoreplace(this->type); break;
+			case WID_MTL_REPLACE: ShowMobileAutoreplace(this->type, this->group); break;
 			case WID_MTL_GROUP: {
 				/* All, Ungrouped, the groups; then managing them. */
 				DropDownList list;
