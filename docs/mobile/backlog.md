@@ -37,3 +37,7 @@ Left over: a "Continue" entry on the main menu (the menus are in design round 4)
 - **Skins and map labels** (round 6, item 8): the skin's TrueType font also draws town and station names on the map (they use the normal font). Viewport signs would need their own font size to keep the sprite font.
 - **Skins: exact colours and bar transparency** (round 6, items 7-9): skin colours are the nearest palette colours (Slate's panels, Glass's green differ from the tokens); a 32 bpp fill path for skin frames would give the exact RGB and real alpha. Glass button-only bars should be 72 % (the frame hook needs to know the window: e.g. a flag set by the dock and toolbars while they draw).
 - **Depot entrance arrow** is the white one-way road arrow; `PALETTE_TO_YELLOW` doesn't recolour it. A real yellow arrow needs a sprite.
+
+## Glass: stale pixels under translucent panels (found in the round 7 device pass)
+
+Glass darkens whatever the screen buffer holds under a panel (`MobileSkinDrawFrame`, repeated `PALETTE_TO_TRANSPARENT` passes). Where the map doesn't redraw first, old pixels show through. Seen on the phone: a darker rectangle where the status pill was before a sheet covered it, and the main menu's version line under the navigation bar after Continue (gone at the next full redraw). Headless: ghost text of another row in the Online content list. A fix probably needs the area under a translucent frame redrawn (the viewport, or a solid fill under the window's own bounds) before the darkening. Look at it together with round 7 §2.3 (single 65 % level).

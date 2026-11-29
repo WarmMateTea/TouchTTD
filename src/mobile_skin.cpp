@@ -471,6 +471,16 @@ void ApplyMobileSkin()
 	SetupWidgetDimensions();
 	UpdateAllVirtCoords();
 	ReInitAllWindows(true);
+	ApplyMobileSystemBars();
+}
+
+/** @return Whether the skin's panels are light (Flat): Android then draws dark navigation bar icons over them. */
+bool IsMobileSkinLight()
+{
+	if (!IsMobileSkinned()) return false;
+	uint32_t rgb = GetMobileSkin().colours.panel_bg.rgb;
+	/* Perceived brightness, 0..255. */
+	return ((rgb >> 16 & 0xFF) * 299 + (rgb >> 8 & 0xFF) * 587 + (rgb & 0xFF) * 114) / 1000 > 128;
 }
 
 /** @return The skin's extra gap around floating chrome, in GUI pixels at 1x (Glass). */

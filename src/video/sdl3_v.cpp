@@ -22,6 +22,7 @@
 #include "../window_gui.h"
 #include "../mobile_app.h"
 #include "../mobile_touch.h"
+#include "../mobile_skin.h"
 #ifdef __ANDROID__
 #	include "../os/android/android_bridge.h"
 #endif
@@ -247,7 +248,7 @@ bool VideoDriver_SDL_Base::CreateMainWindow(uint w, uint h, uint flags)
 
 #ifdef __ANDROID__
 	/* The window covers the whole screen anyway; the activity decides which system bars show over it. */
-	AndroidApplySystemBars(_settings_client.gui.mobile_show_navigation_bar);
+	AndroidApplySystemBars(_settings_client.gui.mobile_show_navigation_bar, IsMobileSkinLight());
 #endif
 	SDL_AddEventWatch(LifecycleEventWatch, nullptr);
 
@@ -289,7 +290,9 @@ bool VideoDriver_SDL_Base::CreateMainSurface(uint w, uint h, bool resize)
 	/* When in full screen, we will always have the mouse cursor
 	 * within the window, even though SDL does not give us the
 	 * appropriate event to know this. */
+#ifndef __ANDROID__
 	if (_fullscreen) _cursor.in_window = true;
+#endif
 
 	return true;
 }
@@ -522,6 +525,10 @@ bool VideoDriver_SDL_Base::PollEvent()
 				}
 			}
 
+#ifdef __ANDROID__
+			/* Touch screens have no pointer to draw: only a real mouse shows it (see SDL_EVENT_WINDOW_MOUSE_ENTER). */
+			if (ev.motion.which != SDL_TOUCH_MOUSEID) _cursor.in_window = true;
+#endif
 			if (_cursor.UpdateCursorPosition(x, y)) {
 				SDL_WarpMouseInWindow(this->sdl_window, _cursor.pos.x, _cursor.pos.y);
 			}
@@ -684,8 +691,11 @@ bool VideoDriver_SDL_Base::PollEvent()
 		}
 
 		case SDL_EVENT_WINDOW_MOUSE_ENTER:
-			/* mouse entered the window, enable cursor */
+			/* mouse entered the window, enable cursor. Not on Android: it sends this when the window gains focus
+			 * (e.g. when the keyboard opens), also without a mouse; there a real mouse shows the pointer when it moves. */
+#ifndef __ANDROID__
 			_cursor.in_window = true;
+#endif
 			/* Ensure pointer lock will not occur. */
 			SDL_SetWindowRelativeMouseMode(this->sdl_window, false);
 			break;

@@ -58,6 +58,8 @@ public class OpenTTDActivity extends SDLActivity {
 
     /** Whether the navigation bar stays on screen; set by the game through #applySystemBars. */
     private volatile boolean showNavigationBar = true;
+    /** Whether the game is light under the navigation bar (a light skin), so its icons are drawn dark. */
+    private volatile boolean lightBars = false;
 
     @Override
     protected SDLSurface createSDLSurface(Context context) {
@@ -68,10 +70,12 @@ public class OpenTTDActivity extends SDLActivity {
      * Called by the game (os/android/android_bridge.cpp): hide the status bar, and show or hide the navigation bar.
      * Hidden bars can still be swiped in for a moment.
      * @param showNavigation Whether the navigation bar stays on screen.
+     * @param light Whether the game is light under the navigation bar: dark icons on it.
      */
-    public void applySystemBars(boolean showNavigation) {
-        Log.i(TAG, "applySystemBars(" + showNavigation + ")");
+    public void applySystemBars(boolean showNavigation, boolean light) {
+        Log.i(TAG, "applySystemBars(" + showNavigation + ", " + light + ")");
         showNavigationBar = showNavigation;
+        lightBars = light;
         runOnUiThread(this::applySystemBarsNow);
         /* SDL may still be applying its own window style; apply ours again after it. */
         View decor = getWindow() != null ? getWindow().getDecorView() : null;
@@ -95,6 +99,7 @@ public class OpenTTDActivity extends SDLActivity {
              * so the game could not move out of their way. With the default behaviour a swipe brings the bars back
              * for real; the app is told, and hides them again after a moment (see #onSystemBarsChanged). */
             controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_DEFAULT);
+            controller.setSystemBarsAppearance(lightBars ? WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0, WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
             controller.hide(WindowInsets.Type.statusBars());
             if (showNavigationBar) {
                 controller.show(WindowInsets.Type.navigationBars());
@@ -104,6 +109,7 @@ public class OpenTTDActivity extends SDLActivity {
         } else {
             int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
             if (!showNavigationBar) flags |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+            if (lightBars && Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             window.getDecorView().setSystemUiVisibility(flags);
         }
     }

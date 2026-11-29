@@ -18,6 +18,7 @@
 /** Glyphs are characters from a font. */
 typedef uint32_t GlyphID;
 static const GlyphID SPRITE_GLYPH = 1U << 30;
+static const GlyphID PARENT_GLYPH = 1U << 29; ///< A glyph of the font below: a mobile skin's font draws the game's symbols with it.
 
 /** Font cache for basic fonts. */
 class FontCache {
@@ -28,6 +29,7 @@ protected:
 	int height = 0; ///< The height of the font.
 	int ascender = 0; ///< The ascender value of the font.
 	int descender = 0; ///< The descender value of the font.
+	bool symbols_from_parent = false; ///< A mobile skin's font: the game's symbols (U+E200-E2FF) come from the font below it.
 
 	FontCache(FontSize fs) : fs(fs) {}
 	static void Register(std::unique_ptr<FontCache> &&fc);
@@ -57,6 +59,18 @@ public:
 	 * @return The FontSize.
 	 */
 	inline FontSize GetSize() const { return this->fs; }
+
+	/**
+	 * Whether the game's own symbols (arrows, vehicle icons; U+E200-E2FF) come from the font below this one.
+	 * @return \c true for a mobile skin's font.
+	 */
+	inline bool SymbolsFromParent() const { return this->symbols_from_parent; }
+
+	/**
+	 * Where a glyph of the font below goes vertically (#PARENT_GLYPH): on the same baseline.
+	 * @return Offset from the top of the line.
+	 */
+	inline int GetParentGlyphOffset() const { return this->parent != nullptr ? this->ascender - this->parent->ascender : 0; }
 
 	/**
 	 * Get the height of the font.

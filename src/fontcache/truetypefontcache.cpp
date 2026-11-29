@@ -65,6 +65,7 @@ bool TrueTypeFontCache::GetDrawGlyphShadow()
 uint TrueTypeFontCache::GetGlyphWidth(GlyphID key)
 {
 	if ((key & SPRITE_GLYPH) != 0) return this->parent->GetGlyphWidth(key);
+	if ((key & PARENT_GLYPH) != 0) return this->parent->GetGlyphWidth(key & ~PARENT_GLYPH);
 
 	GlyphEntry *glyph = this->GetGlyphPtr(key);
 	if (glyph == nullptr || glyph->data == nullptr) {
@@ -78,6 +79,7 @@ uint TrueTypeFontCache::GetGlyphWidth(GlyphID key)
 const Sprite *TrueTypeFontCache::GetGlyph(GlyphID key)
 {
 	if ((key & SPRITE_GLYPH) != 0) return this->parent->GetGlyph(key);
+	if ((key & PARENT_GLYPH) != 0) return this->parent->GetGlyph(key & ~PARENT_GLYPH);
 
 	/* Check for the glyph in our cache */
 	GlyphEntry *glyph = this->GetGlyphPtr(key);
