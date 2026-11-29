@@ -103,6 +103,11 @@ int DrawStationCoverageAreaText(const Rect &r, StationCoverageType sct, int rad,
 			if (cargoes[cargo] >= (supplies ? 1U : 8U)) cargo_mask.Set(cargo);
 		}
 	}
+	if (IsMobileLayout()) {
+		/* Heading in the secondary text colour, the cargoes in the primary one, "Nothing" secondary (round 7 design, 1.4). */
+		if (cargo_mask.None()) return DrawStringMultiLine(r, supplies ? STR_MOBILE_STATION_SUPPLIES_NOTHING : STR_MOBILE_STATION_ACCEPTS_NOTHING);
+		return DrawStringMultiLine(r, GetString(supplies ? STR_MOBILE_STATION_SUPPLIES : STR_MOBILE_STATION_ACCEPTS, cargo_mask));
+	}
 	return DrawStringMultiLine(r, GetString(supplies ? STR_STATION_BUILD_SUPPLIES_CARGO : STR_STATION_BUILD_ACCEPTS_CARGO, cargo_mask));
 }
 

@@ -45,6 +45,9 @@
 
 #include "table/strings.h"
 
+#include "table/control_codes.h"
+#include "core/utf8.hpp"
+
 #include "safeguards.h"
 
 static const uint MIN_NEWS_AMOUNT = 30; ///< preferred minimum amount of news messages.
@@ -738,7 +741,15 @@ struct MobileNewspaperWindow : Window {
 	 */
 	std::pair<std::string, std::string> SplitText() const
 	{
-		std::string text = this->ni->headline.GetDecodedString();
+		/* The news strings pick their own font sizes ({BIG_FONT}, {TINY_FONT}); here the headline is large and the
+		 * body normal (round 7 design, 1.6), so drop those codes. */
+		std::string decoded = this->ni->headline.GetDecodedString();
+		std::string text;
+		for (char32_t c : Utf8View(decoded)) {
+			if (c >= SCC_FIRST_FONT && c <= SCC_LAST_FONT) continue;
+			auto [buf, len] = EncodeUtf8(c);
+			text.append(buf, len);
+		}
 		auto nl = text.find('\n');
 		if (nl != std::string::npos) {
 			std::string body = StrMakeValid(text.substr(nl + 1), StringValidationSetting::ReplaceTabCrNlWithSpace);

@@ -754,7 +754,8 @@ struct MobileCompanyWindow : Window {
 
 			case WID_MCO_DETAILS: {
 				int y = tr.top;
-				DrawString(tr.left, tr.right, y, STR_MOBILE_COMPANY_VEHICLES, TextColour::DarkGreen);
+				/* Headings in the secondary text colour, values in the primary one (round 7 design, 1.4). */
+				DrawString(tr.left, tr.right, y, STR_MOBILE_COMPANY_VEHICLES, ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
 				y += line;
 				bool any = false;
 				for (VehicleType type : EnumRange(VehicleType::CompanyEnd)) {
@@ -764,7 +765,7 @@ struct MobileCompanyWindow : Window {
 					y += line;
 					any = true;
 				}
-				if (!any) DrawString(tr.left, tr.right, y, STR_COMPANY_VIEW_VEHICLES_NONE, PLAIN_BLACK);
+				if (!any) DrawString(tr.left, tr.right, y, STR_MOBILE_COMPANY_VEHICLES_NONE, ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
 				break;
 			}
 

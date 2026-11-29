@@ -605,6 +605,7 @@ public:
 		this->story_pages.SetSortFuncs(StoryBookWindow::page_sorter_funcs);
 		this->story_pages.ForceRebuild();
 		this->BuildStoryPageList();
+		if (NWidgetStacked *sel = this->GetWidget<NWidgetStacked>(WID_SB_MOBILE_NAV_SEL); sel != nullptr) sel->SetDisplayedPlane(this->story_pages.empty() ? SZSP_HORIZONTAL : 0);
 		this->story_page_elements.SetSortFuncs(StoryBookWindow::page_element_sorter_funcs);
 		/* story_page_elements will get built by SetSelectedPage */
 
@@ -687,7 +688,7 @@ public:
 		StoryPage *page = this->GetSelPage();
 		if (page == nullptr) {
 			/* Only game scripts write story pages: say so rather than show a blank page. */
-			if (this->mobile) DrawStringMultiLine(r.Shrink(WidgetDimensions::scaled.frametext), STR_MOBILE_STORY_EMPTY, TextColour::Black);
+			if (this->mobile) DrawStringMultiLine(r.Shrink(WidgetDimensions::scaled.frametext), STR_MOBILE_STORY_EMPTY, ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade}, AlignmentH::Centre);
 			return;
 		}
 
@@ -896,6 +897,8 @@ public:
 
 			this->SetWidgetDisabledState(WID_SB_SEL_PAGE, this->story_pages.empty());
 			this->SetWidgetDirty(WID_SB_SEL_PAGE);
+			/* Mobile layout: no ‹ page › row over an empty book (round 7 design, 1.3). */
+			if (NWidgetStacked *sel = this->GetWidget<NWidgetStacked>(WID_SB_MOBILE_NAV_SEL); sel != nullptr && sel->SetDisplayedPlane(this->story_pages.empty() ? SZSP_HORIZONTAL : 0)) this->ReInit();
 			this->UpdatePrevNextDisabledState();
 		} else if (data >= 0 && this->selected_page_id == data) {
 			this->RefreshSelectedPage();
@@ -988,11 +991,13 @@ static WindowDesc _story_book_desc(
 
 /** The story book in the mobile layout (round 5 design, 10.3): ‹ · the page dropdown · › over the page. */
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_story_book_widgets = {
-	NWidget(WWT_PANEL, Colours::Grey),
-		NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
-			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_SB_PREV_PAGE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_BACK, STR_STORY_BOOK_PREV_PAGE_TOOLTIP),
-			NWidget(WWT_DROPDOWN, Colours::Grey, WID_SB_SEL_PAGE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STORY_BOOK_SEL_PAGE_TOOLTIP),
-			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_SB_NEXT_PAGE), SetMinimalSize(40, 40), SetStringTip(STR_JUST_RIGHT_ARROW, STR_STORY_BOOK_NEXT_PAGE_TOOLTIP),
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_SB_MOBILE_NAV_SEL),
+		NWidget(WWT_PANEL, Colours::Grey),
+			NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_SB_PREV_PAGE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_BACK, STR_STORY_BOOK_PREV_PAGE_TOOLTIP),
+				NWidget(WWT_DROPDOWN, Colours::Grey, WID_SB_SEL_PAGE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STORY_BOOK_SEL_PAGE_TOOLTIP),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_SB_NEXT_PAGE), SetMinimalSize(40, 40), SetStringTip(STR_JUST_RIGHT_ARROW, STR_STORY_BOOK_NEXT_PAGE_TOOLTIP),
+			EndContainer(),
 		EndContainer(),
 	EndContainer(),
 	NWidget(NWID_HORIZONTAL),

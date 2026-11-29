@@ -74,10 +74,14 @@
 #include "table/strings.h"
 #include "table/sprites.h"
 
+#include "spritecache.h"
+
 #include "safeguards.h"
 
 static constexpr int MOBILE_ROW = 48; ///< Height of list rows, in GUI pixels at 1x.
 static constexpr int MOBILE_ORDER_ROW = 48; ///< Height of order rows, in GUI pixels at 1x.
+static constexpr int MOBILE_TIMETABLE_ROW = 72; ///< Height of timetable rows: the stop's name, then the travel and wait chips.
+static constexpr int MOBILE_TIMETABLE_CHIP = 40; ///< Height of the travel and wait chips.
 static constexpr int MOBILE_STRIP_HEIGHT = 46; ///< Height of a composition strip (sprites and sell buttons), in GUI pixels at 1x.
 static constexpr int DEPOT_ROW = 56; ///< Height of a depot row, in GUI pixels at 1x.
 
@@ -1484,7 +1488,7 @@ struct MobileTrainWindow : Window {
 				break;
 			case WID_MTR_TIMETABLE:
 				fill.height = resize.height = 1;
-				size.height = 2 * ScaleGUITrad(MOBILE_ORDER_ROW);
+				size.height = 2 * ScaleGUITrad(MOBILE_TIMETABLE_ROW);
 				break;
 			case WID_MTR_DETAILS:
 				fill.height = resize.height = 1;
@@ -1499,7 +1503,7 @@ struct MobileTrainWindow : Window {
 	void OnResize() override
 	{
 		this->vscroll->SetCapacity(GetRowCapacity(this, WID_MTR_ORDERS, ScaleGUITrad(MOBILE_ORDER_ROW)));
-		this->timetable_scroll->SetCapacity(GetRowCapacity(this, WID_MTR_TIMETABLE, ScaleGUITrad(MOBILE_ORDER_ROW)));
+		this->timetable_scroll->SetCapacity(GetRowCapacity(this, WID_MTR_TIMETABLE, ScaleGUITrad(MOBILE_TIMETABLE_ROW)));
 		this->details_scroll->SetCapacityFromWidget(this, WID_MTR_DETAILS);
 	}
 
@@ -1756,28 +1760,30 @@ struct MobileTrainWindow : Window {
 					DrawString(tr, STR_MOBILE_ORDERS_EMPTY, TextColour::Black);
 					break;
 				}
-				int row = ScaleGUITrad(MOBILE_ORDER_ROW);
+				int row = ScaleGUITrad(MOBILE_TIMETABLE_ROW);
 				int pos = this->timetable_scroll->GetPosition();
 				int index = 0;
 				for (const Order &o : v->Orders()) {
 					if (index++ < pos) continue;
 					if (tr.top + row - 1 > tr.bottom) break;
+					/* The stop's name on top (h 24), then the travel and wait chips side by side (round 7 design, 1.2). */
 					Rect rr = tr.WithHeight(row);
-					int y = CentreBounds(rr.top, rr.bottom, 2 * line);
-					DrawString(rr.left, rr.right, y, GetOrderName(o), TextColour::Black);
+					Rect name = rr.WithHeight(ScaleGUITrad(24));
+					DrawString(name.left, name.right, CentreBounds(name.top, name.bottom, line), GetOrderName(o), TextColour::Black);
+					Rect chips = rr.Shrink(0, ScaleGUITrad(24), 0, 0).WithHeight(ScaleGUITrad(MOBILE_TIMETABLE_CHIP));
 					if (o.IsType(OT_CONDITIONAL) || o.IsType(OT_IMPLICIT)) {
-						DrawString(rr.left, rr.right, y + line, STR_MOBILE_TIMETABLE_NONE, TextColour::Black);
+						DrawString(chips.left, chips.right, CentreBounds(chips.top, chips.bottom, line), STR_MOBILE_TIMETABLE_NONE, TextColour::Grey);
 					} else {
-						/* Travel in the left half, wait in the right: a tap on either sets that time (round 6 §4.4). */
+						/* Travel in the left chip, wait in the right one: a tap on either sets that time. */
 						auto [travel_str, travel] = GetTimetableParameters(o.GetTimetabledTravel());
 						auto [wait_str, wait] = GetTimetableParameters(o.GetTimetabledWait());
-						std::string travel_text = o.IsTravelTimetabled() ? GetString(STR_MOBILE_TIMETABLE_TRAVEL, travel_str, travel) : GetString(STR_MOBILE_TIMETABLE_TRAVEL_UNSET);
-						std::string wait_text = o.IsWaitTimetabled() ? GetString(STR_MOBILE_TIMETABLE_WAIT_CAPS, wait_str, wait) : GetString(STR_MOBILE_TIMETABLE_WAIT_UNSET_CAPS);
+						std::string travel_text = o.IsTravelTimetabled() ? GetString(STR_MOBILE_TIMETABLE_CHIP_TRAVEL, travel_str, travel) : GetString(STR_MOBILE_TIMETABLE_CHIP_TRAVEL_UNSET);
+						std::string wait_text = o.IsWaitTimetabled() ? GetString(STR_MOBILE_TIMETABLE_CHIP_WAIT, wait_str, wait) : GetString(STR_MOBILE_TIMETABLE_CHIP_WAIT_UNSET);
 						bool rtl = _current_text_dir == TD_RTL;
-						Rect half = rr.WithWidth(rr.Width() / 2, rtl);
-						Rect other = rr.Indent(rr.Width() / 2, rtl);
-						DrawString(half.left, half.right, y + line, travel_text, TextColour::Black);
-						DrawString(other.left, other.right, y + line, wait_text, TextColour::Black);
+						int gap = ScaleGUITrad(8);
+						int half_width = (chips.Width() - gap) / 2;
+						DrawTimetableChip(chips.WithWidth(half_width, rtl), travel_text);
+						DrawTimetableChip(chips.WithWidth(half_width, !rtl), wait_text);
 					}
 					GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
 					tr.top += row;
@@ -1785,6 +1791,26 @@ struct MobileTrainWindow : Window {
 				break;
 			}
 		}
+	}
+
+	/**
+	 * Draw a timetable chip: an inset with the time and a pencil at its end.
+	 * @param r The chip.
+	 * @param text The time, e.g. "Travel 12 days".
+	 */
+	static void DrawTimetableChip(const Rect &r, const std::string &text)
+	{
+		DrawFrameRect(r, Colours::Grey, FrameFlag::Lowered);
+		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		bool rtl = _current_text_dir == TD_RTL;
+		/* The pencil says it can be changed; incomplete base sets lack the sprite, then the chip shows the time only. */
+		if (SpriteExists(SPR_RENAME)) {
+			Dimension d = GetSpriteSize(SPR_RENAME);
+			Rect icon = tr.WithWidth(d.width, !rtl);
+			DrawSprite(SPR_RENAME, PAL_NONE, icon.left, CentreBounds(tr.top, tr.bottom, d.height));
+			tr = tr.Indent(d.width + ScaleGUITrad(4), !rtl);
+		}
+		DrawString(tr.left, tr.right, CentreBounds(tr.top, tr.bottom, GetCharacterHeight(FontSize::Normal)), text, TextColour::Black);
 	}
 
 	/**
@@ -2064,7 +2090,7 @@ struct MobileTrainWindow : Window {
 			case WID_MTR_TIMETABLE: {
 				/* A tap on an order's left half sets its travel time, on its right half its wait. */
 				const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MTR_TIMETABLE);
-				int row = (pt.y - nwid->pos_y - WidgetDimensions::scaled.framerect.top) / ScaleGUITrad(MOBILE_ORDER_ROW);
+				int row = (pt.y - nwid->pos_y - WidgetDimensions::scaled.framerect.top) / ScaleGUITrad(MOBILE_TIMETABLE_ROW);
 				VehicleOrderID index = static_cast<VehicleOrderID>(this->timetable_scroll->GetPosition() + std::max(0, row));
 				const Order *o = v->GetOrder(index);
 				if (o == nullptr || o->IsType(OT_CONDITIONAL) || o->IsType(OT_IMPLICIT)) break;

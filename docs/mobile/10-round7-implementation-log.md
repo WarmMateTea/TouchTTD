@@ -9,7 +9,8 @@ Its ranked scope: (1) the device pass, (2) review fixes §1.1–§1.7, (3) skinn
 | # | Item | State |
 |---|---|---|
 | 1 | Device pass (round 6 §3) | In progress: 7 bugs found and fixed (part A); the finger checks wait for the user |
-| 2–8 | Design items | Not started |
+| 2 | Review fixes §1.1–§1.7 | Built (part B) |
+| 3–8 | Design items | Not started |
 
 ---
 
@@ -65,3 +66,43 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
 - The symbol code points are U+E2xx: `{LEFT_ARROW}` is U+E29D (UTF-8 `ee 8a 9d`). Labels are wrapped in push/pop colour codes (U+E054/U+E055).
 - Headless games started with plain `timeout N` sometimes ignore SIGTERM and hang. Use `timeout -k 3 N`.
 - To test a skin from start-up, put it in the private config: `[gui]` `mobile_skin = 2`, plus `-g -G 12345` for a direct start.
+
+---
+
+## Part B: review fixes (§1.1–§1.7)
+
+1. **One Cancel in the review pattern (§1.1).** `WantToolCancel` (`mobile_gui.cpp`) decides when the floating red "✕ Cancel" shows.
+   - It is now off while any construction toolbar is open: rail, road, and the generic toolbars for landscape, water and air. Their bar's ✕ is the only Cancel, and that also covers the station, dock and airport pickers placing for them.
+   - It is also off for the company window (the headquarters review has its own bar).
+   - It still shows for tools started outside a toolbar that has no bar of its own, such as "Go to" in orders.
+2. **Timetable chips (§1.2).** `MobileTrainWindow` (`mobile_vehicle_gui.cpp`):
+   - Rows are `MOBILE_TIMETABLE_ROW` (72) tall: the stop's name (h 24), then two inset chips (h 40, `MOBILE_TIMETABLE_CHIP`) side by side, 8 apart.
+   - Chip text: "Travel 12 days" / "Wait –" ("–" is not set), with the pencil sprite `SPR_RENAME` at the end. None of the bundled fonts has ✎ (U+270E). The pencil is an OpenTTD extra sprite, so it's left out when `SpriteExists` says the base set lacks it.
+   - A tap on the left or right half still picks travel or wait (`OnClick`, `WID_MTR_TIMETABLE`).
+   - Screenshot: `screenshots/round7/L11-timetable-chips.png`.
+3. **Empty story book (§1.3).** `story_gui.cpp`:
+   - The mobile layout wraps the ‹ ▾ › row in a new selection, `WID_SB_MOBILE_NAV_SEL`, hidden (`SZSP_HORIZONTAL`) while there are no pages. It is set in the constructor and in `OnInvalidateData`.
+   - The page panel shows "No story pages yet. Game scripts add pages here." centred, in the secondary colour.
+   - Screenshot: `L14-story-empty.png`.
+   - **Gotcha:** widget enum comments are parsed by the script API generator. My first comment (with "‹ page ›" and a comma) broke `script_window.hpp`. Keep widget comments plain ASCII, without commas.
+4. **Headings (§1.4).** Headings are now in the secondary text colour (`TextColour::Grey`, which the skins map to `text.secondary`), values in the primary colour, and "Nothing" in the secondary colour:
+   - Company window: "Vehicles" and the new `STR_MOBILE_COMPANY_VEHICLES_NONE`.
+   - Infrastructure: section headers (forced Grey, overriding the strings' own `{GOLD}`).
+   - The Accepts/Supplies lines of every mobile station picker (`DrawStationCoverageAreaText`, `station_gui.cpp`, guarded by `IsMobileLayout()`): new strings `STR_MOBILE_STATION_ACCEPTS`/`_SUPPLIES` and their `_NOTHING` forms.
+   - **Gotcha:** the string colour code is `{GRAY}`, not `{GREY}` (strgen fails on every language file).
+5. **Infrastructure costs (§1.5).** The mobile list already shows "count · £x/year" per row and a "Total maintenance" row, but only when the game's *infrastructure maintenance* setting is on. It is off by default, and the designer's screenshot was such a game.
+   - With it off, the list now ends with "No maintenance costs in this game" (a new `Note` row type), so the missing costs are explained.
+6. **Newspaper body (§1.6).** News strings carry their own font-size codes (`{BIG_FONT}`, `{TINY_FONT}`), which survive `GetDecodedString`.
+   - `MobileNewspaperWindow::SplitText` now drops `SCC_FIRST_FONT`…`SCC_LAST_FONT`, so the headline is large and the body is the normal font.
+   - In Classic the normal font is OpenTTD Sans Bold. A regular weight exists only in the skins' fonts (Inter, Manrope).
+7. **Exit is not a primary action (§1.7).** Exit in the rail, road and generic toolbars is now grey (`Colours::Grey`, black text). Skins draw it with `button.bg`.
+
+### Verified (headless)
+
+- §1.1: headquarters review in portrait shows only the bar's ✕ (`screenshots/round7/P04-hq-single-cancel.png`).
+- §1.2: timetable chips (`L11-timetable-chips.png`, the `b11test.sav` save with a train).
+- §1.3: empty story book (`L14-story-empty.png`).
+- §1.5: infrastructure without maintenance shows the note (`P18-infrastructure-no-maintenance.png`).
+- §1.7: Exit grey in the portrait rail toolbar.
+- The secondary-colour headings are drawn without the drop shadow (`ExtendedTextColourFlag::NoShade`). In Classic the grey shadow made them muddy.
+- **For the designer:** Classic's `TextColour::Grey` is low-contrast on the grey panels. Classic has no `text.secondary` token, so this is the classic disabled grey.
