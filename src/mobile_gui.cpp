@@ -2259,6 +2259,16 @@ Point GetMobileToolbarAlignedWindowPosition(int window_width)
 	return {std::max(map_left, CentreBounds(map_left, safe.right + 1, window_width)), safe.top + ScaleGUITrad(MOBILE_MAP_STRIP)};
 }
 
+/** @return The height of the soft keyboard in screen pixels; 0 when it's hidden, or there is none. */
+int GetMobileKeyboardHeight()
+{
+#ifdef __ANDROID__
+	return AndroidGetKeyboardHeight();
+#else
+	return 0;
+#endif
+}
+
 /** Show or hide Android's navigation bar after the setting changed; its icons follow the skin (dark on a light skin). */
 void ApplyMobileSystemBars()
 {
