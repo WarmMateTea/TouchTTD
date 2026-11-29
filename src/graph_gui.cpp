@@ -40,6 +40,9 @@
 #include "table/strings.h"
 #include "table/sprites.h"
 
+#include "table/control_codes.h"
+#include "core/utf8.hpp"
+
 #include "safeguards.h"
 
 /** Bitmasks of company and cargo indices that shouldn't be drawn. */
@@ -281,10 +284,12 @@ protected:
 		PixelColour colour; ///< Its line colour.
 		bool on; ///< Shown in the graph.
 		int id; ///< Passed to ToggleMobileLegend().
+		bool new_row = false; ///< Starts a row of its own (the first range or scale chip).
+		bool swatch = true; ///< Shows the line colour (cargoes, companies); not for ranges and scales.
 	};
 
 	static constexpr int MOBILE_CHIP_HEIGHT = 32; ///< Height of a legend chip, in GUI pixels at 1x.
-	static constexpr int MOBILE_LEGEND_MAX_ROWS = 4; ///< Rows of chips at most; more are cut off.
+	static constexpr int MOBILE_LEGEND_MAX_ROWS = 6; ///< Rows of chips at most; more are cut off.
 
 	/** @return Whether this window has the mobile layout. */
 	bool IsMobileGraphLayout() const
@@ -326,8 +331,8 @@ protected:
 		int x = 0;
 		int row = 0;
 		for (const MobileLegendChip &chip : chips) {
-			int w = std::min<int>(r.Width(), GetStringBoundingBox(chip.text).width + swatch + 3 * ScaleGUITrad(6));
-			if (x > 0 && x + w > r.Width()) {
+			int w = std::min<int>(r.Width(), GetStringBoundingBox(chip.text).width + (chip.swatch ? swatch + ScaleGUITrad(6) : 0) + 2 * ScaleGUITrad(6));
+			if (x > 0 && (chip.new_row || x + w > r.Width())) {
 				x = 0;
 				row++;
 			}
@@ -357,13 +362,16 @@ protected:
 			if (c.bottom > r.bottom) break;
 			DrawFrameRect(c, Colours::Grey, chips[i].on ? FrameFlags{FrameFlag::Lowered} : FrameFlags{});
 			Rect in = c.Shrink(ScaleGUITrad(6), 0);
-			Rect swatch = in.WithWidth(line, rtl).WithY(CentreBounds(c.top, c.bottom, line), CentreBounds(c.top, c.bottom, line) + line - 1);
-			if (chips[i].on) {
-				GfxFillRect(swatch, chips[i].colour);
-			} else {
-				DrawFrameRect(swatch, Colours::Grey, FrameFlag::Lowered);
+			Rect text = in;
+			if (chips[i].swatch) {
+				Rect swatch = in.WithWidth(line, rtl).WithY(CentreBounds(c.top, c.bottom, line), CentreBounds(c.top, c.bottom, line) + line - 1);
+				if (chips[i].on) {
+					GfxFillRect(swatch, chips[i].colour);
+				} else {
+					DrawFrameRect(swatch, Colours::Grey, FrameFlag::Lowered);
+				}
+				text = in.Indent(line + ScaleGUITrad(6), rtl);
 			}
-			Rect text = in.Indent(line + ScaleGUITrad(6), rtl);
 			DrawString(text.left, text.right, CentreBounds(c.top, c.bottom, line), chips[i].text, chips[i].on ? TextColour::Black : TextColour::Grey);
 		}
 	}
@@ -1707,6 +1715,26 @@ struct BaseCargoGraphWindow : BaseGraphWindow {
 		this->BaseGraphWindow::OnResize();
 	}
 
+	static constexpr int MOBILE_RANGE_CHIP = 1000; ///< Legend ids of the range chips (produced, transported...) start here.
+	static constexpr int MOBILE_SCALE_CHIP = 2000; ///< Legend ids of the scale chips (months, quarters, years) start here.
+
+	/**
+	 * A label without its own font size and colour codes, for a chip.
+	 * @param str The label.
+	 * @return The text.
+	 */
+	static std::string GetChipLabel(StringID str)
+	{
+		std::string label = GetString(str);
+		std::string text;
+		for (char32_t c : Utf8View(label)) {
+			if ((c >= SCC_FIRST_FONT && c <= SCC_LAST_FONT) || (c >= SCC_BLUE && c <= SCC_BLACK)) continue;
+			auto [buf, len] = EncodeUtf8(c);
+			text.append(buf, len);
+		}
+		return text;
+	}
+
 	std::vector<MobileLegendChip> GetMobileLegend() const override
 	{
 		std::vector<MobileLegendChip> chips;
@@ -1714,11 +1742,43 @@ struct BaseCargoGraphWindow : BaseGraphWindow {
 			if (!this->cargo_types.Test(cs->Index())) continue;
 			chips.push_back({GetString(cs->name), cs->legend_colour, !this->GetExcludedCargoTypes().Test(cs->Index()), cs->Index()});
 		}
+		/* The town and industry graphs: a row of range chips and a row of scale chips (round 7 design, 4.7). */
+		if (this->ranges.size() > 1) {
+			for (size_t i = 0; i < this->ranges.size(); i++) {
+				if (HasBit(this->masked_range, i)) continue;
+				MobileLegendChip chip{GetChipLabel(this->ranges[i].label), PixelColour{}, !HasBit(this->excluded_range, i), MOBILE_RANGE_CHIP + static_cast<int>(i)};
+				chip.new_row = chips.empty() || chips.back().id < MOBILE_RANGE_CHIP;
+				chip.swatch = false;
+				chips.push_back(chip);
+			}
+		}
+		if (this->scales.size() > 1) {
+			for (size_t i = 0; i < this->scales.size(); i++) {
+				MobileLegendChip chip{GetChipLabel(this->scales[i].label), PixelColour{}, this->selected_scale == i, MOBILE_SCALE_CHIP + static_cast<int>(i)};
+				chip.new_row = i == 0;
+				chip.swatch = false;
+				chips.push_back(chip);
+			}
+		}
 		return chips;
 	}
 
 	void ToggleMobileLegend(int id) override
 	{
+		if (id >= MOBILE_SCALE_CHIP) {
+			uint8_t row = static_cast<uint8_t>(id - MOBILE_SCALE_CHIP);
+			if (this->selected_scale == row) return;
+			const auto &scale = this->scales[row];
+			this->selected_scale = row;
+			this->month_increment = scale.month_increment;
+			this->x_values_increment = scale.x_values_increment;
+			this->InvalidateData();
+			return;
+		}
+		if (id >= MOBILE_RANGE_CHIP) {
+			ToggleBit(this->excluded_range, id - MOBILE_RANGE_CHIP);
+			return;
+		}
 		this->GetExcludedCargoTypes().Flip(static_cast<CargoType>(id));
 		this->excluded_data = this->GetExcludedCargoTypes().base();
 	}

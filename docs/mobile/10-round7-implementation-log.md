@@ -15,7 +15,8 @@ Its ranked scope: (1) the device pass, (2) review fixes §1.1–§1.7, (3) skinn
 | 5 | Glass one darkening level (§2.3) | Built (part C) |
 | 6 | Tap the face for the face editor (§3.4) | Built (part C) |
 | 7a | Money checks in estimates | Built (part D) |
-| 7b–8 | Graph range chips, per-group autoreplace, mono icons | Not started |
+| 7b | Range and scale chips for town and industry graphs | Built (part E) |
+| 7c–8 | Per-group autoreplace, mono icons | Not started |
 
 ---
 
@@ -205,3 +206,23 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
 
 - **SIGTERM doesn't quit the game: it opens the "Quit the game?" dialog.** That's why headless games under plain `timeout` hung. `timeout -k 3 N` sends the kill 3 s later.
 - The industry picker's "Place it · £x" is still green when the company can't pay. The check comes at the review, after placing.
+
+---
+
+## Part E: range and scale chips for the town and industry graphs (§4.7, from the backlog)
+
+- `BaseCargoGraphWindow::GetMobileLegend` (`graph_gui.cpp`) adds two groups after the cargo chips, each starting a row of its own:
+  - range chips (Produced, Transported, Delivered, Waiting) toggling `excluded_range`; masked ranges (no data, e.g. a mine's Delivered) are left out;
+  - scale chips (2 years monthly / 6 years quarterly / 24 years yearly) choosing `selected_scale`, like the desktop's scale matrix.
+- Chip ids: ranges from `MOBILE_RANGE_CHIP` (1000), scales from `MOBILE_SCALE_CHIP` (2000), handled in `ToggleMobileLegend`.
+- `MobileLegendChip` gained two fields:
+  - `new_row`, which forces a row break in `LayoutMobileLegend`;
+  - `swatch`, false for ranges and scales: they have no line colour.
+- `MOBILE_LEGEND_MAX_ROWS` is now 6.
+- The payment-rates graph (same base class) has no ranges or scales, so it gets no new chips (only groups with more than one entry show).
+- Scale labels carry `{TINY_FONT}{BLACK}`; `GetChipLabel` drops font-size and colour codes.
+- Screenshot: `screenshots/round7/P-industry-graph-chips.png`.
+
+### Findings
+
+- **Crash fixed before commit:** `for (char32_t c : Utf8View(GetString(str)))` iterates a destroyed temporary (the range-for keeps only the view alive). The garbage reached the layouter's `NOT_REACHED` for `\0`/`\n` (`gfx_layout.cpp` line 70). Always keep the string in a local first.
