@@ -44,6 +44,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 13. `12-design-to-impl-round6.md`: design round 6: review fixes, footprints, refused-join dialog, the remaining desktop windows ranked, a device test script, and the skins (what a skin may change, tokens for Classic / Slate / Flat / Glass, build order)
 14. `13-impl-to-design-round7.md`: round 6 results (items 1-11, skins with screenshots in both orientations), token findings (palette mapping), questions (map labels and the skin font, Glass bar transparency), the device pass still to run
 15. `14-design-to-impl-round7.md`: design round 7: review of round 6 (single Cancel, timetable chips, empty story book, headings, infrastructure costs, newspaper body, Exit colour), skin corrections (scrollbars, clear button, ✕ sprite, map text shadow, Flat select tokens, Glass green and 65 % darkening, Slate desaturation), answers (labels may follow the skin font, palette is fine for v1, Glass (preview), face editor on tapping the face), the round 7 ranking
+16. `15-impl-to-design-round8.md`: round 7 results (device pass findings and fixes, review fixes, skin corrections, the Glass see-through fix, palette values actually used, backlog items), questions (⚠ in errors, Classic secondary grey, ✕ in Classic, Glass top strip, mono icons)
 
 ## Code map
 
