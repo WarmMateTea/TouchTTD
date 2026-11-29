@@ -875,6 +875,7 @@ STR_MOBILE_STATUS_INFO_TOOLTIP                                  :{BLACK}Date and
 STR_MOBILE_MINIMAP_TOOLTIP                                      :{BLACK}Show the map of the world
 STR_MOBILE_CROSS                                                :{BLACK}{CROSS}
 STR_MOBILE_QUERY_RENAME                                         :{BLACK}Rename
+STR_MOBILE_SIGN_PLACE                                           :{BLACK}Place sign
 STR_MOBILE_ARROW_UP                                             :{UP_ARROW}
 STR_MOBILE_ARROW_DOWN                                           :{DOWN_ARROW}
 STR_MOBILE_NEWS_TOOLTIP                                         :{BLACK}Show this news item

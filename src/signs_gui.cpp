@@ -37,6 +37,9 @@
 #include "table/strings.h"
 #include "table/sprites.h"
 
+#include "mobile_gui.h"
+#include "textbuf_type.h"
+#include "zoom_func.h"
 #include "safeguards.h"
 
 struct SignList {
@@ -407,8 +410,11 @@ struct SignWindow : Window, SignList {
 	SignID cur_sign{};
 	WidgetID last_user_action = INVALID_WIDGET; ///< Last started user action.
 	std::optional<Colours> new_colour; ///< New colour selected by the user. Will be assigned when the OK button is clicked.
+	bool mobile = false; ///< Mobile layout: the text dialog of round 5 design 14.3, above the soft keyboard.
+	bool new_sign = false; ///< The sign has no text yet (just placed): the button says "Place sign".
+	int keyboard_height = 0; ///< Mobile layout: the soft keyboard's height the window was placed for.
 
-	SignWindow(WindowDesc &desc, const Sign *si) : Window(desc), name_editbox(MAX_LENGTH_SIGN_NAME_CHARS * MAX_CHAR_LENGTH, MAX_LENGTH_SIGN_NAME_CHARS), cur_sign(si->index)
+	SignWindow(WindowDesc &desc, const Sign *si, bool mobile = false) : Window(desc), name_editbox(MAX_LENGTH_SIGN_NAME_CHARS * MAX_CHAR_LENGTH, MAX_LENGTH_SIGN_NAME_CHARS), cur_sign(si->index), mobile(mobile), new_sign(si->name.empty())
 	{
 		this->querystrings[WID_QES_TEXT] = &this->name_editbox;
 		this->name_editbox.caption = STR_EDIT_SIGN_CAPTION;
@@ -424,6 +430,49 @@ struct SignWindow : Window, SignList {
 
 		UpdateSignEditWindow(si);
 		this->SetFocusedWidget(WID_QES_TEXT);
+		/* Mobile layout: the text is selected, so typing replaces it (round 5 design, 14.3). */
+		if (this->mobile) this->name_editbox.text.replace_all = !this->name_editbox.text.GetText().empty();
+	}
+
+	void FindWindowPlacementAndResize(int def_width, int def_height, bool allow_resize) override
+	{
+		if (!this->mobile) {
+			this->Window::FindWindowPlacementAndResize(def_width, def_height, allow_resize);
+			return;
+		}
+		/* As the mobile text dialog (QueryStringWindow): landscape centred and at most 360 wide, portrait full width. */
+		Rect map = GetMobileVisibleMapRect();
+		int margin = ScaleGUITrad(8);
+		bool landscape = IsMobileLandscapeLayout();
+		int width = landscape ? std::min(ScaleGUITrad(360), map.Width() - 2 * margin) : map.Width() - 2 * margin;
+		ResizeWindow(this, std::max(0, width - this->width), 0, false);
+		this->left = landscape ? CentreBounds(map.left, map.right + 1, this->width) : map.left + margin;
+		this->PlaceAboveKeyboard();
+	}
+
+	/** Mobile layout: just above the soft keyboard; near the top of the visible map without one. */
+	void PlaceAboveKeyboard()
+	{
+		this->keyboard_height = GetMobileKeyboardHeight();
+		Rect map = GetMobileVisibleMapRect();
+		int margin = ScaleGUITrad(8);
+		int top = map.top + margin;
+		if (this->keyboard_height > 0) top = std::max(top, _screen.height - this->keyboard_height - margin - this->height);
+		this->SetDirty();
+		this->top = top;
+		this->SetDirty();
+	}
+
+	/** Mobile layout: follow the soft keyboard as it opens, closes or changes height. */
+	const IntervalTimer<TimerWindow> keyboard_watch = {std::chrono::milliseconds(150), [this](auto) {
+		if (this->mobile && GetMobileKeyboardHeight() != this->keyboard_height) this->PlaceAboveKeyboard();
+	}};
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, const Dimension &padding, Dimension &fill, Dimension &resize) override
+	{
+		/* The edit box's own size ignores SetMinimalSize. */
+		if (this->mobile && widget == WID_QES_TEXT) size.height = std::max<uint>(size.height, ScaleGUITrad(40));
+		this->UpdateSignWidgetSize(widget, size, padding, fill, resize);
 	}
 
 	void UpdateSignEditWindow(const Sign *si)
@@ -473,6 +522,11 @@ struct SignWindow : Window, SignList {
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
 	{
 		switch (widget) {
+			case WID_QES_OK:
+				/* Mobile layout: the button says what it does (round 5 design, 14.3). */
+				if (this->mobile) return GetString(this->new_sign ? STR_MOBILE_SIGN_PLACE : STR_MOBILE_QUERY_RENAME);
+				return this->Window::GetWidgetString(widget, stringid);
+
 			case WID_QES_CAPTION:
 				return GetString(this->name_editbox.caption);
 
@@ -484,7 +538,8 @@ struct SignWindow : Window, SignList {
 		}
 	}
 
-	void UpdateWidgetSize(WidgetID widget, Dimension &size, const Dimension &padding, Dimension &fill, Dimension &resize) override
+	/** The desktop part of UpdateWidgetSize(). */
+	void UpdateSignWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize)
 	{
 		if (widget == WID_QES_COLOUR) {
 			const Dimension square_size = GetSpriteSize(SPR_SQUARE);
@@ -612,6 +667,34 @@ static constexpr std::initializer_list<NWidgetPart> _nested_query_sign_edit_widg
 	EndContainer(),
 };
 
+/** The sign editor in the mobile layout: the text dialog of round 5 design 14.3, with Delete and Move. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_sign_edit_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 6, 0),
+			NWidget(WWT_LABEL, Colours::Invalid, WID_QES_CAPTION), SetMinimalSize(0, 24), SetFill(1, 0), SetResize(1, 0), SetAlignment(AlignmentH::Start),
+			NWidget(WWT_EDITBOX, Colours::Grey, WID_QES_TEXT), SetMinimalSize(200, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_EDIT_SIGN_SIGN_OSKTITLE),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_QES_DELETE), SetMinimalSize(80, 40), SetStringTip(STR_TOWN_VIEW_DELETE_BUTTON),
+				NWidget(WWT_TEXTBTN, Colours::Grey, WID_QES_MOVE), SetMinimalSize(80, 40), SetStringTip(STR_BUTTON_MOVE),
+				/* The colour exists in the scenario editor only, which has no mobile layout: always hidden here. */
+				NWidget(NWID_SELECTION, Colours::Invalid, WID_QES_COLOUR_PANE),
+					NWidget(WWT_DROPDOWN, Colours::Grey, WID_QES_COLOUR), SetMinimalSize(60, 40),
+				EndContainer(),
+				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_QES_CANCEL), SetMinimalSize(90, 40), SetStringTip(STR_BUTTON_CANCEL),
+				NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_QES_OK), SetMinimalSize(100, 40), SetStringTip(STR_BUTTON_OK),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_sign_edit_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::QueryString, WindowClass::None,
+	WindowDefaultFlag::Construction,
+	_nested_mobile_sign_edit_widgets
+);
+
 /** Window definition for the sign editor window. */
 static WindowDesc _query_sign_edit_desc(
 	WindowPosition::Center, {}, 0, 0,
@@ -646,6 +729,10 @@ void ShowRenameSignWindow(const Sign *si)
 	/* Delete all other edit windows */
 	CloseWindowByClass(WindowClass::QueryString);
 
+	if (IsMobileLayout()) {
+		new SignWindow(_mobile_sign_edit_desc, si, true);
+		return;
+	}
 	new SignWindow(_query_sign_edit_desc, si);
 }
 
