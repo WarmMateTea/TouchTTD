@@ -1,6 +1,6 @@
 # Session state (for resuming after a context reset)
 
-Last updated: 28 Nov 2026 (night, round 5). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
+Last updated: 29 Nov 2026 (round 7, device pass). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
 
 ## Where the project is
 
@@ -18,6 +18,8 @@ Last updated: 28 Nov 2026 (night, round 5). Read this first, then `README.md` (t
 
   - **Round 5 (28 Nov, in progress):** `handoffs/10-design-to-impl-round5.md`, built batch by batch in its order; progress table at the top of `08-round5-implementation-log.md`. Done: batch 1 (main menu logo/Continue, cells, settings fixes, dropdown titles), batch 2 (Settings with Game Options), batch 3 (signals), batch 4 (road and tram), batch 5 (other vehicles, refit), batch 6 (finances), batch 7 (industries), batch 8 (towns, subsidies, goals, news, land info), batch 9 (landscape, water, air), batch 10 (vehicle details, timetable, autoreplace, groups), batch 11 (company, colours, league, graphs), batch 12 (text input, numeric keyboard, help, about, high scores, text viewer, online content), batch 13 (tablets, first-run tips, multiplayer: server list, company choice, chat, "Building..."). **Round 5 is complete** and reported to the design session in `handoffs/11-impl-to-design-round6.md` (screenshots `screenshots/round5/`). Next: test round 5 on the phone (nothing was, the phone was offline all night).
   - **Round 6 (28 Nov, code done):** `handoffs/12-design-to-impl-round6.md`, items 1-11 of its ranked list built and tested headless (review fixes, footprints, refused join, airport/tree pickers, download progress, timetable editing, performance rating, story book, town/industry graphs, dock/airport join, skin hooks with Classic pixel-identical, Slate, Flat, Glass, ghost signals, infrastructure, newspaper picture, random face); item 12 (mono icon sheet) is artwork. Log: `09-round6-implementation-log.md`. Reported in `handoffs/13-impl-to-design-round7.md`. **Next: the device pass (§3 of the handoff), a script to run with the user on the phone**, then whatever the designer sends.
+
+  - **Round 7 (29 Nov, in progress):** `handoffs/14-design-to-impl-round7.md`; log `10-round7-implementation-log.md`. Item 1 (device pass) partly done on the phone: 7 bugs fixed and pushed (`5dec4e0dcf`, `af8b88d03c`). **Waiting on the user** for the finger checks (1–5, 8–12, check 6 with a train's timetable), skin photos, and the "too small" list. Meanwhile build items 2–8 headless in the handoff's order.
 
 ## Waiting on
 
