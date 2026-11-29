@@ -8,7 +8,7 @@ Its ranked scope: (1) the device pass, (2) review fixes §1.1–§1.7, (3) skinn
 
 | # | Item | State |
 |---|---|---|
-| 1 | Device pass (round 6 §3) | In progress: 5 bugs found and fixed (part A) |
+| 1 | Device pass (round 6 §3) | In progress: 7 bugs found and fixed (part A); the finger checks wait for the user |
 | 2–8 | Design items | Not started |
 
 ---
@@ -44,6 +44,16 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
    - Glass: the status pill is wider (Manrope), so it reaches the camera cutout and drops below it, lower than the minimap button. This is the round 4 cutout rule, but it looks uneven.
    - Glass: stale pixels show through translucent panels after some redraws (a darker patch where the pill was, a faint menu version line under the navigation bar, ghost text in a list row headless). The darkening is drawn over whatever the screen held. Glass is reworked in round 7 §2.3 anyway; noted in `backlog.md`.
 
+8. **Flat and Glass started in OpenTTD's pixel font when the game opened straight into play** (resuming `background.sav` on Android, or `-g`).
+   - `openttd.cpp` loads the fonts after the *early* config load (`LoadFromConfig(true)`), which doesn't include `gui.mobile_layout` or `gui.mobile_skin`. The full config is read later, in `AfterNewGRFScan::OnNewGRFsScanned`.
+   - Starting at the main menu reloaded the fonts by chance (`LoadIntroGame` → `CheckForMissingGlyphs`); a direct start never did.
+   - Fix: right after the full config load, `ApplyMobileSkin()` runs when the skin brings a font.
+   - Verified headless (`-g` with `mobile_skin = 2` in the config) and on the phone (resume into the game: Inter).
+9. **The pointer at (0,0) after launch** also came from `openttd.cpp`, which sets `_cursor.in_window = true` before the video driver starts. That line is now skipped on Android too (see 6).
+10. **Settings search:** works once the box is tapped. Observation, not fixed: after Escape unfocused the box, the Android keyboard stayed open and typed text went nowhere. This is the same family as 3: the soft keyboard and the game's focus can drift apart. Watch for it in the finger session.
+11. **Check 6 (numeric keyboard) not run:** in a running game, the number settings are locked ("Can only be changed before the game starts"), and the save has no vehicle for a timetable. Run it in the finger session (timetable of a train).
+12. **Phone checks done so far:** 7 (dialogs above the keyboard, typing); 13 in part (Slate, Flat and Glass switch live; Flat checked again after the fixes). Still to do, with the user's hands: 1–5 and 8–12 (pinch, long-press, order drag, two-finger drag, auto-scroll, rotation, gesture-navigation Build), plus photos of each skin in the 5 scenes and the "too small" list.
+
 ### Tips
 
 - **The app runs immersive** (status bar hidden) once a game or menu is up, so the game draws from y = 0. Cropping 110 px from the top (for privacy) hid the status pill, and I first took it for a bug.
@@ -53,3 +63,5 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
 - `dumpsys power | grep mWakefulness`: `Dozing` means the screen is off. Screenshots are then black, and the activity logs `onStop`.
 - **Debug prints in a headless run are lost when the game is killed.** `stop_headless.sh` may end with `kill -9`, and the log stays empty. For prints, start the binary under `timeout N` so it exits cleanly. Use `Debug(Facility::Misc, Severity::Critical, ...)`: `fprintf` is blocked by `safeguards.h`.
 - The symbol code points are U+E2xx: `{LEFT_ARROW}` is U+E29D (UTF-8 `ee 8a 9d`). Labels are wrapped in push/pop colour codes (U+E054/U+E055).
+- Headless games started with plain `timeout N` sometimes ignore SIGTERM and hang. Use `timeout -k 3 N`.
+- To test a skin from start-up, put it in the private config: `[gui]` `mobile_skin = 2`, plus `-g -G 12345` for a direct start.
