@@ -96,7 +96,7 @@ Window *GetMobileToolbar();
 	NWidget(WWT_PANEL, Colours::Grey), \
 		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0), \
 			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0), \
-				NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_MTB_EXIT), SetMinimalSize(56, 40), SetStringTip(STR_MOBILE_BUILD_EXIT, STR_MOBILE_BUILD_EXIT_TOOLTIP), \
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTB_EXIT), SetMinimalSize(56, 40), SetStringTip(STR_MOBILE_BUILD_EXIT, STR_MOBILE_BUILD_EXIT_TOOLTIP), \
 				MOBILE_TOOLBAR_CONFIRM_PARTS, \
 			EndContainer(), \
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_MTB_SEL_TOOLS), \

@@ -1621,6 +1621,7 @@ struct CompanyInfrastructureWindow : Window
 		Spacer, ///< Spacer
 		Value, ///< Label with values.
 		Total, ///< Total cost.
+		Note, ///< Mobile layout: a line of text, e.g. that maintenance is off.
 	};
 
 	struct InfrastructureItem {
@@ -1659,9 +1660,13 @@ struct CompanyInfrastructureWindow : Window
 			int y = CentreBounds(rr.top, rr.bottom, line);
 			switch (it->type) {
 				case InfrastructureItemType::Header:
-					DrawString(rr.left, rr.right, y, GetString(it->label), ExtendedTextColour{TextColour::DarkGreen, ExtendedTextColourFlag::Forced});
+					/* Headings in the secondary text colour (round 7 design, 1.4). */
+					DrawString(rr.left, rr.right, y, GetString(it->label), ExtendedTextColour{TextColour::Grey, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}});
 					break;
 				case InfrastructureItemType::Spacer:
+					break;
+				case InfrastructureItemType::Note:
+					DrawString(rr.left, rr.right, y, it->label, ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
 					break;
 				case InfrastructureItemType::Total:
 					GfxFillRect(r.left, rr.top, r.right, rr.top, GetColourGradient(Colours::Grey, Shade::Dark));
@@ -1782,6 +1787,10 @@ struct CompanyInfrastructureWindow : Window
 			/* Total monthly maintenance cost. */
 			this->list.emplace_back(InfrastructureItemType::Spacer);
 			this->list.emplace_back(InfrastructureItemType::Total, STR_NULL, 0, total_monthly_cost);
+		} else if (this->IsMobile()) {
+			/* Without maintenance the rows have no costs: say why (round 7 design, 1.5). */
+			this->list.emplace_back(InfrastructureItemType::Spacer);
+			this->list.emplace_back(InfrastructureItemType::Note, STR_MOBILE_INFRASTRUCTURE_NO_MAINTENANCE);
 		}
 
 		/* Update scrollbar. */
@@ -1900,6 +1909,7 @@ struct CompanyInfrastructureWindow : Window
 					break;
 
 				case InfrastructureItemType::Spacer:
+				case InfrastructureItemType::Note:
 					break;
 
 				case InfrastructureItemType::Total:

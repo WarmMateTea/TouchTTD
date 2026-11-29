@@ -19,6 +19,7 @@ enum StoryBookWidgets : WidgetID {
 	WID_SB_SCROLLBAR, ///< Scrollbar of the goal list.
 	WID_SB_PREV_PAGE, ///< Prev button.
 	WID_SB_NEXT_PAGE, ///< Next button.
+	WID_SB_MOBILE_NAV_SEL, ///< Mobile layout: selection hiding the page navigation while there are no pages.
 };
 
 #endif /* WIDGETS_STORY_WIDGET_H */

@@ -1003,7 +1003,7 @@ STR_MOBILE_BUILD_CANCEL_TOOLTIP                                 :{BLACK}Cancel t
 STR_MOBILE_BUILD_UNDO                                           :Undo · {CURRENCY_SHORT}
 STR_MOBILE_BUILD_UNDO_REFUND                                    :Undo · +{CURRENCY_SHORT}
 STR_MOBILE_BUILD_UNDO_TOOLTIP                                   :{BLACK}Remove what was just built
-STR_MOBILE_BUILD_EXIT                                           :{WHITE}Exit
+STR_MOBILE_BUILD_EXIT                                           :{BLACK}Exit
 STR_MOBILE_BUILD_EXIT_TOOLTIP                                   :{BLACK}Leave build mode
 STR_MOBILE_BUILD_RAILTYPE_TOOLTIP                               :{BLACK}Rail type to build
 STR_MOBILE_BUILD_HINT_STATION                                   :Tap to place · drag for any size
@@ -1298,6 +1298,10 @@ STR_MOBILE_TIMETABLE_WAIT                                       :wait {STRING1}
 STR_MOBILE_TIMETABLE_WAIT_UNSET                                 :wait not set
 STR_MOBILE_TIMETABLE_WAIT_CAPS                                  :Wait {STRING1}
 STR_MOBILE_TIMETABLE_WAIT_UNSET_CAPS                            :Wait not set
+STR_MOBILE_TIMETABLE_CHIP_TRAVEL                                :Travel {STRING1}
+STR_MOBILE_TIMETABLE_CHIP_TRAVEL_UNSET                          :Travel –
+STR_MOBILE_TIMETABLE_CHIP_WAIT                                  :Wait {STRING1}
+STR_MOBILE_TIMETABLE_CHIP_WAIT_UNSET                            :Wait –
 STR_MOBILE_TIMETABLE_START_UNSET                                :Start: not set
 STR_MOBILE_TIMETABLE_STARTED                                    :Start: running
 STR_MOBILE_TIMETABLE_START_AT                                   :Start: {DATE_LONG}
@@ -1357,6 +1361,11 @@ STR_MOBILE_COMPANY_PRESIDENT                                    :{PRESIDENT_NAME
 STR_MOBILE_COMPANY_FOUNDED                                      :Founded {NUM}
 STR_MOBILE_COMPANY_VALUE                                        :Value {CURRENCY_LONG}
 STR_MOBILE_COMPANY_VEHICLES                                     :Vehicles
+STR_MOBILE_COMPANY_VEHICLES_NONE                                :None
+STR_MOBILE_STATION_ACCEPTS                                      :{GRAY}Accepts: {BLACK}{CARGO_LIST}
+STR_MOBILE_STATION_SUPPLIES                                     :{GRAY}Supplies: {BLACK}{CARGO_LIST}
+STR_MOBILE_STATION_ACCEPTS_NOTHING                              :{GRAY}Accepts: nothing
+STR_MOBILE_STATION_SUPPLIES_NOTHING                             :{GRAY}Supplies: nothing
 STR_MOBILE_COMPANY_INFRASTRUCTURE                               :Infrastructure {RIGHT_ARROW}
 STR_MOBILE_COMPANY_COLOURS                                      :Colours
 STR_MOBILE_COMPANY_FACE                                         :Face
@@ -1453,13 +1462,14 @@ STR_MOBILE_CONTENT_DOWNLOADING                                  :Downloading
 STR_MOBILE_CONTENT_PROGRESS                                     :{BYTES} of {BYTES}
 STR_MOBILE_CONTENT_DOWNLOAD_FILE                                :{RAW_STRING} ({COMMA} of {COMMA})
 STR_MOBILE_CONTENT_DOWNLOAD_DONE                                :Download complete
-STR_MOBILE_STORY_EMPTY                                          :No story yet. A game script can write one
+STR_MOBILE_STORY_EMPTY                                          :No story pages yet. Game scripts add pages here.
 STR_MOBILE_SKIN_CLASSIC                                         :Classic
 STR_MOBILE_SKIN_SLATE                                           :Slate
 STR_MOBILE_SKIN_FLAT                                            :Flat
 STR_MOBILE_SKIN_GLASS                                           :Glass
 STR_MOBILE_INFRASTRUCTURE_VALUE                                 :{COMMA} · {RAW_STRING}
 STR_MOBILE_INFRASTRUCTURE_TOTAL                                 :Total maintenance
+STR_MOBILE_INFRASTRUCTURE_NO_MAINTENANCE                        :No maintenance costs in this game
 STR_MOBILE_COMPANY_RANDOM_FACE                                  :Random face
 STR_MOBILE_REFIT_TITLE                                          :Refit {RAW_STRING}
 STR_MOBILE_REFIT_WHOLE_TRAIN                                    :Whole train

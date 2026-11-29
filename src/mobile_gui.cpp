@@ -1292,7 +1292,10 @@ static bool WantToolCancel()
 	/* Not for the construction toolbar (it has its own Cancel), nor while adding stops (the stops bar has Done). */
 	/* Nor for Fund new industry, whose review footer has one. */
 	/* Nor for the tree picker, whose landscape toolbar has one. */
-	return w != nullptr && w != GetMobileConstructionToolbar() && w->window_class != WindowClass::MainWindow && w->window_class != WindowClass::VehicleView && w->window_class != WindowClass::BuildIndustry && w->window_class != WindowClass::BuildTrees;
+	/* Nor while any construction toolbar is open: its bar's ✕ is the only Cancel (round 7 design, 1.1); that covers the
+	 * station, dock and airport pickers placing for it. Nor for the headquarters, whose company window has a bar. */
+	if (GetMobileConstructionToolbar() != nullptr) return false;
+	return w != nullptr && w->window_class != WindowClass::MainWindow && w->window_class != WindowClass::VehicleView && w->window_class != WindowClass::BuildIndustry && w->window_class != WindowClass::BuildTrees && w->window_class != WindowClass::Company;
 }
 
 /** The hub dock: a left rail in landscape and a bottom bar in portrait, with the same widgets. */

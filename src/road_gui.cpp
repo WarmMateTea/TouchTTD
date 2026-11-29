@@ -1448,7 +1448,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_landscap
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_ROT_SEL_HIDDEN),
 				NWidget(NWID_HORIZONTAL),
 					MOBILE_ROAD_HIDDEN_TOOLS,
-					NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_ROT_EXIT), SetMinimalSize(56, 40), SetStringTip(STR_MOBILE_BUILD_EXIT, STR_MOBILE_BUILD_EXIT_TOOLTIP),
+					NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_ROT_EXIT), SetMinimalSize(56, 40), SetStringTip(STR_MOBILE_BUILD_EXIT, STR_MOBILE_BUILD_EXIT_TOOLTIP),
 				EndContainer(),
 			EndContainer(),
 		EndContainer(),
@@ -1462,7 +1462,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_portrait
 	NWidget(WWT_PANEL, Colours::Grey),
 		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0),
 			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
-				NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_ROT_EXIT), SetMinimalSize(56, 40), SetStringTip(STR_MOBILE_BUILD_EXIT, STR_MOBILE_BUILD_EXIT_TOOLTIP),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_ROT_EXIT), SetMinimalSize(56, 40), SetStringTip(STR_MOBILE_BUILD_EXIT, STR_MOBILE_BUILD_EXIT_TOOLTIP),
 				MOBILE_ROAD_CONFIRM_PARTS,
 				/* Inside this row rather than below it: in a vertical container, a child that can't resize
 				 * (like this always hidden selection) stops the whole container from resizing horizontally. */
