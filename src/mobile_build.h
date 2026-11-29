@@ -47,6 +47,7 @@ enum class MobileViewportClick : uint8_t {
 };
 
 bool MobileBuildReviewWanted(const Window *w);
+bool MobileBuildUnaffordable(Money cost, std::string &error);
 bool IsMobileSignalConvertOn();
 bool MobileBuildCanRotate();
 bool MobileBuildTapPending(Window *w, TileIndex tile, struct OrthogonalTileArea area, void (*post)(TileIndex tile), StringID label, int catchment = -1);

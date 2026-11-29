@@ -42,6 +42,8 @@
 #include "table/strings.h"
 #include "table/sprites.h"
 
+#include "mobile_build.h"
+
 #include "safeguards.h"
 
 static constexpr int INDUSTRY_ROW = 48; ///< Height of a directory or type row, in GUI pixels at 1x.
@@ -706,6 +708,7 @@ struct MobileBuildIndustryWindow : Window {
 		this->estimate_cost = capture.cost;
 		this->estimate_error.clear();
 		if (capture.failed) this->estimate_error = capture.error.empty() ? GetString(capture.error_summary) : capture.error.GetDecodedString();
+		if (!this->estimate_failed && MobileBuildUnaffordable(this->estimate_cost, this->estimate_error)) this->estimate_failed = true;
 	}
 
 	void OnPlaceObject([[maybe_unused]] Point pt, TileIndex tile) override

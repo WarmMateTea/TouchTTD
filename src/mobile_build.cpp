@@ -19,6 +19,7 @@
 
 #include "stdafx.h"
 #include "mobile_build.h"
+#include "company_base.h"
 #include "mobile_gui.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -339,6 +340,21 @@ const MobileGhostSignal *GetMobileGhostSignal(TileIndex tile)
 	return nullptr;
 }
 
+/**
+ * Can the company pay for a construction? Estimates run as queries, which never check money: without this, an
+ * unaffordable build only failed at Build (round 7 design, 4.7).
+ * @param cost The estimated cost.
+ * @param[out] error The status line's error when it can't: "Not enough money · £x".
+ * @return \c true when the company can't pay.
+ */
+bool MobileBuildUnaffordable(Money cost, std::string &error)
+{
+	if (cost <= 0 || !Company::IsValidID(_local_company)) return false;
+	if (cost <= Company::Get(_local_company)->money) return false;
+	error = GetString(STR_MOBILE_BUILD_NOT_ENOUGH_MONEY, cost);
+	return true;
+}
+
 static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 {
 	CommandResultCapture capture(estimate_only);
@@ -361,6 +377,7 @@ static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 	result.failed = capture.failed;
 	result.cost = capture.cost;
 	if (capture.failed) result.error = capture.error.empty() ? GetString(capture.error_summary) : capture.error.GetDecodedString();
+	if (estimate_only && !result.failed && MobileBuildUnaffordable(result.cost, result.error)) result.failed = true;
 	if (capture.blocked_by_pause) {
 		/* Estimates work while paused, building doesn't: say so, and keep Build disabled until the game runs. */
 		result.failed = true;

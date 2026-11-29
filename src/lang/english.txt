@@ -932,6 +932,7 @@ STR_MOBILE_BUILD_STATUS_DEMOLISH                                :Demolish {COMMA
 STR_MOBILE_BUILD_STATUS_CONVERT                                 :Convert {COMMA} tile{P "" s} · {RAW_STRING}
 STR_MOBILE_BUILD_REFUND                                         :+{CURRENCY_LONG}
 STR_MOBILE_BUILD_STATUS_ERROR                                   :{RAW_STRING}
+STR_MOBILE_BUILD_NOT_ENOUGH_MONEY                               :Not enough money · {CURRENCY_LONG}
 STR_MOBILE_BUILD_STATUS_BUILT                                   :Built {COMMA} tile{P "" s} · {RAW_STRING}
 STR_MOBILE_BUILD_STATUS_PICK_BRIDGE                             :Pick a bridge for {COMMA} tile{P "" s}
 STR_MOBILE_BUILD_LABEL_TILES                                    :{COMMA} tile{P "" s}
