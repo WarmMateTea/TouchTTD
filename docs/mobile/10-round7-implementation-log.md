@@ -14,7 +14,8 @@ Its ranked scope: (1) the device pass, (2) review fixes §1.1–§1.7, (3) skinn
 | 4 | Token changes, Glass (preview) (§2.2–§2.4) | Built (part C) |
 | 5 | Glass one darkening level (§2.3) | Built (part C) |
 | 6 | Tap the face for the face editor (§3.4) | Built (part C) |
-| 7–8 | Backlog items, mono icons | Not started |
+| 7a | Money checks in estimates | Built (part D) |
+| 7b–8 | Graph range chips, per-group autoreplace, mono icons | Not started |
 
 ---
 
@@ -185,3 +186,22 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
 - `pkill -f PATTERN` matches the shell running the command when PATTERN is in that command line, and kills it (exit 144). Anchor the pattern (`pkill -f "^Xvfb :61 "`) or use `pkill -x`.
 - A comment at the end of a line inside a designated initializer list comments out the rest of that line's fields. The compiler only warns (`-Wmissing-field-initializers`), so read the warnings.
 - Don't rebuild the binary while `skin_scenes.sh` runs: later scenes then show another build.
+
+---
+
+## Part D: money checks in estimates (§4.7, from the backlog)
+
+- Estimates run as command queries, which never check money, so an unaffordable build only failed at Build or Fund.
+- `MobileBuildUnaffordable(cost, error)` (`mobile_build.cpp`, exported in `mobile_build.h`) turns a positive cost above the local company's money into the error "Not enough money · £x" (`STR_MOBILE_BUILD_NOT_ENOUGH_MONEY`).
+- It is called from three places:
+  - `TrySelection` (estimate only), which covers rail, road, stations, depots, docks, airports, landscaping and trees: the status line goes red and Build is disabled, as for other errors;
+  - `MobileBuildIndustryWindow::Estimate` (Fund disabled);
+  - the headquarters review (`MobileCompanyWindow`).
+- Refunds (negative costs, e.g. removing) are never blocked.
+- The status line shows no ⚠: none of the other errors have one. A design question for the next report.
+- Verified headless: with `[difficulty] max_loan = 1000` the game starts with £10,000 (the minimum). Funding a factory (£609,375) shows the error and a grey Fund (`screenshots/round7/P-fund-not-enough-money.png`).
+
+### Tips
+
+- **SIGTERM doesn't quit the game: it opens the "Quit the game?" dialog.** That's why headless games under plain `timeout` hung. `timeout -k 3 N` sends the kill 3 s later.
+- The industry picker's "Place it · £x" is still green when the company can't pay. The check comes at the review, after placing.
