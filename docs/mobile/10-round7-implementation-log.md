@@ -248,3 +248,18 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
 - `DrawOverlappedWindow` calls `MobileSkinBeginWindowPaint()` before each `OnPaint()` to clear the list. A window can be painted in several pieces; each piece starts afresh.
 - Slate and Flat are unaffected (only translucent fills are tracked).
 - Screenshots updated: `screenshots/round7/skins/glass-*`.
+
+---
+
+## Part H: text input, preselected text and a verb (round 5 design §14.3, from the backlog)
+
+- **Preselected text.** `Textbuf` has a new `replace_all` flag (`textbuf_type.h`):
+  - The first typed character or soft-keyboard text (`InsertChar`, `InsertString` without a replacement range, so IME composition counts) clears the buffer first.
+  - Backspace or Delete (`DeleteChar`) clears it all.
+  - Moving the caret (`MovePos`) or `Assign` drops the selection.
+- The mobile `QueryStringWindow` sets the flag when its text isn't empty. `QueryString::DrawEditBox` fills the text's width with `MobileSkinSelectionColour()`: dark blue in Classic; on a skin, `select.bg` mixed half and half with the well colour, mapped with the contrast rule against `inset.text`.
+- Only the mobile query window sets the flag, so desktop behaviour is unchanged.
+- **The verb.** The mobile query's OK button says "Rename" (`STR_MOBILE_QUERY_RENAME`) for rename queries. Rule: text (not numbers) with an original value, and either a Default button (every rename query has one) or the station/waypoint sign captions. Other queries keep OK.
+- Save names and sign text use their own windows (save/load, sign editor). "Save" and "Place sign" there are separate work.
+- Verified headless (`screenshots/round7/P-rename-preselected.png`): "Unnamed" selected with the button reading Rename; typing "Rail" replaced it.
+- Still open from §14.3: placing the dialog directly above the soft keyboard (it sits at the top; it needs the keyboard height from SDL).

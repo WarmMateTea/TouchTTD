@@ -714,6 +714,26 @@ bool IsMobileSkinLight()
 	return ((rgb >> 16 & 0xFF) * 299 + (rgb >> 8 & 0xFF) * 587 + (rgb & 0xFF) * 114) / 1000 > 128;
 }
 
+/**
+ * The background of selected text in an edit box: half the selection token over the well, so the well's text stays
+ * readable on it.
+ * @param classic The colour without a skin.
+ * @return The colour.
+ */
+PixelColour MobileSkinSelectionColour(PixelColour classic)
+{
+	if (!IsMobileSkinned()) return classic;
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	uint32_t base = t.inset_bg.alpha == 255 ? t.inset_bg.rgb : t.panel_bg.rgb;
+	uint32_t mixed = 0;
+	for (int shift : {16, 8, 0}) {
+		uint32_t a = (t.select_bg.rgb >> shift) & 0xFF;
+		uint32_t b = (base >> shift) & 0xFF;
+		mixed |= ((a + b) / 2) << shift;
+	}
+	return PixelColour{TokenIndex({mixed, 255}, &t.inset_text)};
+}
+
 /** A window starts painting (DrawOverlappedWindow()): no panel of it has been darkened yet. */
 void MobileSkinBeginWindowPaint()
 {
