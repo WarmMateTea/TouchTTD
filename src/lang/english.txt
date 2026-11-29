@@ -873,7 +873,9 @@ STR_MOBILE_DOCK_VEHICLES_TOOLTIP                                :{BLACK}Lists of
 STR_MOBILE_DOCK_BUILD_TOOLTIP                                   :{BLACK}Reopen the last construction toolbar, or pick what to build
 STR_MOBILE_STATUS_INFO_TOOLTIP                                  :{BLACK}Date and company money. Tap to show the finances
 STR_MOBILE_MINIMAP_TOOLTIP                                      :{BLACK}Show the map of the world
-STR_MOBILE_CROSS                                                :{BLACK}X
+STR_MOBILE_CROSS                                                :{BLACK}{CROSS}
+STR_MOBILE_ARROW_UP                                             :{UP_ARROW}
+STR_MOBILE_ARROW_DOWN                                           :{DOWN_ARROW}
 STR_MOBILE_NEWS_TOOLTIP                                         :{BLACK}Show this news item
 STR_MOBILE_NEWS_DISMISS_TOOLTIP                                 :{BLACK}Hide the news banner
 STR_MOBILE_HUB_EXPAND_TOOLTIP                                   :{BLACK}Switch between a half and a full height panel
@@ -1466,7 +1468,7 @@ STR_MOBILE_STORY_EMPTY                                          :No story pages 
 STR_MOBILE_SKIN_CLASSIC                                         :Classic
 STR_MOBILE_SKIN_SLATE                                           :Slate
 STR_MOBILE_SKIN_FLAT                                            :Flat
-STR_MOBILE_SKIN_GLASS                                           :Glass
+STR_MOBILE_SKIN_GLASS                                           :Glass (preview)
 STR_MOBILE_INFRASTRUCTURE_VALUE                                 :{COMMA} · {RAW_STRING}
 STR_MOBILE_INFRASTRUCTURE_TOTAL                                 :Total maintenance
 STR_MOBILE_INFRASTRUCTURE_NO_MAINTENANCE                        :No maintenance costs in this game

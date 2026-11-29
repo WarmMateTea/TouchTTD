@@ -533,6 +533,11 @@ static inline void DrawVerticalScrollbar(const Rect &r, Colours colour, bool up_
 {
 	int height = NWidgetScrollbar::GetVerticalDimension().height;
 
+	if (IsMobileSkinned()) {
+		auto [top, bottom] = HandleScrollbarHittest(scrollbar, r.top, r.bottom, false);
+		if (MobileSkinDrawScrollbar(r, true, height, up_clicked, down_clicked, top, bottom, bar_dragged)) return;
+	}
+
 	/* draw up/down buttons */
 	DrawImageButtons(r.WithHeight(height, false),  NWID_VSCROLLBAR, colour, up_clicked,   SPR_ARROW_UP,   {AlignmentH::Centre, AlignmentV::Middle});
 	DrawImageButtons(r.WithHeight(height, true),   NWID_VSCROLLBAR, colour, down_clicked, SPR_ARROW_DOWN, {AlignmentH::Centre, AlignmentV::Middle});
@@ -573,6 +578,11 @@ static inline void DrawVerticalScrollbar(const Rect &r, Colours colour, bool up_
 static inline void DrawHorizontalScrollbar(const Rect &r, Colours colour, bool left_clicked, bool bar_dragged, bool right_clicked, const Scrollbar *scrollbar)
 {
 	int width = NWidgetScrollbar::GetHorizontalDimension().width;
+
+	if (IsMobileSkinned()) {
+		auto [left, right] = HandleScrollbarHittest(scrollbar, r.left, r.right, true);
+		if (MobileSkinDrawScrollbar(r, false, width, left_clicked, right_clicked, left, right, bar_dragged)) return;
+	}
 
 	DrawImageButtons(r.WithWidth(width, false), NWID_HSCROLLBAR, colour, left_clicked,  SPR_ARROW_LEFT,  {AlignmentH::Centre, AlignmentV::Middle});
 	DrawImageButtons(r.WithWidth(width, true),  NWID_HSCROLLBAR, colour, right_clicked, SPR_ARROW_RIGHT, {AlignmentH::Centre, AlignmentV::Middle});

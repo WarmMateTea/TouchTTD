@@ -129,9 +129,12 @@ bool MobileSkinNoTextShadow();
 int GetMobileSkinFontWeight();
 bool IsMobileSkinned();
 bool IsMobileSkinLight();
+bool MobileSkinSeeThrough();
 bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colour, FrameFlags flags);
 ExtendedTextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic);
 SpriteID MobileSkinIcon(SpriteID classic);
 int MobileSkinChromeMargin();
+bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first_clicked, bool second_clicked, int thumb_start, int thumb_end, bool dragged);
+bool MobileSkinDrawClearButton(const Rect &r, bool empty, bool lowered);
 
 #endif /* MOBILE_SKIN_H */

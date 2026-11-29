@@ -1853,6 +1853,11 @@ static void ViewportDrawStrings(ZoomLevel zoom, const StringSpriteToDrawVector *
 			/* Shadow needs to be shifted 1 pixel. */
 			shadow_offset = WidgetDimensions::scaled.fullbevel.top;
 			DrawString(left + shadow_offset, right + shadow_offset, top, ss.string, TextColour::Black, AlignmentH::Centre, false, FontSize::Small);
+		} else if (!small && colour != TextColour::Black && IsMobileSkinned()) {
+			/* A skin's anti-aliased font gets only a faint shadow of its own; map text keeps the full one of the
+			 * classic font, a black copy one GUI pixel down and right (round 7 design, 2.1). */
+			int offset = ScaleGUITrad(1);
+			DrawString(left + offset, right + offset, top + offset, ss.string, ExtendedTextColour{TextColour::Black, ExtendedTextColourFlag::Forced}, AlignmentH::Centre, false, FontSize::Normal);
 		}
 
 		DrawString(left, right, top - shadow_offset, ss.string, colour, AlignmentH::Centre, false, small ? FontSize::Small : FontSize::Normal);
