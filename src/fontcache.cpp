@@ -291,7 +291,18 @@ static std::string GetFontCacheFontName(FontSize fs)
 		std::string font_name = GetFontCacheFontName(fs);
 		if (font_name.empty()) continue;
 
-		FontCache::Register(FontProviderManager::LoadFont(fs, FontType::TrueType, true, font_name, settings->os_handle));
+		/* A mobile skin's font (Flat, Glass) goes on top of OpenTTD's own font, which draws the game's symbols:
+		 * the skin's font may have glyphs of its own at those code points (Inter does), and the sprite font
+		 * lacks some of them in incomplete base sets. */
+		bool skin_font = settings->font.empty() && font_name == GetMobileSkinFont(fs);
+		if (skin_font && !_fcsettings.prefer_sprite) {
+			std::string base_font = GetDefaultTruetypeFontFile(fs);
+			if (!base_font.empty()) FontCache::Register(FontProviderManager::LoadFont(fs, FontType::TrueType, true, base_font, {}));
+		}
+
+		std::unique_ptr<FontCache> fc = FontProviderManager::LoadFont(fs, FontType::TrueType, true, font_name, settings->os_handle);
+		if (fc != nullptr) fc->symbols_from_parent = skin_font;
+		FontCache::Register(std::move(fc));
 	}
 }
 

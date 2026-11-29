@@ -14,6 +14,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 | [`07-round4-implementation-log.md`](07-round4-implementation-log.md) | Round 4: design fixes, touch dropdown, depot → train → orders (part A), the menus (part B) |
 | [`08-round5-implementation-log.md`](08-round5-implementation-log.md) | Round 5: the big one, batch by batch |
 | [`09-round6-implementation-log.md`](09-round6-implementation-log.md) | Round 6: polish, the remaining windows, skins |
+| [`10-round7-implementation-log.md`](10-round7-implementation-log.md) | Round 7: the device pass, skin corrections, review fixes |
 | [`backlog.md`](backlog.md) | Things for later steps, with context |
 | [`teaching-resume.md`](teaching-resume.md) | Where the learning stands and how to continue it with the new code |
 | `handoffs/` | Documents passed between sessions (mentor, design, implementation), numbered in order |
@@ -42,6 +43,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 12. `11-impl-to-design-round6.md`: round 5 results (all 13 batches, headless only), differences from the spec, what fought, untested items, questions for round 6 (keyboard tracking, refused company joins, ghost signals, what a skin may change)
 13. `12-design-to-impl-round6.md`: design round 6: review fixes, footprints, refused-join dialog, the remaining desktop windows ranked, a device test script, and the skins (what a skin may change, tokens for Classic / Slate / Flat / Glass, build order)
 14. `13-impl-to-design-round7.md`: round 6 results (items 1-11, skins with screenshots in both orientations), token findings (palette mapping), questions (map labels and the skin font, Glass bar transparency), the device pass still to run
+15. `14-design-to-impl-round7.md`: design round 7: review of round 6 (single Cancel, timetable chips, empty story book, headings, infrastructure costs, newspaper body, Exit colour), skin corrections (scrollbars, clear button, ✕ sprite, map text shadow, Flat select tokens, Glass green and 65 % darkening, Slate desaturation), answers (labels may follow the skin font, palette is fine for v1, Glass (preview), face editor on tapping the face), the round 7 ranking
 
 ## Code map
 

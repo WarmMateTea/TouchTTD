@@ -66,8 +66,9 @@ int AndroidGetTopChromeY(int left, int right, int gap)
  * Tell the activity which system bars to show: the status bar is always hidden, the navigation bar
  * (back, home and recent apps) is shown or hidden. Hidden bars can be swiped in for a moment.
  * @param show_navigation_bar Whether the navigation bar stays on screen.
+ * @param light_bars Whether the game is light under the navigation bar (a light skin): dark icons on it.
  */
-void AndroidApplySystemBars(bool show_navigation_bar)
+void AndroidApplySystemBars(bool show_navigation_bar, bool light_bars)
 {
 	JNIEnv *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
 	jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
@@ -75,9 +76,9 @@ void AndroidApplySystemBars(bool show_navigation_bar)
 	if (env == nullptr || activity == nullptr) return;
 
 	jclass cls = env->GetObjectClass(activity);
-	jmethodID method = env->GetMethodID(cls, "applySystemBars", "(Z)V");
+	jmethodID method = env->GetMethodID(cls, "applySystemBars", "(ZZ)V");
 	if (method != nullptr) {
-		env->CallVoidMethod(activity, method, static_cast<jboolean>(show_navigation_bar));
+		env->CallVoidMethod(activity, method, static_cast<jboolean>(show_navigation_bar), static_cast<jboolean>(light_bars));
 	} else {
 		__android_log_print(ANDROID_LOG_WARN, "TouchTTD", "applySystemBars not found on the activity");
 		env->ExceptionClear();

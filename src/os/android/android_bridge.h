@@ -10,7 +10,7 @@
 #ifndef ANDROID_BRIDGE_H
 #define ANDROID_BRIDGE_H
 
-void AndroidApplySystemBars(bool show_navigation_bar);
+void AndroidApplySystemBars(bool show_navigation_bar, bool light_bars);
 void AndroidSetGameRunning(bool running);
 void AndroidSetResumeSave(const std::string &path);
 int AndroidGetTopChromeY(int left, int right, int gap);

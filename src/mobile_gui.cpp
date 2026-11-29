@@ -2256,11 +2256,11 @@ Point GetMobileToolbarAlignedWindowPosition(int window_width)
 	return {std::max(map_left, CentreBounds(map_left, safe.right + 1, window_width)), safe.top + ScaleGUITrad(MOBILE_MAP_STRIP)};
 }
 
-/** Show or hide Android's navigation bar after the setting changed. */
+/** Show or hide Android's navigation bar after the setting changed; its icons follow the skin (dark on a light skin). */
 void ApplyMobileSystemBars()
 {
 #ifdef __ANDROID__
-	AndroidApplySystemBars(_settings_client.gui.mobile_show_navigation_bar);
+	AndroidApplySystemBars(_settings_client.gui.mobile_show_navigation_bar, IsMobileSkinLight());
 #endif
 }
 

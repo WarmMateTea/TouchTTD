@@ -399,6 +399,9 @@ struct SelectGameWindow : public Window {
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
+		/* The startup warning belongs to the menu; it would else cover the title row of the sheet that opens. */
+		if (this->mobile) CloseWindowById(WindowClass::MobileError, 0);
+
 		switch (widget) {
 			case WID_SGI_CONTINUE:
 				_is_network_server = false;

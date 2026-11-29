@@ -683,7 +683,11 @@ static void DispatchLeftClickEvent(Window *w, int x, int y, int click_count)
 	/* Clicked on a widget that is not disabled.
 	 * So unless the clicked widget is the caption bar, change focus to this widget.
 	 * Exception: In the OSK we always want the editbox to stay focused. */
-	if (widget_index >= 0 && widget_type != WWT_CAPTION && w->window_class != WindowClass::OnScreenKeyboard) {
+	/* Mobile layout: a tap on a title, label or panel keeps the edit box focused, so the soft keyboard stays
+	 * connected to it; typing would else reach the hotkeys (round 6 device pass). */
+	bool keep_editbox = IsMobileLayout() && w->nested_focus != nullptr && w->nested_focus->type == WWT_EDITBOX &&
+			(widget_type == WWT_EMPTY || widget_type == WWT_PANEL || widget_type == WWT_TEXT || widget_type == WWT_LABEL || widget_type == WWT_FRAME);
+	if (widget_index >= 0 && widget_type != WWT_CAPTION && w->window_class != WindowClass::OnScreenKeyboard && !keep_editbox) {
 		/* focused_widget_changed is 'now' only true if the window this widget
 		 * is in gained focus. In that case it must remain true, also if the
 		 * local widget focus did not change. As such it's the logical-or of

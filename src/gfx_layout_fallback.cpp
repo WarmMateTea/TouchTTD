@@ -125,6 +125,8 @@ FallbackParagraphLayout::FallbackVisualRun::FallbackVisualRun(const Font &font, 
 		int x_advance = fc.GetGlyphWidth(glyph_id);
 		if (isbuiltin) {
 			this->positions.emplace_back(advance, advance + x_advance - 1, fc.GetAscender()); // Apply sprite font's ascender.
+		} else if ((glyph_id & PARENT_GLYPH) != 0) {
+			this->positions.emplace_back(advance, advance + x_advance - 1, fc.GetParentGlyphOffset()); // A symbol of the font below, on the same baseline.
 		} else if (chars[i] >= SCC_SPRITE_START && chars[i] <= SCC_SPRITE_END) {
 			this->positions.emplace_back(advance, advance + x_advance - 1, (fc.GetHeight() - ScaleSpriteTrad(FontCache::GetDefaultFontHeight(fc.GetSize()))) / 2); // Align sprite font to centre
 		} else {

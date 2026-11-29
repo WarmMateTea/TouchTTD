@@ -1,0 +1,55 @@
+# Round 7: device pass, skin corrections, review fixes
+
+Design input: `handoffs/14-design-to-impl-round7.md` (reply to the round 6 report, `handoffs/13-impl-to-design-round7.md`).
+Its ranked scope: (1) the device pass, (2) review fixes §1.1–§1.7, (3) skinned scrollbars / clear button / ✕ sprite / map text shadow,
+(4) token changes and "Glass (preview)", (5) one Glass darkening level, (6) tap the face for the face editor, (7) backlog items.
+
+## Progress
+
+| # | Item | State |
+|---|---|---|
+| 1 | Device pass (round 6 §3) | In progress: 5 bugs found and fixed (part A) |
+| 2–8 | Design items | Not started |
+
+---
+
+## Part A: the device pass (29 Nov, on the phone)
+
+Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with `os/android/build.sh` and installed with push + `pm install -r`.
+
+### Steps and findings
+
+1. **Main menu, New game, first-run tip, finances (first year), company window, ⋯ menu:** as built.
+2. **The startup warning covered the New game title row.** With an incomplete base set, the red "missing 143 sprites" banner sits at the top of the screen. A sheet opened from the menu (New game, Load, Settings) slides under it, so Back and Start game are hidden until the banner is dismissed.
+   - Fix: `SelectGameWindow::OnClick` (`src/intro_gui.cpp`) closes the banner (`WindowClass::MobileError`) on any tap in the mobile menu. The warning has been seen by then, and it belongs to the menu screen.
+   - The menu then moves up into the freed space at its next relocation.
+3. **Typing in the rename dialog reached the hotkeys.** A tap on the dialog's title, followed by typing, renamed nothing. Instead the R key opened the rail toolbar.
+   - Cause: the mobile query window's title is a `WWT_EMPTY` widget, not `WWT_CAPTION`. `DispatchLeftClickEvent` (`src/window.cpp`) moves the focus to any clicked widget that isn't a caption, so the edit box lost focus. The Android keyboard stayed open, and its keys went to the global hotkeys.
+   - Fix: in the mobile layout, a tap on a non-interactive widget (`WWT_EMPTY`, `WWT_PANEL`, `WWT_TEXT`, `WWT_LABEL`, `WWT_FRAME`) leaves a focused edit box focused. Desktop is unchanged (`IsMobileLayout()`).
+   - Verified on the phone: tap on the title, then type, and the text arrives.
+4. **The row arrow drew as "!" in Flat.** The game's symbols (arrows, vehicle icons) are private-use characters, U+E200–U+E2FF (`SCC_SPRITE_START` is 0xE200, not 0xE000).
+   - Inter defines its own glyphs across most of U+E000–U+E2DC, so FreeType found an Inter glyph and never fell back.
+   - Fix, part 1: when a skin font is loaded, `FontCache::LoadFontCaches` (`src/fontcache.cpp`) first registers OpenTTD's own TrueType font (`GetDefaultTruetypeFontFile`), then the skin's font on top of it, with `symbols_from_parent` set.
+   - Fix, part 2: `FreeTypeFontCache::MapCharToGlyph` sends symbol characters to the font below. Its glyph is tagged `PARENT_GLYPH` (1 << 29, like `SPRITE_GLYPH`), and `TrueTypeFontCache::GetGlyph`/`GetGlyphWidth` forward tagged glyphs to the parent.
+   - Fix, part 3: both layouters (`gfx_layout_fallback.cpp`, `gfx_layout_icu.cpp`) place a parent glyph on the same baseline (`FontCache::GetParentGlyphOffset`).
+   - **Why not the sprite font?** The first attempt sent the symbols to the sprite font. That lost the left arrow (Back buttons empty in Flat and Glass): the base set the APK ships is incomplete, and sprites 126–128 (the left arrow among them) are 2×2 placeholders.
+   - Classic doesn't use the sprite font either. The mobile layout draws with OpenTTD's bundled TrueType font, which has the symbols at U+E2xx.
+5. **Android's navigation buttons were white on Flat's white bar.** The game draws under the transparent navigation bar.
+   - Fix: `applySystemBars(show, light)` in `OpenTTDActivity.java` sets `APPEARANCE_LIGHT_NAVIGATION_BARS` (`SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR` before API 30) for a light skin.
+   - `IsMobileSkinLight()` (`mobile_skin.cpp`) decides it from the brightness of `panel_bg`. `ApplyMobileSkin` re-applies the bars, and the JNI bridge passes the flag (`AndroidApplySystemBars(bool, bool)`).
+   - Verified on the phone: dark icons on Flat.
+6. **A mouse pointer was drawn on the touch screen.** It appeared at (0,0) after launch, and at the tap point when the keyboard opened. `CreateMainSurface` set `_cursor.in_window` for full screen, and Android sends `SDL_EVENT_WINDOW_MOUSE_ENTER` on focus changes, even without a mouse.
+   - Fix (`src/video/sdl3_v.cpp`, Android only): neither sets `in_window`. A real mouse's motion (`which != SDL_TOUCH_MOUSEID`) does.
+7. **Skins switch live on the phone** (Settings › Phone › Interface style): Slate, Flat and Glass all redraw at once. Seen on the phone:
+   - Glass: the status pill is wider (Manrope), so it reaches the camera cutout and drops below it, lower than the minimap button. This is the round 4 cutout rule, but it looks uneven.
+   - Glass: stale pixels show through translucent panels after some redraws (a darker patch where the pill was, a faint menu version line under the navigation bar, ghost text in a list row headless). The darkening is drawn over whatever the screen held. Glass is reworked in round 7 §2.3 anyway; noted in `backlog.md`.
+
+### Tips
+
+- **The app runs immersive** (status bar hidden) once a game or menu is up, so the game draws from y = 0. Cropping 110 px from the top (for privacy) hid the status pill, and I first took it for a bug.
+  - `scratchpad/phone/shot.sh` now takes `FULL=1` for an uncropped capture while the app is immersive.
+  - When the keyboard is open, the status bar comes back; crop then.
+- `dumpsys window windows` lists **other apps' task snapshots**. Don't run it unfiltered on the user's phone; grep for the package first (privacy rule).
+- `dumpsys power | grep mWakefulness`: `Dozing` means the screen is off. Screenshots are then black, and the activity logs `onStop`.
+- **Debug prints in a headless run are lost when the game is killed.** `stop_headless.sh` may end with `kill -9`, and the log stays empty. For prints, start the binary under `timeout N` so it exits cleanly. Use `Debug(Facility::Misc, Severity::Critical, ...)`: `fprintf` is blocked by `safeguards.h`.
+- The symbol code points are U+E2xx: `{LEFT_ARROW}` is U+E29D (UTF-8 `ee 8a 9d`). Labels are wrapped in push/pop colour codes (U+E054/U+E055).

@@ -202,6 +202,13 @@ GlyphID FreeTypeFontCache::MapCharToGlyph(char32_t key, bool allow_fallback)
 {
 	assert(IsPrintable(key));
 
+	/* A mobile skin's font: the game's own symbols come from the font below it, also where this font has private-use
+	 * glyphs of its own there (Inter does). */
+	if (allow_fallback && key >= SCC_SPRITE_START && key <= SCC_SPRITE_END && this->SymbolsFromParent()) {
+		GlyphID glyph = this->parent->MapCharToGlyph(key);
+		return (glyph == 0 || (glyph & SPRITE_GLYPH) != 0) ? glyph : (glyph | PARENT_GLYPH);
+	}
+
 	FT_UInt glyph = FT_Get_Char_Index(this->face, key);
 
 	if (glyph == 0 && allow_fallback && key >= SCC_SPRITE_START && key <= SCC_SPRITE_END) {

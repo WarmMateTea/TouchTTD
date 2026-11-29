@@ -199,11 +199,12 @@ void ICURun::Shape(UChar *buff, size_t buff_length)
 	for (unsigned int i = 0; i < glyph_count; i++) {
 		int x_advance;
 
-		if (buff[glyph_info[i].cluster] >= SCC_SPRITE_START && buff[glyph_info[i].cluster] <= SCC_SPRITE_END && glyph_info[i].codepoint == 0) {
+		if (buff[glyph_info[i].cluster] >= SCC_SPRITE_START && buff[glyph_info[i].cluster] <= SCC_SPRITE_END && (glyph_info[i].codepoint == 0 || fc.SymbolsFromParent())) {
 			auto glyph = fc.MapCharToGlyph(buff[glyph_info[i].cluster]);
 			x_advance = fc.GetGlyphWidth(glyph);
 			this->glyphs.push_back(glyph);
-			this->positions.emplace_back(advance, advance + x_advance - 1, (fc.GetHeight() - ScaleSpriteTrad(FontCache::GetDefaultFontHeight(fc.GetSize()))) / 2); // Align sprite font to centre
+			int y = (glyph & PARENT_GLYPH) != 0 ? fc.GetParentGlyphOffset() : (fc.GetHeight() - ScaleSpriteTrad(FontCache::GetDefaultFontHeight(fc.GetSize()))) / 2; // A symbol of the font below on the same baseline, or align sprite font to centre
+			this->positions.emplace_back(advance, advance + x_advance - 1, y);
 		} else {
 			x_advance = glyph_pos[i].x_advance / FONT_SCALE;
 			this->glyphs.push_back(glyph_info[i].codepoint);
