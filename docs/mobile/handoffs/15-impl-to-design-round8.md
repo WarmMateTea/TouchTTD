@@ -48,7 +48,7 @@ Not yet run: the finger checks (1–5, 8–12), check 6 (numeric keyboard; needs
 | 3.4 | Face editor | Tap your company's face picture | – |
 | 4.7 | Backlog | Money checks ("Not enough money · £x", Build/Fund disabled), range and scale chips on town and industry graphs, per-group autoreplace | `P-fund-not-enough-money`, `P-industry-graph-chips`, `L-autoreplace-group` |
 
-**Added after this report:** from round 5 §14.3, the text in a mobile text box starts selected (typing replaces it), and rename dialogs confirm with "Rename" instead of OK (`P-rename-preselected`). Dialogs now sit just above the keyboard (built, not yet seen on the phone).
+**Added after this report:** from round 5 §14.3, the text in a mobile text box starts selected (typing replaces it), and rename dialogs confirm with "Rename" instead of OK (`P-rename-preselected`). Dialogs now sit just above the keyboard (built, not yet seen on the phone). The sign editor has the same mobile dialog, confirming with "Place sign" (`P-sign-dialog`).
 
 ## 3. Skins
 

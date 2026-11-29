@@ -276,3 +276,18 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
   - A 150 ms `IntervalTimer` moves it when the keyboard opens, closes or changes height. The keyboard rises a moment after the dialog opens.
 - **Not verified on the phone yet**: the phone's screen was off. Headless there is no keyboard, so nothing changes there.
 - What to check on the phone: does the IME inset arrive? The activity is edge-to-edge (`EDGE_TO_EDGE_ENFORCED`), so it should, even with `adjustPan`. And the dialog's bottom should sit just above the keyboard.
+
+---
+
+## Part J: the sign editor in the mobile layout (round 5 design §14.3, from the backlog)
+
+- Placing a sign (Landscape toolbar › sign, then a tap) or tapping a sign opened the small desktop sign window.
+- `ShowRenameSignWindow` (`signs_gui.cpp`) now opens `SignWindow` with `_mobile_sign_edit_desc` in the mobile layout: the title, a 40-tall edit box, then Delete · Move on the left and Cancel · a green confirm on the right.
+  - The confirm says "Place sign" for a new sign (no text yet) and "Rename" otherwise (`STR_MOBILE_SIGN_PLACE`, `STR_MOBILE_QUERY_RENAME`).
+  - Like the text dialog, the text is preselected and the window sits above the soft keyboard (`PlaceAboveKeyboard`, the same 150 ms watch).
+- The same widget IDs as the desktop window, so the window code is shared.
+  - The colour dropdown stays in the layout, always hidden: it is for the scenario editor, which has no mobile layout.
+  - Location and previous/next are left out.
+  - The desktop `UpdateWidgetSize` is now `UpdateSignWidgetSize`, called from the new override, which also gives the edit box its 40 px.
+- Verified headless: placing a sign opens the dialog with "Place sign"; typing "Coal here" and Enter names it (`screenshots/round7/P-sign-dialog.png`).
+- The mobile save window already confirms with "Save" (round 5), so §14.3's verbs are complete.
