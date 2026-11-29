@@ -29,7 +29,7 @@ The phone was reachable for a while; the checks I could run without the user's h
 | Flat and Glass started in the pixel font when the game resumed straight into play | Fonts reload once the full configuration is read |
 | Glass: stale pixels showed through panels | See §3: the map is now drawn under translucent panels |
 
-Not yet run: the finger checks (1–5, 8–12), check 6 (numeric keyboard; needs a train's timetable), phone photos of each skin, and the "too small" list. The round 7 build (`b0fafeca3d`) is installed on the phone for that session.
+Not yet run: the finger checks (1–5, 8–12), check 6 (numeric keyboard; needs a train's timetable), phone photos of each skin, and the "too small" list. The round 7 build (`0779f545b7`) is installed on the phone for that session.
 
 ## 2. Built in round 7
 
@@ -47,6 +47,8 @@ Not yet run: the finger checks (1–5, 8–12), check 6 (numeric keyboard; needs
 | 2.3 | Glass one level | 65 %, everywhere; "Glass (preview)" | `skins/glass-*` |
 | 3.4 | Face editor | Tap your company's face picture | – |
 | 4.7 | Backlog | Money checks ("Not enough money · £x", Build/Fund disabled), range and scale chips on town and industry graphs, per-group autoreplace | `P-fund-not-enough-money`, `P-industry-graph-chips`, `L-autoreplace-group` |
+
+**Added after this report:** from round 5 §14.3, the text in a mobile text box starts selected (typing replaces it), and rename dialogs confirm with "Rename" instead of OK (`P-rename-preselected`). Dialogs still sit at the top of the screen, not above the keyboard.
 
 ## 3. Skins
 
