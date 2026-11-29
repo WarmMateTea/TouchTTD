@@ -130,6 +130,7 @@ int GetMobileSkinFontWeight();
 bool IsMobileSkinned();
 bool IsMobileSkinLight();
 bool MobileSkinSeeThrough();
+void MobileSkinBeginWindowPaint();
 bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colour, FrameFlags flags);
 ExtendedTextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic);
 SpriteID MobileSkinIcon(SpriteID classic);

@@ -1004,6 +1004,7 @@ static void DrawOverlappedWindow(Window *w, int left, int top, int right, int bo
 	dp->pitch = _screen.pitch;
 	dp->dst_ptr = BlitterFactory::GetCurrentBlitter()->MoveTo(_screen.dst_ptr, left, top);
 	dp->zoom = ZoomLevel::Min;
+	MobileSkinBeginWindowPaint();
 	w->OnPaint();
 }
 
