@@ -291,3 +291,7 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
   - The desktop `UpdateWidgetSize` is now `UpdateSignWidgetSize`, called from the new override, which also gives the edit box its 40 px.
 - Verified headless: placing a sign opens the dialog with "Place sign"; typing "Coal here" and Enter names it (`screenshots/round7/P-sign-dialog.png`).
 - The mobile save window already confirms with "Save" (round 5), so §14.3's verbs are complete.
+
+### Tip
+
+- After an adb command chain is killed by `timeout`, its queued `rm` of the pushed APK can still run on the phone and delete the next push of the same file name ("Can't open file" from `pm install`). Push under a new name, or wait before retrying.

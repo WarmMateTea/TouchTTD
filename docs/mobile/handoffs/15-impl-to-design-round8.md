@@ -29,7 +29,7 @@ The phone was reachable for a while; the checks I could run without the user's h
 | Flat and Glass started in the pixel font when the game resumed straight into play | Fonts reload once the full configuration is read |
 | Glass: stale pixels showed through panels | See §3: the map is now drawn under translucent panels |
 
-Not yet run: the finger checks (1–5, 8–12), check 6 (numeric keyboard; needs a train's timetable), phone photos of each skin, and the "too small" list. The round 7 build (`0779f545b7`) is installed on the phone for that session.
+Not yet run: the finger checks (1–5, 8–12), check 6 (numeric keyboard; needs a train's timetable), phone photos of each skin, and the "too small" list. The round 7 build (`418a0e22e8`) is installed on the phone for that session.
 
 ## 2. Built in round 7
 
