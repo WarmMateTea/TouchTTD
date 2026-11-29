@@ -403,6 +403,16 @@ static void SetViewportPosition(Window *w, int x, int y)
 			Window::IteratorToFront it(w);
 			++it;
 			DoSetViewportPosition(it, left, top, width, height);
+
+			/* Translucent windows (the Glass skin) show the map: the scroll above only moved and redrew the map
+			 * where no window covers it, so redraw the windows over it too, else they keep the old map. */
+			if (MobileSkinSeeThrough()) {
+				Window::IteratorToFront above(w);
+				for (++above; !above.IsEnd(); ++above) {
+					const Window *v = *above;
+					if (v->left < left + width && v->left + v->width > left && v->top < top + height && v->top + v->height > top) v->SetDirty();
+				}
+			}
 		}
 	}
 }

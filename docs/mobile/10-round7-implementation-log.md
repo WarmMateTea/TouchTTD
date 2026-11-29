@@ -295,3 +295,21 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
 ### Tip
 
 - After an adb command chain is killed by `timeout`, its queued `rm` of the pushed APK can still run on the phone and delete the next push of the same file name ("Can't open file" from `pm install`). Push under a new name, or wait before retrying.
+
+---
+
+## Part K: the user's Glass bugs (29 Nov, seen on the phone)
+
+The user reported, from using the phone:
+1. **One-finger pan: Glass shows a stale picture of the map, two-finger pan is right.**
+   - Cause: `SetViewportPosition` → `DoSetViewportPosition` (`viewport.cpp`) scrolls by blitting the screen (`GfxScroll`) and redrawing only the newly exposed strips, and only where no window covers the map. Windows on top are assumed opaque, so they aren't redrawn, and a translucent one keeps the map it was drawn over.
+   - Two-finger zoom redraws everything, which is why it looked right.
+   - Fix: under a see-through skin, after the scroll, every window above the viewport that overlaps it is marked dirty, so it's redrawn over the moved map (the map is drawn under it, part C).
+   - Verified headless with a mouse drag under the Towns sheet (`screenshots/round7/P-glass-pan-before-after.png`).
+2. **Glass buttons had borders.**
+   - Every `FlatBorder` frame drew the edge token, buttons included. `MobileSkinDesc::borderless_buttons` (set for Glass) leaves it off button, select, go and stop surfaces.
+   - Panels keep their edge, and so does Slate.
+3. **Menu items' text had no padding.**
+   - Text buttons with start or end alignment (the Menu hub's list, `mobile_gui.cpp`) drew their label at the button's edge. `NWidgetLeaf::Draw` (`widget.cpp`) now insets their label by `MOBILE_TEXT_INSET` in the mobile layout.
+   - Centred buttons and the desktop layout are unchanged. This applies to every skin, Classic included (`P-glass-menu-padding.png`).
+4. **Tables and scrolling in the skins** "need a special design". Passed to the design session (`backlog.md`, "Design needed"). Not implementation work yet.
