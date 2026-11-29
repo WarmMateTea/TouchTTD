@@ -78,7 +78,7 @@ static const MobileSkinDesc _mobile_skins[] = {
 			.inset_bg = Rgb(0x000000, 30), .inset_text = Rgb(0xEEF2F7),
 			.news_bg = Rgb(0xFFD34D), .news_text = Rgb(0x17130A), .error_bg = Rgb(0xE5484D), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x3D8BFF), .tip_text = Rgb(0xFFFFFF),
 		},
-		MobileFrameStyle::FlatBorder, 8, 7, 6, "Manrope-Variable.ttf", true,
+		MobileFrameStyle::FlatBorder, 8, 7, 6, "Manrope-Variable.ttf", true, true,
 	},
 };
 static_assert(std::size(_mobile_skins) == to_underlying(MobileSkinId::End));
@@ -474,8 +474,10 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 		}
 		_mobile_skin_darkened.push_back(screen);
 	}
+	/* Glass buttons are tints over the panel, without an outline. */
+	bool button = s == MobileSkinSurface::Button || s == MobileSkinSurface::Select || s == MobileSkinSurface::Go || s == MobileSkinSurface::Stop;
+	bool border = skin.frame == MobileFrameStyle::FlatBorder && !(skin.borderless_buttons && button);
 	if (radius > 0) {
-		bool border = skin.frame == MobileFrameStyle::FlatBorder;
 		if (border && bg_passes > 0) {
 			/* Translucent: darken once, then draw the edge as a line and darken the inside further. */
 			if (!flags.Test(FrameFlag::BorderOnly)) FillRoundedRect(r.Shrink(px), std::max(0, radius - px), bg, bg_passes);
@@ -489,7 +491,7 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 
 	if (!flags.Test(FrameFlag::BorderOnly)) FillToken(r, bg, bg_passes);
 
-	if (skin.frame == MobileFrameStyle::Flat) return true;
+	if (!border) return true;
 	/* FlatBorder: a border of 1 GUI pixel in the edge token, and Slate's lighter line along the top inside. */
 	GfxFillRect(r.WithHeight(px), edge);
 	GfxFillRect(r.WithHeight(px, true), edge);

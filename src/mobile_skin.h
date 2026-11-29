@@ -95,6 +95,7 @@ struct MobileSkinDesc {
 	uint8_t chrome_margin; ///< Extra gap around floating chrome, GUI pixels at 1x (Glass).
 	const char *font; ///< TrueType font file for the skin, or nullptr for the sprite font.
 	bool mono_icons; ///< Mono icon sheet tinted with button_text (until it exists, classic sprites).
+	bool borderless_buttons = false; ///< Buttons (also select, go, stop) without the border of a FlatBorder skin (Glass).
 };
 
 /** What is drawn on: decides the background token of a frame and the colour of text drawn on it. */

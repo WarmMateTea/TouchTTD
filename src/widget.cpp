@@ -22,6 +22,7 @@
 #include "querystring_gui.h"
 
 #include "mobile_skin.h"
+#include "mobile_gui.h"
 
 #include "table/sprites.h"
 #include "table/strings.h"
@@ -3086,10 +3087,14 @@ void NWidgetLeaf::Draw(const Window *w)
 
 		case WWT_TEXTBTN:
 		case WWT_PUSHTXTBTN:
-		case WWT_TEXTBTN_2:
+		case WWT_TEXTBTN_2: {
 			DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
-			DrawLabel(r, this->text_colour, GetStringForWidget(w, this, (type & WWT_MASK) == WWT_TEXTBTN_2 && clicked), this->align, this->text_size);
+			/* Mobile layout: text at the start or end of a button (menu items) keeps the inset of list rows. */
+			Rect label = r;
+			if (this->align.h != AlignmentH::Centre && IsMobileLayout()) label = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+			DrawLabel(label, this->text_colour, GetStringForWidget(w, this, (type & WWT_MASK) == WWT_TEXTBTN_2 && clicked), this->align, this->text_size);
 			break;
+		}
 
 		case WWT_IMGTEXTBTN:
 		case WWT_PUSHIMGTEXTBTN:

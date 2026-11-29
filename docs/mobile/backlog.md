@@ -41,3 +41,7 @@ Glass darkens whatever the screen buffer holds under a panel (`MobileSkinDrawFra
 ## Industry picker: "Place it" when the company can't pay (round 7, part D)
 
 The money check comes at the review after placing; the picker's "Place it · £x" button is still green when the price is above the company's money. Could grey it, or say "(not enough money)".
+
+## Design needed: tables and scrolling in the skins (user, 29 Nov)
+
+The user, using Flat/Slate/Glass on the phone: tables and scrolling "don't look right currently" and need a design of their own. That means the list wells, row separators, column alignment (finances, infrastructure, league, station lists) and the skinned scrollbar (part C of the round 7 log: inset track, rounded thumb, symbol arrows). Ask the design session for: row and header styles per skin, separators, zebra or not, and how scrolling shows on touch (thin overlay thumb vs the classic bar with arrows). Pass this with the round 8 request.
