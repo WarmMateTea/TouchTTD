@@ -86,6 +86,8 @@
 #	include <emscripten/html5.h>
 #endif
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 void CallLandscapeTick();
@@ -399,6 +401,10 @@ struct AfterNewGRFScan : NewGRFScanCallback {
 		LoadHotkeysFromConfig();
 		WindowDesc::LoadFromConfig();
 
+		/* The fonts were loaded with the early part of the configuration only: a skin of the mobile layout may bring
+		 * its own font (Flat, Glass). Starting at the main menu reloaded them by chance; a direct start didn't. */
+		if (!GetMobileSkinFont(FontSize::Normal).empty()) ApplyMobileSkin();
+
 		/* We have loaded the config, so we may possibly save it. */
 		_save_config = save_config;
 
@@ -679,7 +685,9 @@ int openttd_main(std::span<std::string_view> arguments)
 	 * get an event that the cursor is within the window when it is opened.
 	 * Saying the cursor is there makes no visible difference as it would
 	 * just be out of the bounds of the window. */
+#ifndef __ANDROID__
 	_cursor.in_window = true;
+#endif /* Android: a touch screen has no pointer to draw; a real mouse shows it when it moves (sdl3_v.cpp). */
 
 	/* enumerate language files */
 	InitializeLanguagePacks();
