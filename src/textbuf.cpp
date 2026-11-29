@@ -56,6 +56,14 @@ bool Textbuf::DeleteChar(uint16_t keycode)
 
 	bool backspace = keycode == WKC_BACKSPACE;
 
+	/* The selected text goes as a whole. */
+	if (this->replace_all) {
+		this->replace_all = false;
+		if (this->buf.empty()) return false;
+		this->DeleteAll();
+		return true;
+	}
+
 	if (!CanDelChar(backspace)) return false;
 
 	size_t start;
@@ -126,6 +134,11 @@ void Textbuf::DeleteAll()
  */
 bool Textbuf::InsertChar(char32_t key)
 {
+	/* Typing replaces the selected text. */
+	if (this->replace_all) {
+		this->replace_all = false;
+		this->DeleteAll();
+	}
 	auto [src, len] = EncodeUtf8(key);
 	if (this->buf.size() + len < this->max_bytes && this->chars + 1 <= this->max_chars) {
 		/* Make space in the string, then overwrite it with the Utf8 encoded character. */
@@ -155,6 +168,12 @@ bool Textbuf::InsertChar(char32_t key)
  */
 bool Textbuf::InsertString(std::string_view str, bool marked, std::optional<size_t> caret, std::optional<size_t> insert_location, std::optional<size_t> replacement_end)
 {
+	/* Typing (also a soft keyboard's composition) replaces the selected text. */
+	if (this->replace_all && !str.empty() && !insert_location.has_value()) {
+		this->replace_all = false;
+		this->DeleteAll();
+	}
+
 	uint16_t insertpos = (marked && this->marklength != 0) ? this->markpos : this->caretpos;
 	if (insert_location.has_value()) {
 		insertpos = static_cast<uint16_t>(*insert_location);
@@ -361,6 +380,11 @@ bool Textbuf::MoveNext(StringIterator::IterType what)
  */
 bool Textbuf::MovePos(uint16_t keycode)
 {
+	/* Moving the caret ends the selection: what is typed then goes in at the caret. */
+	if (this->replace_all) {
+		this->replace_all = false;
+		this->UpdateCaretPosition();
+	}
 	switch (keycode) {
 		case WKC_LEFT:
 		case WKC_CTRL | WKC_LEFT: {
@@ -418,6 +442,7 @@ Textbuf::Textbuf(uint16_t max_bytes, uint16_t max_chars)
  */
 void Textbuf::Assign(std::string_view text)
 {
+	this->replace_all = false;
 	size_t bytes = std::min<size_t>(this->max_bytes - 1, text.size());
 	this->buf = StrMakeValid(text.substr(0, bytes));
 

@@ -946,6 +946,8 @@ void QueryString::DrawEditBox(const Window *w, WidgetID wid) const
 
 	/* If we have a marked area, draw a background highlight. */
 	if (tb->marklength != 0) GfxFillRect(fr.left + tb->markxoffs, fr.top, fr.left + tb->markxoffs + tb->marklength - 1, fr.bottom, PC_GREY);
+	/* Mobile layout: the whole text is selected, typing replaces it. */
+	if (tb->replace_all && tb->pixels != 0) GfxFillRect(fr.left, fr.top, fr.left + tb->pixels - 1, fr.bottom, MobileSkinSelectionColour(PC_DARK_BLUE));
 
 	DrawString(fr.left, fr.right, CentreBounds(fr.top, fr.bottom, GetCharacterHeight(FontSize::Normal)), tb->GetText(), TextColour::Yellow);
 	bool focussed = w->IsWidgetGloballyFocused(wid) || IsOSKOpenedFor(w, wid);
@@ -1105,11 +1107,22 @@ struct QueryStringWindow : public Window
 		this->parent = parent;
 
 		this->SetFocusedWidget(WID_QS_TEXT);
+		/* Mobile layout: the text is selected, so typing replaces it (round 5 design, 14.3). */
+		if (this->mobile) this->editbox.text.replace_all = !this->editbox.text.GetText().empty();
+	}
+
+	/** @return Whether this query renames something: a text with a Default (every rename query has one), or a station or waypoint sign. */
+	bool IsRenameQuery() const
+	{
+		if (this->editbox.text.afilter == CS_NUMERAL || !this->editbox.orig.has_value() || this->editbox.orig->empty()) return false;
+		return this->flags.Test(QueryStringFlag::EnableDefault) || this->editbox.caption == STR_STATION_VIEW_EDIT_STATION_SIGN || this->editbox.caption == STR_WAYPOINT_VIEW_EDIT_WAYPOINT_SIGN;
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
 	{
 		if (widget == WID_QS_CAPTION) return GetString(this->editbox.caption);
+		/* Mobile layout: the button says what it does (round 5 design, 14.3). */
+		if (widget == WID_QS_OK && this->mobile && this->IsRenameQuery()) return GetString(STR_MOBILE_QUERY_RENAME);
 
 		return this->Window::GetWidgetString(widget, stringid);
 	}

@@ -38,6 +38,7 @@ struct Textbuf {
 	uint16_t markend;           ///< the end position of the marked area in the buffer, in bytes
 	uint16_t markxoffs;         ///< the start position of the marked area in pixels
 	uint16_t marklength;        ///< the length of the marked area in pixels
+	bool replace_all = false;   ///< Mobile layout: the whole text is selected, so typing (or deleting) replaces it; moving the caret keeps it.
 
 	explicit Textbuf(uint16_t max_bytes, uint16_t max_chars = UINT16_MAX);
 
