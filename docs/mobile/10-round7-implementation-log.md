@@ -263,3 +263,16 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
 - Save names and sign text use their own windows (save/load, sign editor). "Save" and "Place sign" there are separate work.
 - Verified headless (`screenshots/round7/P-rename-preselected.png`): "Unnamed" selected with the button reading Rename; typing "Rail" replaced it.
 - Still open from §14.3: placing the dialog directly above the soft keyboard (it sits at the top; it needs the keyboard height from SDL).
+
+---
+
+## Part I: the text dialog above the soft keyboard (round 5 design §14.3, from the backlog)
+
+- **Java** (`OpenTTDSurface.onApplyWindowInsets`): the soft keyboard's height, `insets.getInsets(WindowInsets.Type.ime()).bottom` while `ime()` is visible, else 0, goes to the game with `nativeSetKeyboardHeight`.
+- **Bridge** (`android_bridge.cpp`): an atomic `_keyboard_height` and `AndroidGetKeyboardHeight()`. `GetMobileKeyboardHeight()` (`mobile_gui.cpp`) returns it, or 0 off Android.
+- **Dialog** (`QueryStringWindow::PlaceAboveKeyboard`, `misc_gui.cpp`):
+  - The mobile text dialog sits just above the keyboard (8 above it).
+  - While there's no keyboard yet, or the space above it is too small, it stays near the top of the visible map, where it was before.
+  - A 150 ms `IntervalTimer` moves it when the keyboard opens, closes or changes height. The keyboard rises a moment after the dialog opens.
+- **Not verified on the phone yet**: the phone's screen was off. Headless there is no keyboard, so nothing changes there.
+- What to check on the phone: does the IME inset arrive? The activity is edge-to-edge (`EDGE_TO_EDGE_ENFORCED`), so it should, even with `adjustPan`. And the dialog's bottom should sit just above the keyboard.

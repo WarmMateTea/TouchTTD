@@ -26,6 +26,9 @@ public class OpenTTDSurface extends SDLSurface {
     /** Implemented in the game (src/os/android/android_bridge.cpp). */
     private static native void nativeSetTopInsets(int statusBar, int[] cutoutRects);
 
+    /** Implemented in the game (src/os/android/android_bridge.cpp): the soft keyboard's height, 0 when it's hidden. */
+    private static native void nativeSetKeyboardHeight(int height);
+
     public OpenTTDSurface(Context context) {
         super(context);
     }
@@ -63,8 +66,11 @@ public class OpenTTDSurface extends SDLSurface {
                 flat[i * 4 + 2] = r.right;
                 flat[i * 4 + 3] = r.bottom;
             }
+            /* The soft keyboard: text dialogs sit just above it (round 5 design, 14.3). */
+            int keyboard = insets.isVisible(WindowInsets.Type.ime()) ? insets.getInsets(WindowInsets.Type.ime()).bottom : 0;
             try {
                 nativeSetTopInsets(statusBar, flat);
+                nativeSetKeyboardHeight(keyboard);
             } catch (UnsatisfiedLinkError e) {
                 /* The game library isn't loaded yet; the next insets change brings it. */
             }

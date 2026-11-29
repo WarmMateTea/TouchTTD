@@ -8,6 +8,7 @@
 /** @file android_bridge.cpp Calls from the game into the Android activity (os/android/project). */
 
 #include "../../stdafx.h"
+#include <atomic>
 #include "android_bridge.h"
 
 #include <jni.h>
@@ -25,6 +26,19 @@ static std::mutex _top_insets_mutex; ///< Guards the top insets, written by the 
 static int _status_bar_height = 0; ///< Height of the status bar when it is visible, else 0.
 static std::vector<Rect> _cutout_rects; ///< The display cutouts, in screen pixels.
 static bool _top_insets_reported = false; ///< The activity reported its insets.
+static std::atomic<int> _keyboard_height = 0; ///< Height of the soft keyboard, 0 when it's hidden.
+
+/** Called by the activity's surface (OpenTTDSurface.java) when the soft keyboard shows, hides or changes height. */
+extern "C" JNIEXPORT void JNICALL Java_io_github_warmmatetea_touchttd_OpenTTDSurface_nativeSetKeyboardHeight(JNIEnv *, jclass, jint height)
+{
+	_keyboard_height = height;
+}
+
+/** @return The height of the soft keyboard in screen pixels, 0 when it's hidden. */
+int AndroidGetKeyboardHeight()
+{
+	return _keyboard_height;
+}
 
 /**
  * Called by the activity's surface (OpenTTDSurface.java) when the insets change: the visible status bar and the

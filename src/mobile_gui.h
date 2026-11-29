@@ -29,6 +29,7 @@ void MobileDockOverlayInSheet(Window *w);
 Point GetMobileToolbarAlignedWindowPosition(int window_width);
 void ApplyMobileLayoutSetting();
 void ApplyMobileSystemBars();
+int GetMobileKeyboardHeight();
 Rect GetMobileVisibleMapRect();
 Rect GetMobileEdgeGaps();
 Point GetMobileMapCentreOffset();

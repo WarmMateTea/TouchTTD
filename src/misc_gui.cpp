@@ -1084,6 +1084,7 @@ struct QueryStringWindow : public Window
 	WidgetID last_user_action = INVALID_WIDGET; ///< Last started user action.
 
 	bool mobile = false; ///< Mobile layout: title, a tall edit box, Cancel and a green OK, above the soft keyboard (round 5 §14.3).
+	int keyboard_height = 0; ///< Mobile layout: the soft keyboard's height the window was placed for.
 
 	QueryStringWindow(std::string_view str, StringID caption, uint max_bytes, uint max_chars, WindowDesc &desc, Window *parent, CharSetFilter afilter, QueryStringFlags flags, bool mobile = false) :
 			Window(desc), editbox(max_bytes, max_chars), mobile(mobile)
@@ -1133,17 +1134,38 @@ struct QueryStringWindow : public Window
 			this->Window::FindWindowPlacementAndResize(def_width, def_height, allow_resize);
 			return;
 		}
-		/* Near the top of the visible map, where the soft keyboard (which rises from the bottom) never covers it:
-		 * landscape centred and at most 360 wide, portrait full width. */
+		/* Landscape centred and at most 360 wide, portrait full width. */
 		Rect map = GetMobileVisibleMapRect();
 		int margin = ScaleGUITrad(8);
 		bool landscape = IsMobileLandscapeLayout();
 		int width = landscape ? std::min(ScaleGUITrad(360), map.Width() - 2 * margin) : map.Width() - 2 * margin;
 		ResizeWindow(this, std::max(0, width - this->width), 0, false);
 		this->left = landscape ? CentreBounds(map.left, map.right + 1, this->width) : map.left + margin;
-		this->top = map.top + margin;
+		this->PlaceAboveKeyboard();
+	}
+
+	/**
+	 * Mobile layout: just above the soft keyboard (round 5 design, 14.3); near the top of the visible map while
+	 * there's no keyboard (yet), or when the space above it is too small.
+	 */
+	void PlaceAboveKeyboard()
+	{
+		this->keyboard_height = GetMobileKeyboardHeight();
+		Rect map = GetMobileVisibleMapRect();
+		int margin = ScaleGUITrad(8);
+		int top = map.top + margin;
+		if (this->keyboard_height > 0) top = std::max(top, _screen.height - this->keyboard_height - margin - this->height);
+		if (top != this->top) {
+			this->SetDirty();
+			this->top = top;
+		}
 		this->SetDirty();
 	}
+
+	/** Mobile layout: follow the soft keyboard as it opens, closes or changes height. */
+	const IntervalTimer<TimerWindow> keyboard_watch = {std::chrono::milliseconds(150), [this](auto) {
+		if (this->mobile && GetMobileKeyboardHeight() != this->keyboard_height) this->PlaceAboveKeyboard();
+	}};
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
 	{
