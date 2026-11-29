@@ -88,6 +88,7 @@ static MobileSkinSurface _mobile_skin_scope = MobileSkinSurface::Unknown; ///< W
 static MobileSkinSurface _mobile_skin_surface = MobileSkinSurface::Unknown; ///< The surface of the last frame drawn in the scope.
 static Rect _mobile_skin_frame{}; ///< Where the last frame was drawn (screen coordinates); text inside it takes its surface.
 static Point _mobile_skin_text{}; ///< The middle of the text being drawn (screen coordinates).
+static std::vector<Rect> _mobile_skin_darkened; ///< Translucent panels already darkened in the window being painted (screen coordinates).
 
 /**
  * Tell the skins where the next text is drawn (DrawLayoutLine()).
@@ -463,6 +464,16 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	/* Rounded corners: panels and titles take the panel radius, buttons and wells the button radius. */
 	bool panel = s == MobileSkinSurface::Panel || s == MobileSkinSurface::Title;
 	int radius = std::min({ScaleGUITrad(panel ? skin.radius : skin.button_radius), r.Width() / 2, r.Height() / 2});
+	/* A translucent panel inside one already darkened in this window (a title panel in a sheet): darken only once. */
+	if (bg_passes > 0 && _cur_dpi != nullptr) {
+		Rect screen{left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
+		bool inside = std::ranges::any_of(_mobile_skin_darkened, [&screen](const Rect &d) { return d.Contains({screen.left, screen.top}) && d.Contains({screen.right, screen.bottom}); });
+		if (inside) {
+			if (skin.frame == MobileFrameStyle::FlatBorder) DrawRoundedOutline(r, radius, edge, px);
+			return true;
+		}
+		_mobile_skin_darkened.push_back(screen);
+	}
 	if (radius > 0) {
 		bool border = skin.frame == MobileFrameStyle::FlatBorder;
 		if (border && bg_passes > 0) {
@@ -701,6 +712,12 @@ bool IsMobileSkinLight()
 	uint32_t rgb = GetMobileSkin().colours.panel_bg.rgb;
 	/* Perceived brightness, 0..255. */
 	return ((rgb >> 16 & 0xFF) * 299 + (rgb >> 8 & 0xFF) * 587 + (rgb & 0xFF) * 114) / 1000 > 128;
+}
+
+/** A window starts painting (DrawOverlappedWindow()): no panel of it has been darkened yet. */
+void MobileSkinBeginWindowPaint()
+{
+	_mobile_skin_darkened.clear();
 }
 
 /** @return Whether the skin's panels are translucent over the map (Glass): the map is drawn under every window. */

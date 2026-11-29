@@ -38,10 +38,6 @@ Left over: a "Continue" entry on the main menu (the menus are in design round 4)
 
 Glass darkens whatever the screen buffer holds under a panel (`MobileSkinDrawFrame`, repeated `PALETTE_TO_TRANSPARENT` passes). Where the map doesn't redraw first, old pixels show through. Seen on the phone: a darker rectangle where the status pill was before a sheet covered it, and the main menu's version line under the navigation bar after Continue (gone at the next full redraw). Headless: ghost text of another row in the Online content list. A fix probably needs the area under a translucent frame redrawn (the viewport, or a solid fill under the window's own bounds) before the darkening. Look at it together with round 7 §2.3 (single 65 % level).
 
-## Glass: the sheet's top strip is darker (round 7, part C)
-
-Where the hub tabs window overlaps the sheet's other windows, Glass darkens twice; the rest of the sheet is one level. Look at it after the device pass (round 7 §3 check 13 decides Glass's level anyway).
-
 ## Industry picker: "Place it" when the company can't pay (round 7, part D)
 
 The money check comes at the review after placing; the picker's "Place it · £x" button is still green when the price is above the company's money. Could grey it, or say "(not enough money)".

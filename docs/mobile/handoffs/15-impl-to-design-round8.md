@@ -95,7 +95,7 @@ Glass panels are a darkening of what's below (2 passes ≈ 64 %), and its light 
 1. **⚠ in the status line:** "Not enough money · £x" has no ⚠, like the other errors (red text). Add ⚠ to all errors (it needs a sprite, no bundled font has it), or keep red text only?
 2. **Classic's secondary grey** (headings, "None", the empty story book) is the classic disabled grey, which is low-contrast on Classic's grey panels. Use black for Classic headings instead?
 3. **✕ in Classic** is now the game's cross symbol instead of the letter X. OK?
-4. **Glass, the sheet's top strip** (title and tabs) is darker than the list where two windows overlap. Fix now, or wait for check 13?
+4. ~~**Glass, the sheet's top strip** was darker.~~ Fixed after this report was written: a panel nested in another panel darkened the screen twice; it now darkens once (`skins/glass-*` updated).
 5. **Mono icon sheet:** yes please, if you can draw the 45 icons as SVG. The icon hook is in place.
 
 ## 5. Still to do

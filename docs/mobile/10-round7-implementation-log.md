@@ -238,3 +238,13 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
 - The window's own `OnClick` now handles the group dropdown and hands everything else to `OnClickReplace` (the former `OnClick`).
 - Screenshot: `screenshots/round7/L-autoreplace-group.png` (the `b11test.sav` save, Group 1).
 - Still not in the mobile layout: group colours, sub-groups, "add shared vehicles" (backlog).
+
+---
+
+## Part G: Glass darkened nested panels twice (29 Nov)
+
+- The sheet's top strip was darker because the hub tabs window's title is a `WWT_PANEL` (`WID_MHUB_CAPTION`) inside the window's background panel. Each translucent frame darkened the screen again.
+- `MobileSkinDrawFrame` now remembers the translucent panels it darkened during one window paint (`_mobile_skin_darkened`, screen coordinates). A translucent frame wholly inside one of them draws only its outline.
+- `DrawOverlappedWindow` calls `MobileSkinBeginWindowPaint()` before each `OnPaint()` to clear the list. A window can be painted in several pieces; each piece starts afresh.
+- Slate and Flat are unaffected (only translucent fills are tracked).
+- Screenshots updated: `screenshots/round7/skins/glass-*`.
