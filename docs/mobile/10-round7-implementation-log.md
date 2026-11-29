@@ -10,7 +10,11 @@ Its ranked scope: (1) the device pass, (2) review fixes §1.1–§1.7, (3) skinn
 |---|---|---|
 | 1 | Device pass (round 6 §3) | In progress: 7 bugs found and fixed (part A); the finger checks wait for the user |
 | 2 | Review fixes §1.1–§1.7 | Built (part B) |
-| 3–8 | Design items | Not started |
+| 3 | Scrollbars, clear button, ✕, map text shadow (§2.1) | Built (part C) |
+| 4 | Token changes, Glass (preview) (§2.2–§2.4) | Built (part C) |
+| 5 | Glass one darkening level (§2.3) | Built (part C) |
+| 6 | Tap the face for the face editor (§3.4) | Built (part C) |
+| 7–8 | Backlog items, mono icons | Not started |
 
 ---
 
@@ -106,3 +110,78 @@ Phone: Poco X7 Pro, adb over Tailscale (`100.65.145.31:35063`). APKs built with 
 - §1.7: Exit grey in the portrait rail toolbar.
 - The secondary-colour headings are drawn without the drop shadow (`ExtendedTextColourFlag::NoShade`). In Classic the grey shadow made them muddy.
 - **For the designer:** Classic's `TextColour::Grey` is low-contrast on the grey panels. Classic has no `text.secondary` token, so this is the classic disabled grey.
+
+---
+
+## Part C: skin corrections (§2.1–§2.4, §3.4)
+
+1. **Scrollbars (§2.1).** `DrawVerticalScrollbar`/`DrawHorizontalScrollbar` (`widget.cpp`) call `MobileSkinDrawScrollbar` (`mobile_skin.cpp`) first:
+   - track in `inset.bg`;
+   - rounded thumb in `button.bg.pressed` (`select.bg` while dragged);
+   - arrows as text symbols (`{UP_ARROW}`, `{DOWN_ARROW}`, `{LEFT_ARROW}`, `{RIGHT_ARROW}`) in `button.text`, `select.bg`/`select.text` while pressed.
+
+   The classic arrow sprites are black, which disappears on Slate and Glass. The thumb position comes from the existing `HandleScrollbarHittest`, which is pure.
+2. **Edit box clear button (§2.1).** `QueryString::DrawEditBox` calls `MobileSkinDrawClearButton`: a skinned button with a ⌫ drawn from filled spans (a left-pointing tag with an X cut out) in `button.text`, or in `button.text.disabled` while the box is empty. No bundled font has ⌫, and the sprite is black.
+3. **✕ (§2.1).** `STR_MOBILE_CROSS` was a letter "X". It is now `{CROSS}`, the game's own cross symbol (U+E2AD), which every skin draws with OpenTTD's font through the font chain of part A, 4. Classic changes from the letter X to the cross.
+4. **Map text shadow (§2.1).** The skins' anti-aliased fonts got only the faint shadow pass of `DrawLayoutLine`. Classic's OpenTTD Sans renders mono, and its shadow is baked into the glyph (`SHADOW_COLOUR` pixels).
+   - `ViewportDrawStrings` (`viewport.cpp`) now draws a black copy one GUI pixel down and right under normal-size map text on a skin, as it already did for small text.
+   - Labels with a colour box (black text) have no shadow, as before.
+5. **Palette mapping (§2.3, §2.4).** `TokenIndex` (`mobile_skin.cpp`) no longer calls `GetNearestColourIndex`. It searches the UI part of the palette (indices 1–214 without the company colour remaps 198–205) with the same distance measure:
+   - The nearest entry is used when it's close (about 10 per channel).
+   - Otherwise, for a near-neutral token (chroma < 64), it takes the nearest entry no more saturated than the token, so Slate's panel becomes a plain dark grey instead of a bluer slate. A first version applied this to every token and turned colourful ones grey (Slate's green became `#60886C`, the tip blue went purple), hence the chroma limit.
+   - For a filled surface, `MobileSkinDrawFrame` passes the surface's text token, and only entries with a WCAG contrast of at least 4.5:1 with that text count. Glass's green #1A7A46 becomes #386048 (palette 98) with white text.
+6. **Token changes:**
+   - Flat `select.bg` #CFE0FF / `select.text` #0F2A5C;
+   - Glass `go.bg` #1A7A46;
+   - Glass panels, bars and titles at one darkening level, 65 % (2 darkening passes instead of 4);
+   - the Glass name is "Glass (preview)".
+7. **Palette dump.** `-d misc=4` prints every token of every skin with the palette entry it is drawn with (`DebugMobileSkinTokens`, run from `ApplyMobileSkin`). The table below is its output.
+8. **Face editor (§3.4).** A tap on the face picture (`WID_MCO_FACE`) of your own company opens the desktop face editor (`ShowCompanyManagerFaceWindow`). "Random face" stays as the button.
+
+9. **Glass translucency, the real cause (§2.3).** At 85 % Glass looked solid black, and stale pixels showed through. Both had one cause:
+   - `DrawOverlappedWindow` (`window.cpp`) draws each window only where no window above covers it, so the map was never drawn under a panel. The darkening then fell on black or on old pixels.
+   - Now, under a skin with translucent panels (`MobileSkinSeeThrough()`), the main window (the map) is drawn under every window, and the windows darken it. Other windows still hide under the ones above them, so only the map shows through, as the design intends.
+   - A panel's own redraw now repaints the map under it first, which also fixes the stale pixels of part A, 7.
+   - Glass titles are transparent (`title.bg` alpha 0; `MobileSkinDrawFrame` draws nothing for a fully transparent surface), so a title doesn't darken twice.
+   - Still darker: the sheet's top strip (title row of the hub tabs) where two windows overlap. To look at after the device pass.
+   - Screenshots: `screenshots/round7/skins/glass-*` (the map shows through the Towns sheet, the dock and the toolbar).
+10. **Screenshots** of each skin in the designer's 5 scenes, both orientations: `screenshots/round7/skins/` (skinned scrollbars in `*-towns`).
+
+### Palette values actually used (for the design session)
+
+| Token | Slate | Flat | Glass |
+|---|---|---|---|
+| `panel.bg` | #1E2530 → #202020 (2) | #F6F7F9 → #FCFCFC (15) | #0E1218 at 64 % (darkening/blend) |
+| `panel.edge` | #3A4658 → #444C5C (17) | #CFD5DD → #D4D4E0 (135) | #FFFFFF at 13 % (darkening/blend) |
+| `panel.highlight` | #2B3442 → #343C48 (16) | #F6F7F9 at 0 % (darkening/blend) | #0E1218 at 0 % (darkening/blend) |
+| `title.bg` | #161C25 → #202020 (2) | #E9ECF0 → #E8E8E8 (14) | #0E1218 at 64 % (darkening/blend) |
+| `title.text` | #E6EBF2 → #E8E8E8 (14) | #1B2230 → #202020 (2) | #EEF2F7 → #E0F4FC (210) |
+| `button.bg` | #262F3C → #242844 (128) | #F6F7F9 → #FCFCFC (15) | #FFFFFF at 7 % (darkening/blend) |
+| `button.bg.pressed` | #323D4D → #343C48 (16) | #E3E7EC → #E8E8E8 (14) | #FFFFFF at 17 % (darkening/blend) |
+| `button.text` | #E6EBF2 → #E8E8E8 (14) | #1B2230 → #202020 (2) | #EEF2F7 → #E0F4FC (210) |
+| `button.text.disabled` | #6B778A → #6C7484 (19) | #9AA3AF → #9CA0AC (21) | #8C98A8 → #9CA0AC (21) |
+| `select.bg` | #F2C230 → #FCB030 (195) | #CFE0FF → #CCF0FC (161) | #3D8BFF → #0060D4 (148) |
+| `select.text` | #17130A → #101010 (1) | #0F2A5C → #104060 (154) | #FFFFFF → #FCFCFC (15) |
+| `go.bg` | #3FA34D → #5C9C34 (206) | #1F7A4D → #386048 (98) | #1A7A46 → #386048 (98) |
+| `go.text` | #08150A → #101010 (1) | #FFFFFF → #FCFCFC (15) | #FFFFFF → #FCFCFC (15) |
+| `stop.bg` | #C0392B → #AC3434 (162) | #B42318 → #AC3434 (162) | #E5484D → #D43434 (163) |
+| `stop.text` | #FFFFFF → #FCFCFC (15) | #FFFFFF → #FCFCFC (15) | #FFFFFF → #FCFCFC (15) |
+| `text.primary` | #E6EBF2 → #E8E8E8 (14) | #1B2230 → #202020 (2) | #EEF2F7 → #E0F4FC (210) |
+| `text.secondary` | #AEB8C6 → #B0B8C4 (22) | #4A5566 → #444C5C (17) | #A9B4C2 → #B0B8C4 (22) |
+| `text.money` | #F2C230 → #FCB030 (195) | #1F6B3A → #386048 (98) | #FFD34D → #FCC464 (196) |
+| `text.negative` | #FF7A6B → #FC907C (166) | #B42318 → #AC3434 (162) | #FF7B7B → #FC907C (166) |
+| `text.warning` | #FFB020 → #FCB030 (195) | #B54708 → #9C6010 (63) | #FF9F43 → #FCB030 (195) |
+| `inset.bg` | #141A22 → #202020 (2) | #FFFFFF → #FCFCFC (15) | #000000 at 29 % (darkening/blend) |
+| `inset.text` | #E6EBF2 → #E8E8E8 (14) | #1B2230 → #202020 (2) | #EEF2F7 → #E0F4FC (210) |
+| `news.bg` | #F2C230 → #FCB030 (195) | #FFE58A → #FCD898 (197) | #FFD34D → #FCC464 (196) |
+| `news.text` | #17130A → #101010 (1) | #1B2230 → #202020 (2) | #17130A → #101010 (1) |
+| `error.bg` | #C0392B → #AC3434 (162) | #B42318 → #AC3434 (162) |  |
+| `error.text` | #FFFFFF → #FCFCFC (15) | #FFFFFF → #FCFCFC (15) |  |
+| `tip.bg` | #2F6FD0 → #0060D4 (148) | #1F5FBF → #0060D4 (148) |  |
+| `tip.text` | #FFFFFF → #FCFCFC (15) | #FFFFFF → #FCFCFC (15) |  |
+
+### Tips
+
+- `pkill -f PATTERN` matches the shell running the command when PATTERN is in that command line, and kills it (exit 144). Anchor the pattern (`pkill -f "^Xvfb :61 "`) or use `pkill -x`.
+- A comment at the end of a line inside a designated initializer list comments out the rest of that line's fields. The compiler only warns (`-Wmissing-field-initializers`), so read the warnings.
+- Don't rebuild the binary while `skin_scenes.sh` runs: later scenes then show another build.

@@ -21,6 +21,7 @@
 #include "window_func.h"
 #include "mobile_gui.h"
 #include "mobile_settings_gui.h"
+#include "mobile_skin.h"
 #include "tilehighlight_func.h"
 #include "network/network.h"
 #include "querystring_gui.h"
@@ -949,10 +950,15 @@ static bool MayBeShown(const Window *w)
  */
 static void DrawOverlappedWindow(Window *w, int left, int top, int right, int bottom)
 {
+	/* A skin with translucent panels (Glass): the map is drawn under every window, which then darkens it. Other
+	 * windows stay hidden under the ones above them. */
+	bool see_through = w->window_class == WindowClass::MainWindow && MobileSkinSeeThrough();
+
 	Window::IteratorToFront it(w);
 	++it;
 	for (; !it.IsEnd(); ++it) {
 		const Window *v = *it;
+		if (see_through) continue;
 		if (MayBeShown(v) &&
 				right > v->left &&
 				bottom > v->top &&

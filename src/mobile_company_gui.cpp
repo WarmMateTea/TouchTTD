@@ -853,6 +853,10 @@ struct MobileCompanyWindow : Window {
 				this->colours = widget == WID_MCO_COLOURS;
 				this->UpdatePlanes();
 				break;
+			case WID_MCO_FACE:
+				/* Tapping the picture opens the face editor, the desktop window (round 7 design, 3.4). */
+				if (c->index == _local_company) ShowCompanyManagerFaceWindow(this);
+				break;
 			case WID_MCO_FACE_BUTTON: {
 				/* A new random face of the same style (round 6 design, 4.12: covers most uses of the face editor). */
 				CompanyManagerFace face = c->face;

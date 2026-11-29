@@ -23,6 +23,8 @@
 #include "window_gui.h"
 
 #include "table/strings.h"
+#include "debug.h"
+#include <cmath>
 
 #include "safeguards.h"
 
@@ -56,7 +58,7 @@ static const MobileSkinDesc _mobile_skins[] = {
 			.panel_bg = Rgb(0xF6F7F9), .panel_bar_bg = Rgb(0xF6F7F9), .panel_edge = Rgb(0xCFD5DD), .panel_highlight = Rgb(0xF6F7F9, 0),
 			.title_bg = Rgb(0xE9ECF0), .title_text = Rgb(0x1B2230),
 			.button_bg = Rgb(0xF6F7F9), .button_bg_pressed = Rgb(0xE3E7EC), .button_text = Rgb(0x1B2230), .button_text_disabled = Rgb(0x9AA3AF),
-			.select_bg = Rgb(0x1B2230), .select_text = Rgb(0xFFFFFF),
+			.select_bg = Rgb(0xCFE0FF), .select_text = Rgb(0x0F2A5C), // Round 7 design, 2.2: sprite icons stay visible.
 			.go_bg = Rgb(0x1F7A4D), .go_text = Rgb(0xFFFFFF), .stop_bg = Rgb(0xB42318), .stop_text = Rgb(0xFFFFFF),
 			.text_primary = Rgb(0x1B2230), .text_secondary = Rgb(0x4A5566), .text_money = Rgb(0x1F6B3A), .text_negative = Rgb(0xB42318), .text_warning = Rgb(0xB54708),
 			.inset_bg = Rgb(0xFFFFFF), .inset_text = Rgb(0x1B2230),
@@ -66,11 +68,12 @@ static const MobileSkinDesc _mobile_skins[] = {
 	},
 	{
 		MobileSkinId::Glass, STR_MOBILE_SKIN_GLASS, {
-			.panel_bg = Rgb(0x0E1218, 85), .panel_bar_bg = Rgb(0x0E1218, 72), .panel_edge = Rgb(0xFFFFFF, 14), .panel_highlight = Rgb(0x0E1218, 0),
-			.title_bg = Rgb(0x0E1218, 85), .title_text = Rgb(0xEEF2F7),
+			/* Round 7 design, 2.3: one darkening level for every panel, about 65 %. */
+			.panel_bg = Rgb(0x0E1218, 65), .panel_bar_bg = Rgb(0x0E1218, 65), .panel_edge = Rgb(0xFFFFFF, 14), .panel_highlight = Rgb(0x0E1218, 0),
+			.title_bg = Rgb(0x0E1218, 0), .title_text = Rgb(0xEEF2F7), // Titles sit on the panel: no second darkening.
 			.button_bg = Rgb(0xFFFFFF, 8), .button_bg_pressed = Rgb(0xFFFFFF, 18), .button_text = Rgb(0xEEF2F7), .button_text_disabled = Rgb(0x8C98A8),
 			.select_bg = Rgb(0x3D8BFF), .select_text = Rgb(0xFFFFFF),
-			.go_bg = Rgb(0x2FB36B), .go_text = Rgb(0xFFFFFF), .stop_bg = Rgb(0xE5484D), .stop_text = Rgb(0xFFFFFF),
+			.go_bg = Rgb(0x1A7A46), .go_text = Rgb(0xFFFFFF), .stop_bg = Rgb(0xE5484D), .stop_text = Rgb(0xFFFFFF),
 			.text_primary = Rgb(0xEEF2F7), .text_secondary = Rgb(0xA9B4C2), .text_money = Rgb(0xFFD34D), .text_negative = Rgb(0xFF7B7B), .text_warning = Rgb(0xFF9F43),
 			.inset_bg = Rgb(0x000000, 30), .inset_text = Rgb(0xEEF2F7),
 			.news_bg = Rgb(0xFFD34D), .news_text = Rgb(0x17130A), .error_bg = Rgb(0xE5484D), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x3D8BFF), .tip_text = Rgb(0xFFFFFF),
@@ -126,15 +129,101 @@ const MobileSkinDesc &GetMobileSkin()
  * @param c The token.
  * @return The palette index.
  */
-static uint8_t TokenIndex(const MobileSkinColour &c)
+static uint8_t TokenIndex(const MobileSkinColour &c, const MobileSkinColour *text = nullptr);
+
+/**
+ * Distance between a palette colour and a token: the measure of FindNearestColourIndex() in palette.cpp.
+ * @param c The palette colour.
+ * @param rgb The token, 0xRRGGBB.
+ * @return The (squared, weighted) distance.
+ */
+static uint TokenDistance(const Colour &c, uint32_t rgb)
+{
+	int r = c.r - static_cast<int>((rgb >> 16) & 0xFF);
+	int g = c.g - static_cast<int>((rgb >> 8) & 0xFF);
+	int b = c.b - static_cast<int>(rgb & 0xFF);
+	int avgr = (c.r + static_cast<int>((rgb >> 16) & 0xFF)) / 2;
+	return static_cast<uint>((2 + avgr / 256.0) * r * r + 4 * g * g + (2 + (255 - avgr) / 256.0) * b * b);
+}
+
+/**
+ * Relative luminance (WCAG 2) of a colour.
+ * @param r Red.
+ * @param g Green.
+ * @param b Blue.
+ * @return Luminance, 0..1.
+ */
+static double Luminance(int r, int g, int b)
+{
+	auto lin = [](int v) { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4); };
+	return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/**
+ * Contrast ratio (WCAG 2) of two colours.
+ * @param a One colour.
+ * @param b The other.
+ * @return The ratio, 1..21.
+ */
+static double ContrastRatio(const Colour &a, const Colour &b)
+{
+	double la = Luminance(a.r, a.g, a.b);
+	double lb = Luminance(b.r, b.g, b.b);
+	return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
+/**
+ * The palette colour for a token (UI drawing is palette based, in 8 bpp and 32 bpp alike). Rules (round 7 design, 2.3
+ * and 2.4):
+ * - the nearest entry, when one is close;
+ * - otherwise, for a near-neutral token, the nearest entry that is no more saturated than it (a bluer, more saturated
+ *   slate stood out);
+ * - for a surface with text on it, only entries that keep a contrast of at least 4.5:1 with that text.
+ * @param c The token.
+ * @param text The token of the text drawn on it, or \c nullptr.
+ * @return The palette index.
+ */
+static uint8_t TokenIndex(const MobileSkinColour &c, const MobileSkinColour *text)
 {
 	/* Every frame drawn asks: remember the answers (a skin has a few dozen colours). */
-	static std::unordered_map<uint32_t, uint8_t> cache;
-	auto it = cache.find(c.rgb);
+	static std::unordered_map<uint64_t, uint8_t> cache;
+	uint64_t key = c.rgb | (text != nullptr ? (static_cast<uint64_t>(text->rgb) | 1ULL << 24) << 24 : 0);
+	auto it = cache.find(key);
 	if (it != cache.end()) return it->second;
-	uint8_t index = GetNearestColourIndex(static_cast<uint8_t>(c.rgb >> 16), static_cast<uint8_t>(c.rgb >> 8), static_cast<uint8_t>(c.rgb));
-	cache[c.rgb] = index;
-	return index;
+
+	/* Close enough: about 10 per channel. */
+	static constexpr uint CLOSE = 9 * 10 * 10;
+	static constexpr double MIN_CONTRAST = 4.5;
+	const Colour *text_colour = text != nullptr ? &_cur_palette.palette[TokenIndex(*text)] : nullptr;
+	auto chroma = [](int r, int g, int b) { return std::max({r, g, b}) - std::min({r, g, b}); };
+	int token_chroma = chroma((c.rgb >> 16) & 0xFF, (c.rgb >> 8) & 0xFF, c.rgb & 0xFF);
+
+	/* The UI's part of the palette: as FindNearestColourIndex(), without the company colour remaps. */
+	auto search = [&](bool need_contrast, bool desaturated) {
+		int best = -1;
+		uint best_distance = UINT32_MAX;
+		for (uint i = 1; i < 215; i++) {
+			if (i >= 198 && i < 206) continue;
+			const Colour &p = _cur_palette.palette[i];
+			if (need_contrast && text_colour != nullptr && ContrastRatio(p, *text_colour) < MIN_CONTRAST) continue;
+			if (desaturated && chroma(p.r, p.g, p.b) > token_chroma) continue;
+			if (uint d = TokenDistance(p, c.rgb); d < best_distance) {
+				best = i;
+				best_distance = d;
+			}
+		}
+		return std::make_pair(best, best_distance);
+	};
+
+	auto [index, distance] = search(true, false);
+	if (index < 0) std::tie(index, distance) = search(false, false); // No entry keeps the contrast: the nearest.
+	/* Only for near-neutral tokens (panels, slates): a colourful token keeps its hue rather than turning grey. */
+	if (distance > CLOSE && token_chroma < 64) {
+		auto [calmer, calmer_distance] = search(true, true);
+		if (calmer >= 0) index = calmer;
+	}
+	cache[key] = static_cast<uint8_t>(index);
+	return static_cast<uint8_t>(index);
 }
 
 /**
@@ -251,10 +340,10 @@ bool IsMobileSkinned()
  * @param[out] passes Darkening passes for a dark token; 0 for a solid colour.
  * @return The solid colour (when \a passes is 0).
  */
-static PixelColour ResolveToken(const MobileSkinColour &c, const MobileSkinColour &under, int &passes)
+static PixelColour ResolveToken(const MobileSkinColour &c, const MobileSkinColour &under, int &passes, const MobileSkinColour *text = nullptr)
 {
 	passes = 0;
-	if (c.alpha == 255) return PixelColour{TokenIndex(c)};
+	if (c.alpha == 255) return PixelColour{TokenIndex(c, text)};
 	auto channel = [](uint32_t rgb, int shift) { return static_cast<int>((rgb >> shift) & 0xFF); };
 	int luma = (channel(c.rgb, 16) * 3 + channel(c.rgb, 8) * 6 + channel(c.rgb, 0)) / 10;
 	if (luma < 128) {
@@ -268,7 +357,7 @@ static PixelColour ResolveToken(const MobileSkinColour &c, const MobileSkinColou
 		int v = (channel(c.rgb, shift) * c.alpha + channel(under.rgb, shift) * (255 - c.alpha)) / 255;
 		mixed |= static_cast<uint32_t>(v) << shift;
 	}
-	return PixelColour{TokenIndex({mixed, 255})};
+	return PixelColour{TokenIndex({mixed, 255}, text)};
 }
 
 /**
@@ -362,8 +451,12 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	if (_cur_dpi != nullptr) _mobile_skin_frame = {left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
 
 	Rect r{left, top, right, bottom};
+	/* A fully transparent surface (Glass titles) shows the panel it is on: draw nothing. */
+	if (GetSurfaceBackground(t, s).alpha == 0) return true;
 	int bg_passes, edge_passes;
-	PixelColour bg = ResolveToken(GetSurfaceBackground(t, s), t.panel_bg, bg_passes);
+	/* Filled surfaces keep their text readable (round 7 design, 2.3). */
+	const MobileSkinColour &surface_text = GetSurfaceText(t, s);
+	PixelColour bg = ResolveToken(GetSurfaceBackground(t, s), t.panel_bg, bg_passes, &surface_text);
 	PixelColour edge = ResolveToken(t.panel_edge, t.panel_bg, edge_passes);
 	int px = std::max(1, ScaleGUITrad(1));
 
@@ -393,6 +486,93 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	GfxFillRect(r.WithWidth(px, true), edge);
 	if (t.panel_highlight.alpha != 0 && s == MobileSkinSurface::Panel && r.Height() > 3 * px) {
 		GfxFillRect(r.Shrink(px).WithHeight(px), PixelColour{TokenIndex(t.panel_highlight)});
+	}
+	return true;
+}
+
+/**
+ * Hook of the scrollbars: the track in `inset.bg`, the thumb in `button.bg.pressed` (`select.bg` while dragged) and
+ * the arrows as text symbols in `button.text` (round 7 design, 2.1). The classic arrow sprites are black, which
+ * disappears on dark skins.
+ * @param r The whole scrollbar.
+ * @param vertical Vertical, else horizontal.
+ * @param arrow Length of each arrow button along the scrollbar.
+ * @param first_clicked The up or left arrow is pressed.
+ * @param second_clicked The down or right arrow is pressed.
+ * @param thumb_start First pixel of the thumb along the scrollbar.
+ * @param thumb_end Last pixel of the thumb.
+ * @param dragged The thumb is being dragged.
+ * @return \c true when the skin drew it; \c false to draw the classic scrollbar.
+ */
+bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first_clicked, bool second_clicked, int thumb_start, int thumb_end, bool dragged)
+{
+	if (!IsMobileSkinned() || _mobile_skin_viewport) return false;
+	const MobileSkinDesc &skin = GetMobileSkin();
+	const MobileSkinTokens &t = skin.colours;
+
+	int passes;
+	PixelColour track = ResolveToken(t.inset_bg, t.panel_bg, passes);
+	FillToken(r, track, passes);
+
+	int gap = ScaleGUITrad(2);
+	Rect thumb = vertical ? Rect{r.left + gap, thumb_start, r.right - gap, thumb_end} : Rect{thumb_start, r.top + gap, thumb_end, r.bottom - gap};
+	int radius = std::min({ScaleGUITrad(skin.button_radius), thumb.Width() / 2, thumb.Height() / 2});
+	PixelColour thumb_colour = ResolveToken(dragged ? t.select_bg : t.button_bg_pressed, t.inset_bg, passes);
+	FillRoundedRect(thumb, radius, thumb_colour, passes);
+
+	auto draw_arrow = [&](const Rect &a, StringID str, bool clicked) {
+		if (clicked) {
+			PixelColour pressed = ResolveToken(t.select_bg, t.inset_bg, passes);
+			FillRoundedRect(a.Shrink(gap), std::min(radius, a.Shrink(gap).Width() / 2), pressed, passes);
+		}
+		ExtendedTextColour colour{PixelColour{TokenIndex(clicked ? t.select_text : t.button_text)}};
+		DrawString(a.left, a.right, CentreBounds(a.top, a.bottom, GetCharacterHeight(FontSize::Normal)), str, colour, AlignmentH::Centre);
+	};
+	if (vertical) {
+		draw_arrow(r.WithHeight(arrow, false), STR_MOBILE_ARROW_UP, first_clicked);
+		draw_arrow(r.WithHeight(arrow, true), STR_MOBILE_ARROW_DOWN, second_clicked);
+	} else {
+		draw_arrow(r.WithWidth(arrow, false), STR_JUST_LEFT_ARROW, first_clicked);
+		draw_arrow(r.WithWidth(arrow, true), STR_JUST_RIGHT_ARROW, second_clicked);
+	}
+	return true;
+}
+
+/**
+ * Hook of the edit box's clear button: a skinned button with a ⌫ in `button.text` (round 7 design, 2.1). The ⌫ is
+ * drawn here: none of the bundled fonts has it, and the classic sprite is black.
+ * @param r The button.
+ * @param empty The edit box is empty: the button is disabled.
+ * @param lowered The button is pressed.
+ * @return \c true when the skin drew it; \c false to draw the classic button.
+ */
+bool MobileSkinDrawClearButton(const Rect &r, bool empty, bool lowered)
+{
+	if (!IsMobileSkinned() || _mobile_skin_viewport) return false;
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	DrawFrameRect(r, Colours::Grey, lowered ? FrameFlag::Lowered : FrameFlags{});
+
+	/* A tag pointing left (a triangle and a body), with an X cut out of the body. */
+	int h = std::max(6, std::min(r.Height(), r.Width()) * 2 / 5) & ~1;
+	int tip = h / 2;
+	int w = tip + h * 9 / 10;
+	int left = CentreBounds(r.left, r.right + 1, w);
+	int top = CentreBounds(r.top, r.bottom + 1, h);
+	PixelColour ink{TokenIndex(empty ? t.button_text_disabled : t.button_text)};
+	for (int y = 0; y < h; y++) {
+		int d = std::abs(2 * y + 1 - h) / 2; // Rows from the middle.
+		GfxFillRect(left + d, top + y, left + w - 1, top + y, ink);
+	}
+	int passes;
+	PixelColour hole = ResolveToken(lowered ? t.button_bg_pressed : t.button_bg, t.panel_bg, passes);
+	if (passes != 0) hole = PixelColour{TokenIndex(t.panel_bg)};
+	int size = h / 2;
+	int px = std::max(1, ScaleGUITrad(1));
+	int x0 = left + tip + (w - tip - size) / 2;
+	int y0 = top + (h - size) / 2;
+	for (int i = 0; i < size; i++) {
+		GfxFillRect(x0 + i, y0 + i, x0 + i + px - 1, y0 + i + px - 1, hole);
+		GfxFillRect(x0 + size - 1 - i, y0 + i, x0 + size - 1 - i + px - 1, y0 + i + px - 1, hole);
 	}
 	return true;
 }
@@ -462,9 +642,49 @@ std::string GetMobileSkinFont(FontSize fs)
 	return FioFindFullPath(Subdirectory::Baseset, skin.font);
 }
 
+/**
+ * Debug output (`-d misc=4`): the palette colour each token of each skin is drawn with, for the design session
+ * (round 7 design, section 5). Filled surfaces are mapped with their text, as MobileSkinDrawFrame() does.
+ */
+static void DebugMobileSkinTokens()
+{
+	if (!IsVisibleSeverity(Facility::Misc, Severity::Info)) return;
+	struct Field { const char *name; MobileSkinColour MobileSkinTokens::*token; MobileSkinColour MobileSkinTokens::*text; };
+	static const Field fields[] = {
+		{"panel.bg", &MobileSkinTokens::panel_bg, &MobileSkinTokens::text_primary}, {"panel.edge", &MobileSkinTokens::panel_edge, nullptr},
+		{"panel.highlight", &MobileSkinTokens::panel_highlight, nullptr}, {"title.bg", &MobileSkinTokens::title_bg, &MobileSkinTokens::title_text},
+		{"title.text", &MobileSkinTokens::title_text, nullptr}, {"button.bg", &MobileSkinTokens::button_bg, &MobileSkinTokens::button_text},
+		{"button.bg.pressed", &MobileSkinTokens::button_bg_pressed, &MobileSkinTokens::button_text}, {"button.text", &MobileSkinTokens::button_text, nullptr},
+		{"button.text.disabled", &MobileSkinTokens::button_text_disabled, nullptr}, {"select.bg", &MobileSkinTokens::select_bg, &MobileSkinTokens::select_text},
+		{"select.text", &MobileSkinTokens::select_text, nullptr}, {"go.bg", &MobileSkinTokens::go_bg, &MobileSkinTokens::go_text},
+		{"go.text", &MobileSkinTokens::go_text, nullptr}, {"stop.bg", &MobileSkinTokens::stop_bg, &MobileSkinTokens::stop_text},
+		{"stop.text", &MobileSkinTokens::stop_text, nullptr}, {"text.primary", &MobileSkinTokens::text_primary, nullptr},
+		{"text.secondary", &MobileSkinTokens::text_secondary, nullptr}, {"text.money", &MobileSkinTokens::text_money, nullptr},
+		{"text.negative", &MobileSkinTokens::text_negative, nullptr}, {"text.warning", &MobileSkinTokens::text_warning, nullptr},
+		{"inset.bg", &MobileSkinTokens::inset_bg, &MobileSkinTokens::inset_text}, {"inset.text", &MobileSkinTokens::inset_text, nullptr},
+		{"news.bg", &MobileSkinTokens::news_bg, &MobileSkinTokens::news_text}, {"news.text", &MobileSkinTokens::news_text, nullptr},
+		{"error.bg", &MobileSkinTokens::error_bg, &MobileSkinTokens::error_text}, {"error.text", &MobileSkinTokens::error_text, nullptr},
+		{"tip.bg", &MobileSkinTokens::tip_bg, &MobileSkinTokens::tip_text}, {"tip.text", &MobileSkinTokens::tip_text, nullptr},
+	};
+	for (const MobileSkinDesc &skin : _mobile_skins) {
+		if (skin.id == MobileSkinId::Classic) continue;
+		for (const Field &f : fields) {
+			const MobileSkinColour &c = skin.colours.*f.token;
+			if (c.alpha != 255) {
+				Debug(Facility::Misc, Severity::Info, "skin {} {}: #{:06X} at {}% (translucent)", to_underlying(skin.id), f.name, c.rgb, c.alpha * 100 / 255);
+				continue;
+			}
+			uint8_t index = TokenIndex(c, f.text != nullptr ? &(skin.colours.*f.text) : nullptr);
+			const Colour &p = _cur_palette.palette[index];
+			Debug(Facility::Misc, Severity::Info, "skin {} {}: #{:06X} -> #{:02X}{:02X}{:02X} (palette {})", to_underlying(skin.id), f.name, c.rgb, p.r, p.g, p.b, index);
+		}
+	}
+}
+
 /** The interface style changed: reload the fonts (the skin may use another) and lay everything out again. */
 void ApplyMobileSkin()
 {
+	DebugMobileSkinTokens();
 	FontCache::LoadFontCaches(FONTSIZES_ALL);
 	FontCache::ClearFontCaches(FONTSIZES_ALL);
 	CheckForMissingGlyphs();
@@ -481,6 +701,12 @@ bool IsMobileSkinLight()
 	uint32_t rgb = GetMobileSkin().colours.panel_bg.rgb;
 	/* Perceived brightness, 0..255. */
 	return ((rgb >> 16 & 0xFF) * 299 + (rgb >> 8 & 0xFF) * 587 + (rgb & 0xFF) * 114) / 1000 > 128;
+}
+
+/** @return Whether the skin's panels are translucent over the map (Glass): the map is drawn under every window. */
+bool MobileSkinSeeThrough()
+{
+	return IsMobileSkinned() && GetMobileSkin().colours.panel_bg.alpha != 255;
 }
 
 /** @return The skin's extra gap around floating chrome, in GUI pixels at 1x (Glass). */
