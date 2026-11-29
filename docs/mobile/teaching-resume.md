@@ -70,3 +70,10 @@ The original path still holds. The new code adds examples that are **closer to y
 
 - `tools/mobile/run_headless.sh` and `shot.sh` (see [`00-toolchain.md`](00-toolchain.md)) if you're working on the server without a screen.
 - On a desktop: `./openttd -r 1357x611` with interface size 150% is the phone at half size.
+
+## Round 7: good examples to study
+
+- **Why translucent windows looked black** (`DrawOverlappedWindow`, `src/window.cpp`). The game assumes windows are opaque and draws each one only where nothing above covers it. This is a classic painter's-algorithm optimisation. Read the function, then the one-line `see_through` exception added for Glass: it's a good lesson in how a rendering assumption shows up as a visual bug far away.
+- **A font chain** (`FontCache::LoadFontCaches`, `src/fontcache.cpp`, and `MapCharToGlyph` in `freetypefontcache.cpp`). A skin font sits on OpenTTD's font, which sits on the sprite font. Glyph IDs are only meaningful inside their own font, hence the `PARENT_GLYPH` tag. It shows how a "fallback" needs to carry where a value came from.
+- **Dangling temporaries in range-for loops**: `for (char32_t c : Utf8View(GetString(x)))` crashed (round 7 log, part E). The loop keeps the view alive, not the string it points into. A two-line fix (`std::string s = GetString(x);` first) and a C++ rule worth knowing well.
+- **Palette search with constraints** (`TokenIndex`, `src/mobile_skin.cpp`): nearest colour, a saturation rule and a WCAG contrast check in about 40 lines. It's a compact example of turning design rules into code.
