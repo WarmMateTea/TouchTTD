@@ -8,7 +8,7 @@ Its ranked scope: (1) the device pass, (2) review fixes §1.1–§1.7, (3) skinn
 
 | # | Item | State |
 |---|---|---|
-| 1 | Device pass (round 6 §3) | In progress: 7 bugs found and fixed (part A); the finger checks wait for the user |
+| 1 | Device pass (round 6 §3) | Done with the user on 30 Nov (part M); 8 (gesture-navigation Build) untested, 9 (drag pans) to try |
 | 2 | Review fixes §1.1–§1.7 | Built (part B) |
 | 3 | Scrollbars, clear button, ✕, map text shadow (§2.1) | Built (part C) |
 | 4 | Token changes, Glass (preview) (§2.2–§2.4) | Built (part C) |
@@ -333,3 +333,37 @@ The user wants one-finger drags to move the map while a construction tool is sel
 - **Hints:** with the setting on, the tools that were only dragged (track, remove track, demolish, convert, level, canal, road, remove road, convert road and tram) show "Tap to start · drag the end to stretch" (`STR_MOBILE_BUILD_HINT_TAP_STRETCH`). Tools whose hint already offers a tap (signals, stations, stops, trees, raise/lower, buy land) and the bridge keep theirs.
 - **Verified headless** (mouse, so the tap-and-handle half): a tap with the rail tool gives "1 tile · £120" with a handle, and dragging the handle makes "8 tiles · £1,980" (`screenshots/round7/P-tap-then-stretch.png`). The pan half needs touch input: device test, item 9.
 - **Off:** the old behaviour, a drag lays the track at once.
+
+---
+
+## Part M: the device pass with the user (30 Nov)
+
+The user ran the test list (16 items, round 6 §3 plus round 7) on the phone, Classic and the skins:
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Pinch | Works |
+| 2 | Two-finger drag while dragging track | Works, "a little weird when no track has been laid out yet" (to look at) |
+| 3 | Long-press a tile | Land info works; **no vibration**, likely MIUI; the user will retest alone |
+| 4 | Long-press a toolbar button | Works, but **the tooltip showed below the finger**. Fixed: touch tooltips go above the finger, 40 GUI px clear, below only without room (`TooltipsWindow::OnInitialPosition`) |
+| 5 | Order drag | Works. **Wanted:** the row picked up under the finger, a ghost row where it will land, the others moving aside as a preview, and a drag-handle icon (backlog, design) |
+| 6 | Drag to the screen edge | Works (auto-scroll) |
+| 7 | Rotate during a pending build | Works (the selection goes away) |
+| 8 | Gesture-navigation Build | Not tested yet |
+| 9 | Drag pans in build mode (part L) | Build installed; to try |
+| 10 | Rename | Works. **Wanted:** tapping the train's name renames it. Done: `WID_MTR_TITLE` opens the rename dialog (⋯ › Rename still works) |
+| 11 | Place a sign | Works |
+| 12 | Timetable numbers | Works (numeric keyboard) |
+| 13 | Stop on a station sign | Works |
+| 14 | Pause in background | Seems to work |
+| 15 | The four skins | Work |
+| 16 | Too small | "Decent for now", apart from what was reported (rail toolbar icons, part L notes) |
+
+The user: "a lot is not exactly mobile friendly though". Screenshots to follow.
+
+### Extras the user found
+
+- **"Some signal types don't appear in the mobile version."** OpenTTD's default `gui.signal_gui_mode` is *path signals only*; block, entry, exit and combo signals show only with "All signals". The mobile layout honours it (`BuildSignalWindow::SetSignalUIMode`), but the setting was only in All settings. Added to Settings › Building and vehicles. Whether the mobile layout should default to all types is a question for the design session.
+- **Long settings text was truncated.** Setting names were drawn on one line and clipped; the help text stopped at two lines with a bare "...".
+  - Names now wrap in full (the row grows; `GetRowHeight` counts the name's height).
+  - Cut help text ends in "... more" (`STR_MOBILE_SETTINGS_MORE`), and a tap on the text shows it all, as before.
