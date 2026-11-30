@@ -469,7 +469,8 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 		Rect screen{left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
 		bool inside = std::ranges::any_of(_mobile_skin_darkened, [&screen](const Rect &d) { return d.Contains({screen.left, screen.top}) && d.Contains({screen.right, screen.bottom}); });
 		if (inside) {
-			if (skin.frame == MobileFrameStyle::FlatBorder) DrawRoundedOutline(r, radius, edge, px);
+			/* Such inner panels are mostly button-like (the dock's hub buttons): no outline where buttons have none. */
+			if (skin.frame == MobileFrameStyle::FlatBorder && !skin.borderless_buttons) DrawRoundedOutline(r, radius, edge, px);
 			return true;
 		}
 		_mobile_skin_darkened.push_back(screen);
