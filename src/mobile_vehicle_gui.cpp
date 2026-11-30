@@ -2051,6 +2051,10 @@ struct MobileTrainWindow : Window {
 			case WID_MTR_RENAME:
 				this->ShowTitleMenu();
 				break;
+			case WID_MTR_TITLE:
+				/* A tap on the name renames the train (a shortcut for ⋯ › Rename). */
+				this->OnTitleMenu(TITLE_MENU_RENAME);
+				break;
 			case WID_MTR_START:
 			case WID_MTR_STOP:
 				StartStopVehicle(v, false);

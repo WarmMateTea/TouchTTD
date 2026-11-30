@@ -188,7 +188,7 @@ static const MobileSettingsSection _mobile_settings_sections[] = {
 	{STR_MOBILE_SETTINGS_LANGUAGE, {"opt.language", "opt.currency", "locale.units_velocity", "locale.units_velocity_nautical", "locale.units_power", "locale.units_weight",
 			"locale.units_volume", "locale.units_force", "locale.units_height"}, nullptr},
 	{STR_MOBILE_SETTINGS_SAVING, {"opt.autosave", "opt.autosaves_kept", "gui.autosave_on_exit"}, nullptr},
-	{STR_MOBILE_SETTINGS_BUILDING, {"gui.persistent_buildingtools", "construction.autoslope", "station.modified_catchment", "station.distant_join_stations",
+	{STR_MOBILE_SETTINGS_BUILDING, {"gui.persistent_buildingtools", "gui.signal_gui_mode", "construction.autoslope", "station.modified_catchment", "station.distant_join_stations",
 			"station.station_spread", "gui.new_nonstop", "gui.stop_location", "vehicle.train_acceleration_model", "vehicle.max_trains",
 			"vehicle.never_expire_vehicles", "difficulty.vehicle_breakdowns", "vehicle.servint_trains"}, nullptr},
 	{STR_MOBILE_SETTINGS_ECONOMY, {"difficulty.max_loan", "difficulty.initial_interest", "difficulty.vehicle_costs", "difficulty.construction_cost",
@@ -480,8 +480,11 @@ struct MobileSettingsWindow : Window {
 						DrawString(text.left, text.right, y, it->page, TextColour::Black, AlignmentH::Start, false, FontSize::Small);
 						y += small;
 					}
-					DrawString(text.left, text.right, y, this->GetRowName(*it), tc);
-					y += line;
+					/* Long names wrap: the row is as tall as they need. */
+					std::string name = this->GetRowName(*it);
+					int name_height = GetStringHeight(name, text.Width());
+					DrawStringMultiLine(text.left, text.right, y, y + name_height, name, tc);
+					y += name_height;
 					std::string help = this->GetHelpText(i, text.Width());
 					DrawStringMultiLine(text.left, text.right, y, rr.bottom, help, TextColour::Black);
 					GfxFillRect(tr.left, rr.bottom, tr.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
@@ -514,12 +517,13 @@ struct MobileSettingsWindow : Window {
 		if (static_cast<int>(i) == this->expanded) return help;
 		int two_lines = 2 * GetCharacterHeight(FontSize::Normal);
 		if (GetStringHeight(help, width) <= two_lines) return help;
-		/* Drop words until it fits two lines with the ellipsis. */
-		while (!help.empty() && GetStringHeight(help + "...", width) > two_lines) {
+		/* Drop words until it fits two lines with "... more": a tap on the text shows it all. */
+		std::string more = GetString(STR_MOBILE_SETTINGS_MORE);
+		while (!help.empty() && GetStringHeight(help + more, width) > two_lines) {
 			size_t space = help.find_last_of(' ');
 			help.resize(space == std::string::npos ? 0 : space);
 		}
-		return help + "...";
+		return help + more;
 	}
 
 	/**
@@ -531,7 +535,7 @@ struct MobileSettingsWindow : Window {
 	int GetRowHeight(size_t i, int width) const
 	{
 		int text_width = width - ScaleGUITrad(130) - WidgetDimensions::scaled.hsep_wide;
-		int h = ScaleGUITrad(8) + GetCharacterHeight(FontSize::Normal) + GetStringHeight(this->GetHelpText(i, text_width), text_width);
+		int h = ScaleGUITrad(8) + GetStringHeight(this->GetRowName(this->rows[i]), text_width) + GetStringHeight(this->GetHelpText(i, text_width), text_width);
 		if (this->rows[i].page != STR_NULL) h += GetCharacterHeight(FontSize::Small);
 		return std::max(h, ScaleGUITrad(SETTING_ROW));
 	}

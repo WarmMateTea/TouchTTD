@@ -1171,6 +1171,7 @@ STR_MOBILE_SETTINGS_SCRIPTS                                     :AI and game scr
 STR_MOBILE_SETTINGS_ALL                                         :All settings
 STR_MOBILE_SETTINGS_NONE                                        :No settings found
 STR_MOBILE_SETTINGS_ONLY_BEFORE_START                           :Can only be changed before the game starts
+STR_MOBILE_SETTINGS_MORE                                        :{NBSP}... more
 STR_MOBILE_ON                                                   :On
 STR_MOBILE_OFF                                                  :Off
 STR_MOBILE_SHOW_ON_MAP                                          :Show on map

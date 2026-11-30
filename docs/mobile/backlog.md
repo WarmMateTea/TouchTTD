@@ -65,3 +65,15 @@ From playing on the phone:
 - The tool icons are **small on the phone**, so it's hard to tell what you're about to lay down.
 
 For the design session: a clearer track-type control (a labelled chip or dropdown, "Rail ▾", apart from the tools?), larger icons or labels in the tool row, and how this fits the mono icon sheet. Screens: the portrait and landscape rail toolbars (`screenshots/round7/skins/*-rail`).
+
+## Order drag: pick-up and ghost row (user, device pass 30 Nov)
+
+Dragging an order works, but the user wants it to feel like a phone list: the row lifted **under the finger**, a **ghost row** where it will land with the other rows moving aside as a live preview, and a **drag handle** icon on each row (≡ at the row's end). The current code: `MobileTrainWindow::OnLongPress*` in `mobile_vehicle_gui.cpp` (round 5 batch 10). Design detail first (handle position, ghost style per skin).
+
+## Two-finger drag before any track is laid out (user, device pass 30 Nov)
+
+Item 2 of the device pass "works a little weirdly when no track has been pre-laid out". Ask the user what they see; with `gui.mobile_build_drag_pans` on, one finger now pans in that state anyway.
+
+## "Not exactly mobile friendly" (user, 30 Nov)
+
+The user will send screenshots of screens that still feel desktop-like. File them here and pass them to the design session.

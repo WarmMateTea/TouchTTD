@@ -24,6 +24,7 @@
 #include "strings_func.h"
 #include "window_func.h"
 #include "mobile_gui.h"
+#include "mobile_touch.h"
 #include "querystring_gui.h"
 #include "textbuf_gui.h"
 #include "core/geometry_func.hpp"
@@ -799,6 +800,15 @@ struct TooltipsWindow : public Window
 		int scr_bot = GetMainViewBottom() - 2;
 
 		Point pt;
+
+		/* Touch: above the finger, clear of it, where the hand doesn't cover it; below it only without room. */
+		if (IsTouchInputActive()) {
+			int finger = ScaleGUITrad(40);
+			pt.y = _cursor.pos.y - finger - sm_height;
+			if (pt.y < scr_top) pt.y = std::min(_cursor.pos.y + finger, scr_bot - sm_height);
+			pt.x = sm_width >= _screen.width ? 0 : SoftClamp(_cursor.pos.x - (sm_width >> 1), 0, _screen.width - sm_width);
+			return pt;
+		}
 
 		/* Correctly position the tooltip position, watch out for window and cursor size
 		 * Clamp value to below main toolbar and above statusbar. If tooltip would
