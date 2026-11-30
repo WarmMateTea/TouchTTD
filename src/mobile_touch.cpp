@@ -20,6 +20,8 @@
 #include "stdafx.h"
 #include "mobile_touch.h"
 #include "mobile_gui.h"
+#include "settings_type.h"
+#include "mobile_build.h"
 #include "gfx_func.h"
 #include "gui.h"
 #include "window_gui.h"
@@ -50,6 +52,7 @@ enum class TouchMode : uint8_t {
 	Dragging, ///< One finger dragging with the (emulated) left button down.
 	ListScroll, ///< One finger dragging over a scrollable list.
 	MapPan, ///< One finger dragging over the minimap, which pans it.
+	MainPan, ///< One finger dragging the main map while a construction tool is selected (gui.mobile_build_drag_pans).
 	LongPress, ///< One finger held still; a tooltip or land information is shown.
 	ItemDrag, ///< One finger held still on something a window picked up; moving drags it.
 	Multi, ///< Two or more fingers: pan and zoom.
@@ -193,6 +196,23 @@ static void ZoomMinimap(bool in, Point around)
 	w->OnMouseWheel(in ? -1 : 1, WID_SM_MAP);
 }
 
+/**
+ * Pan the main map by a finger's movement.
+ * @param from The finger's previous position.
+ * @param to Its position now.
+ */
+static void PanMainMap(Point from, Point to)
+{
+	Window *main = GetMainWindow();
+	if (main == nullptr || main->viewport == nullptr || (from.x == to.x && from.y == to.y)) return;
+	ViewportData &vp = *main->viewport;
+	vp.dest_scrollpos_x -= ScaleByZoom(to.x - from.x, vp.zoom);
+	vp.dest_scrollpos_y -= ScaleByZoom(to.y - from.y, vp.zoom);
+	vp.scrollpos_x = vp.dest_scrollpos_x;
+	vp.scrollpos_y = vp.dest_scrollpos_y;
+	main->SetDirty();
+}
+
 static void StartDrag(Point current)
 {
 	/* On the minimap a finger pans it (a tap still moves the main map there). */
@@ -220,6 +240,18 @@ static void StartDrag(Point current)
 				return;
 			}
 		}
+	}
+
+	/* With a construction tool and nothing in review, a drag on the map moves the map; a tap starts the construction,
+	 * whose handles then stretch it (gui.mobile_build_drag_pans). In review, the build code decides: handles adjust,
+	 * elsewhere the map pans. */
+	if (w != nullptr && w->window_class == WindowClass::MainWindow && _settings_client.gui.mobile_build_drag_pans &&
+			(_thd.place_mode & HT_DRAG_MASK) != HT_NONE && GetMobileBuildState() != MobileBuildState::Pending) {
+		_touch.mode = TouchMode::MainPan;
+		_touch.last = _touch.start;
+		PanMainMap(_touch.last, current);
+		_touch.last = current;
+		return;
 	}
 
 	_touch.mode = TouchMode::Dragging;
@@ -291,6 +323,11 @@ void TouchMove(int64_t finger, int x, int y)
 
 		case TouchMode::MapPan:
 			PanMinimap(_touch.last, {x, y});
+			_touch.last = {x, y};
+			break;
+
+		case TouchMode::MainPan:
+			PanMainMap(_touch.last, {x, y});
 			_touch.last = {x, y};
 			break;
 

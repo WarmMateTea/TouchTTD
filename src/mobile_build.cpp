@@ -1774,7 +1774,18 @@ std::string GetMobileBuildStatus(TextColour &colour)
 				colour = TextColour::Red;
 				return GetString(STR_MOBILE_BUILD_STATUS_ERROR, CapitaliseError(_mb.message));
 			}
-			return _mb.hint == STR_NULL ? std::string{} : GetString(_mb.hint);
+			if (_mb.hint == STR_NULL) return {};
+			/* When a drag pans the map (gui.mobile_build_drag_pans), the tools that are only dragged start with a tap. */
+			if (_settings_client.gui.mobile_build_drag_pans) {
+				static const StringID drag_only[] = {
+					STR_MOBILE_BUILD_HINT_TRACK, STR_MOBILE_BUILD_HINT_REMOVE_TRACK, STR_MOBILE_BUILD_HINT_DEMOLISH,
+					STR_MOBILE_BUILD_HINT_CONVERT, STR_MOBILE_BUILD_HINT_LEVEL, STR_MOBILE_BUILD_HINT_CANAL,
+					STR_MOBILE_BUILD_HINT_ROAD, STR_MOBILE_BUILD_HINT_REMOVE_ROAD, STR_MOBILE_BUILD_HINT_CONVERT_ROAD,
+					STR_MOBILE_BUILD_HINT_CONVERT_TRAM,
+				};
+				if (std::ranges::find(drag_only, _mb.hint) != std::end(drag_only)) return GetString(STR_MOBILE_BUILD_HINT_TAP_STRETCH);
+			}
+			return GetString(_mb.hint);
 	}
 }
 
