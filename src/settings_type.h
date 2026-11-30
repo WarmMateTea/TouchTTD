@@ -242,6 +242,7 @@ struct GUISettings {
 	uint8_t statusbar_pos; ///< position of statusbar, 0=left, 1=center, 2=right
 	bool mobile_layout; ///< use the touch-first mobile layout instead of the main toolbar and status bar
 	bool mobile_build_picker; ///< in the mobile layout, the Build button always opens the category picker
+	bool mobile_all_signals; ///< in the mobile layout, the signal toolbar shows all signal types, not only path signals
 	bool mobile_build_drag_pans; ///< in the mobile layout, a one-finger drag with a construction tool pans the map; a tap starts the construction
 	bool mobile_show_navigation_bar; ///< on Android, keep the navigation bar (back, home, recent apps) on screen
 	bool mobile_confirm_build; ///< in the mobile layout, keep track and tunnels selected for review until Build is tapped

@@ -188,7 +188,7 @@ static const MobileSettingsSection _mobile_settings_sections[] = {
 	{STR_MOBILE_SETTINGS_LANGUAGE, {"opt.language", "opt.currency", "locale.units_velocity", "locale.units_velocity_nautical", "locale.units_power", "locale.units_weight",
 			"locale.units_volume", "locale.units_force", "locale.units_height"}, nullptr},
 	{STR_MOBILE_SETTINGS_SAVING, {"opt.autosave", "opt.autosaves_kept", "gui.autosave_on_exit"}, nullptr},
-	{STR_MOBILE_SETTINGS_BUILDING, {"gui.persistent_buildingtools", "gui.signal_gui_mode", "construction.autoslope", "station.modified_catchment", "station.distant_join_stations",
+	{STR_MOBILE_SETTINGS_BUILDING, {"gui.persistent_buildingtools", "gui.mobile_all_signals", "construction.autoslope", "station.modified_catchment", "station.distant_join_stations",
 			"station.station_spread", "gui.new_nonstop", "gui.stop_location", "vehicle.train_acceleration_model", "vehicle.max_trains",
 			"vehicle.never_expire_vehicles", "difficulty.vehicle_breakdowns", "vehicle.servint_trains"}, nullptr},
 	{STR_MOBILE_SETTINGS_ECONOMY, {"difficulty.max_loan", "difficulty.initial_interest", "difficulty.vehicle_costs", "difficulty.construction_cost",

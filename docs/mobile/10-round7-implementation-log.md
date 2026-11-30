@@ -367,3 +367,14 @@ The user: "a lot is not exactly mobile friendly though". Screenshots to follow.
 - **Long settings text was truncated.** Setting names were drawn on one line and clipped; the help text stopped at two lines with a bare "...".
   - Names now wrap in full (the row grows; `GetRowHeight` counts the name's height).
   - Cut help text ends in "... more" (`STR_MOBILE_SETTINGS_MORE`), and a tap on the text shows it all, as before.
+
+---
+
+## Part N: the user's decisions after the device pass (30 Nov)
+
+- **All signal types by default in the mobile layout** (user decision).
+  - A mobile setting of its own: `gui.mobile_all_signals` ("Mobile layout: show all signal types", default on, Settings › Building and vehicles instead of "Show signal types"). It closes the signal window when changed, as `gui.signal_gui_mode` does.
+  - `ShowAllSignalTypes()` (`rail_gui.cpp`) reads it in the mobile layout and `gui.signal_gui_mode` on the desktop. It's used for the picker's rows (`SetSignalUIMode`) and the signal cycling start. The desktop default is unchanged.
+  - Verified headless: Path, One-way path, Block, Entry, Exit, Combo (`screenshots/round7/P-signals-all-types.png`).
+- **Laying track with a second tap**: decided by the user, **backlogged until the round 8 design handoff** (`backlog.md`).
+- **The round 8 package for the designer**: `handoffs/15-impl-to-design-round8.md`, revised. It now carries the device pass results, everything built since, the user's decisions and requests (mobile-first review of the user's screenshots, rail toolbar clarity and icon size, tables and scrolling, a Glass design pass, order drag, the touching red buttons), and the open questions.

@@ -77,3 +77,12 @@ Item 2 of the device pass "works a little weirdly when no track has been pre-lai
 ## "Not exactly mobile friendly" (user, 30 Nov)
 
 The user will send screenshots of screens that still feel desktop-like. File them here and pass them to the design session.
+
+## Track laying with a second tap (user decision, 30 Nov; wait for the round 8 design handoff)
+
+The user's rule, to build after the design handoff arrives:
+- **First tap**: places the first indicator (a one-tile pending selection with its handle, as now).
+- **Second tap**: if the first and second tiles make a valid selection for the tool (track: straight or diagonal, as autorail draws; road: straight; area tools: any rectangle), place the second indicator there (the selection now runs between them). If not, **move the first indicator** to the tapped tile.
+- **Dragging** works as it does now (a handle stretches; with `gui.mobile_build_drag_pans` a drag elsewhere pans).
+
+Where: `MobileBuildOnViewportClick` (`mobile_build.cpp`) decides presses on the map while a selection is pending. A tap there currently pans (nothing happens). The touch layer (`mobile_touch.cpp`) clicks on lift, so the build code would get the second tap as a press and release without movement. `SetSelectionArea(sel, start, end)` and `TrySelection(sel, true)` rebuild the selection and its estimate.
