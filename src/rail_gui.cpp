@@ -85,6 +85,17 @@ static Window *ShowStationBuilder(Window *parent);
 static void ShowSignalBuilder(Window *parent);
 
 /**
+ * Are all signal types (block, entry, exit and combo too) shown in the signal toolbar, or only path signals?
+ * @return \c true for all of them.
+ */
+static bool ShowAllSignalTypes()
+{
+	/* The mobile layout has its own setting, showing all types by default (user decision, 30 Nov). */
+	if (IsMobileLayout()) return _settings_client.gui.mobile_all_signals;
+	return _settings_client.gui.signal_gui_mode == SIGNAL_GUI_ALL;
+}
+
+/**
  * Check whether a station type can be build.
  * @param statspec The specification of the station, or \c nullptr.
  * @return true if building is allowed.
@@ -274,7 +285,7 @@ static void GenericPlaceSignals(TileIndex tile)
 
 		/* Start with the least restrictive case: the player wants to cycle through all signals they can see. */
 		if (_settings_client.gui.cycle_signal_types == SIGNAL_CYCLE_ALL) {
-			cycle_start = _settings_client.gui.signal_gui_mode == SIGNAL_GUI_ALL ? SignalType::Block : SignalType::Path;
+			cycle_start = ShowAllSignalTypes() ? SignalType::Block : SignalType::Path;
 			cycle_end = SignalType::PathOneWay;
 		} else {
 			/* Only cycle through signals of the same group (block or path) as the current signal on the tile. */
@@ -2425,7 +2436,7 @@ private:
 	/** Show or hide buttons for non-path signals in the signal GUI */
 	void SetSignalUIMode()
 	{
-		bool show_non_path_signals = (_settings_client.gui.signal_gui_mode == SIGNAL_GUI_ALL);
+		bool show_non_path_signals = ShowAllSignalTypes();
 
 		this->GetWidget<NWidgetStacked>(WID_BS_BLOCK_SEL)->SetDisplayedPlane(show_non_path_signals ? 0 : SZSP_NONE);
 		/* In the mobile layout this is the row of entry, exit and combo signals, in a vertical container. */

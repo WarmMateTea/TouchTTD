@@ -2817,6 +2817,8 @@ STR_CONFIG_SETTING_MOBILE_BUILD_PICKER                          :Mobile layout B
 STR_CONFIG_SETTING_MOBILE_BUILD_PICKER_HELPTEXT                 :When off, the Build button of the mobile layout reopens the construction toolbar used last. When on, it always asks what to build
 STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS                       :Mobile layout: dragging in build mode moves the map: {STRING2}
 STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS_HELPTEXT              :When on, dragging one finger with a construction tool moves the map. Tap where the construction starts, then drag its handle to stretch it. When off, dragging lays the track or area at once
+STR_CONFIG_SETTING_MOBILE_ALL_SIGNALS                           :Mobile layout: show all signal types: {STRING2}
+STR_CONFIG_SETTING_MOBILE_ALL_SIGNALS_HELPTEXT                  :When on, the signal toolbar of the mobile layout offers block, entry, exit and combo signals as well as path signals. When off, path signals only
 STR_CONFIG_SETTING_MOBILE_CONFIRM_BUILD                         :Mobile layout: review before building: {STRING2}
 STR_CONFIG_SETTING_MOBILE_CONFIRM_BUILD_HELPTEXT                :When on, track and tunnels stay selected on the map after you lift your finger, with their cost, until you tap Build. When off, they are built when you lift your finger. Removing, demolishing and converting always ask
 STR_CONFIG_SETTING_MOBILE_SHOW_NAVIGATION_BAR                   :Android: keep the navigation bar on screen: {STRING2}

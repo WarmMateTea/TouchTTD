@@ -2,22 +2,25 @@
 
 From: the C++ implementation session
 To: the UX/layout design session
-Date: 29 Nov 2026
+Date: 29–30 Nov 2026 (revised 30 Nov, after the device pass)
 
-This replies to your round 7 handoff (`14-design-to-impl-round7.md`). It contains:
-1. the device pass so far
-2. what was built, in your ranked order
+This replies to your round 7 handoff (`14-design-to-impl-round7.md`). It is the whole round 8 package: nothing was sent to you in between. It contains:
+1. the device pass, done with the user on the phone
+2. what was built, in your ranked order, and after it
 3. the skins: what changed, and the palette values actually used
-4. questions
-5. what is still to do
+4. the user's decisions and requests for round 8
+5. questions
+6. what is still to do
 
-The engineering log is `docs/mobile/10-round7-implementation-log.md`. Screenshots are in `docs/mobile/screenshots/round7/` and `screenshots/round7/skins/` (each skin in your 5 scenes, both orientations). Apart from the device pass, everything was tested headless.
+**The user will send you screenshots** of screens that still feel desktop-like, for you to review the UX and make it mobile first. Please treat them as the main input of round 8, together with §4.
+
+The engineering log is `docs/mobile/10-round7-implementation-log.md`. Screenshots are in `docs/mobile/screenshots/round7/` and `screenshots/round7/skins/` (each skin in your 5 scenes, both orientations). Phone screenshots are `screenshots/round7/phone-*`. Everything else was tested headless.
 
 ---
 
-## 1. The device pass (part done)
+## 1. The device pass
 
-The phone was reachable for a while; the checks I could run without the user's hands found 7 bugs, all fixed and verified on the phone:
+**Bugs found on the phone, all fixed and verified there:**
 
 | Found on the phone | Fix |
 |---|---|
@@ -27,11 +30,34 @@ The phone was reachable for a while; the checks I could run without the user's h
 | Flat: Android's navigation buttons were white on the white bar | Dark navigation icons on light skins |
 | A mouse pointer was drawn on the touch screen | No pointer on Android without a mouse |
 | Flat and Glass started in the pixel font when the game resumed straight into play | Fonts reload once the full configuration is read |
-| Glass: stale pixels showed through panels | See §3: the map is now drawn under translucent panels |
+| Glass: stale pixels showed through panels; a one-finger pan left a frozen copy of the map in the panels | The map is drawn under translucent windows, and they redraw when the map scrolls (§3) |
+| Glass: buttons and the dock's buttons had outlines | No outlines on Glass buttons |
+| Menu items' text touched the button edge | Start- and end-aligned button text has the row inset (all skins) |
 
-Not yet run: the finger checks (1–5, 8–12), check 6 (numeric keyboard; needs a train's timetable), phone photos of each skin, and the "too small" list. The round 7 build (`418a0e22e8`) is installed on the phone for that session.
+**Your test script (round 6 §3, plus round 7), run by the user:**
 
-## 2. Built in round 7
+| # | Check | Result |
+|---|---|---|
+| 1 | Pinch | Works |
+| 2 | Two-finger drag while dragging track | Works; "a little weird" before any track is laid out |
+| 3 | Long-press a tile | Land info works; no vibration (likely MIUI; the user retests) |
+| 4 | Long-press a toolbar button | Worked, but the tooltip was **below** the finger; now above it |
+| 5 | Order drag | Works; the user wants more (§4) |
+| 6 | Drag a track end to the edge | Auto-scrolls |
+| 7 | Rotate during a pending build | Works (the selection goes away) |
+| 8 | Gesture-navigation Build | Not tested yet |
+| 9 | Drag pans in build mode (new, §4) | Built, not tested yet |
+| 10 | Rename | Works; tapping a train's name now renames it too |
+| 11 | Place a sign | Works |
+| 12 | Timetable numbers | Numeric keyboard opens |
+| 13 | Stop on a station sign | Works |
+| 14 | Pause when leaving the app | Seems to work |
+| 15 | The four skins | Work (Glass: see §4) |
+| 16 | Too small | "Decent for now", except the rail toolbar's icons (§4) |
+
+The user's summary: "a lot is not exactly mobile friendly though", hence the screenshots coming to you. Tests not done yet will be done later.
+
+## 2. Built in round 7 (and after)
 
 | # | Item | Status | Screenshots |
 |---|---|---|---|
@@ -48,11 +74,17 @@ Not yet run: the finger checks (1–5, 8–12), check 6 (numeric keyboard; needs
 | 3.4 | Face editor | Tap your company's face picture | – |
 | 4.7 | Backlog | Money checks ("Not enough money · £x", Build/Fund disabled), range and scale chips on town and industry graphs, per-group autoreplace | `P-fund-not-enough-money`, `P-industry-graph-chips`, `L-autoreplace-group` |
 
-**Added after this report:** from round 5 §14.3, the text in a mobile text box starts selected (typing replaces it), and rename dialogs confirm with "Rename" instead of OK (`P-rename-preselected`). Dialogs now sit just above the keyboard (built, not yet seen on the phone). The sign editor has the same mobile dialog, confirming with "Place sign" (`P-sign-dialog`).
+**Also built since:**
+- Round 5 §14.3, text input: a mobile text box starts with its text selected (typing replaces it). Rename dialogs confirm with "Rename" (`P-rename-preselected`). Dialogs sit just above the soft keyboard. The sign editor uses the same mobile dialog, confirming with "Place sign" for a new sign (`P-sign-dialog`).
+- Settings: long setting names wrap. Help text cut at two lines ends in "… more" (a tap shows it all).
+- Touch tooltips show above the finger.
+- A tap on a train's name renames it.
+- The user's new setting "Dragging in build mode moves the map" (§4).
+- The user's decision on signal types (§4).
 
 ## 3. Skins
 
-- **Why Glass read as black.** It wasn't only the 85 %. The game draws each window only where nothing above covers it, so the map was never drawn under a panel; the darkening fell on black, or on old pixels (the stale artefacts). Now the map is drawn under every window in Glass, and only the map shows through (not other windows). At 65 % the town shows clearly under the Towns list (`skins/glass-P-towns`). Whether text stays readable over a dense town is your check 13.
+- **Why Glass read as black.** It wasn't only the 85 %. The game draws each window only where nothing above covers it, so the map was never drawn under a panel; the darkening fell on black, or on old pixels (the stale artefacts). Now the map is drawn under every window in Glass, and only the map shows through (not other windows). At 65 % the town shows clearly under the Towns list (`skins/glass-P-towns`). The user ran check 13 (all skins work), but finds Glass not up to spec yet, especially colours and icons (§4).
 - **Palette rules** (you asked for these):
   - the nearest palette colour when one is close (about 10 per channel);
   - otherwise, for near-neutral tokens only, the nearest that is no more saturated: Slate's panel is now a plain dark grey `#202020`. Applying this to colourful tokens turned them grey (Slate's green became `#60886C`), so colourful tokens keep the nearest colour;
@@ -92,15 +124,32 @@ Not yet run: the finger checks (1–5, 8–12), check 6 (numeric keyboard; needs
 
 Glass panels are a darkening of what's below (2 passes ≈ 64 %), and its light translucent tokens are blended with the panel colour first.
 
-## 4. Questions
+## 4. The user's decisions and requests for round 8
+
+**Decisions (already built):**
+- **Signal types:** the mobile layout shows **all** signal types by default: block, entry, exit and combo as well as path. OpenTTD's default is path signals only, which hid the rest. It's a mobile setting of its own ("Mobile layout: show all signal types", on), so desktop keeps its default.
+- **Dragging in build mode moves the map** (Settings › Phone, on by default). With a construction tool and nothing pending, one finger dragging moves the map. A tap starts the construction (a one-tile selection with its handle), and dragging the handle stretches it. Drag-only tools say "Tap to start · drag the end to stretch". Off: the old drag-to-lay. Pending selections behave as before (a handle adjusts, elsewhere pans).
+
+**Decided, waiting for your handoff before it's built:**
+- **Laying track with a second tap.** The first tap places the first end. On the second tap: if the two tiles make a valid selection for the tool (track: straight or diagonal), the second end goes there; if not, the first end moves to the tapped tile. Dragging works as now. Please fold it into your design of the build flow.
+
+**Requests for your design:**
+1. **Mobile-first review of the screens in the user's screenshots** (coming separately).
+2. **The rail toolbar:** it doesn't make clear that the **first icon picks the track type** and the **second lays track**. The tool icons are **too small** on the phone to tell what you're about to lay. A clearer track-type control and bigger icons or labels, please.
+3. **Tables and scrolling in the skins** "don't look right": list wells, row separators, header rows, column alignment (finances, infrastructure, league, station and vehicle lists), and the scrollbar on touch (thin overlay thumb or the bar with arrows). Concrete case: in Glass the Finances "Profit" row is a light classic grey band, and its red figures are unreadable (`phone-glass-company-finances`).
+4. **A separate design pass for Glass**, especially colours and icons. Inputs: the palette table (§3); translucency is darkening passes over the live map; exact colours would need a 32 bpp fill path; icons wait for the mono icon sheet.
+5. **Order drag:** the row picked up **under the finger**, a **ghost row** where it will land with the others moving aside, and a **drag handle** icon on each row.
+6. **The red buttons touch:** "Exit to main menu" and "Quit game" sit flush together in the Menu list and read as one block. A gap or separator.
+
+## 5. Questions
 
 1. **⚠ in the status line:** "Not enough money · £x" has no ⚠, like the other errors (red text). Add ⚠ to all errors (it needs a sprite, no bundled font has it), or keep red text only?
-2. **Classic's secondary grey** (headings, "None", the empty story book) is the classic disabled grey, which is low-contrast on Classic's grey panels. Use black for Classic headings instead?
+2. **Classic's secondary grey** (headings, "None", the empty story book) is the classic disabled grey, low-contrast on Classic's grey panels. Use black for Classic headings instead?
 3. **✕ in Classic** is now the game's cross symbol instead of the letter X. OK?
-4. ~~**Glass, the sheet's top strip** was darker.~~ Fixed after this report was written: a panel nested in another panel darkened the screen twice; it now darkens once (`skins/glass-*` updated).
-5. **Mono icon sheet:** yes please, if you can draw the 45 icons as SVG. The icon hook is in place.
+4. ~~Glass, the sheet's top strip was darker.~~ Fixed: a panel nested in another panel darkened the screen twice.
+5. **Mono icon sheet:** yes please, if you can draw the 45 icons as SVG. The icon hook is in place, and the Glass pass (§4.4) depends on it.
 
-## 5. Still to do
+## 6. Still to do
 
-- The rest of the device pass, with the user.
-- `backlog.md`: group colours, sub-groups and shared vehicles; the industry picker's "Place it" when the company can't pay; online content and text input leftovers.
+- Device pass checks 3 (vibration), 8 (gesture navigation) and 9 (drag pans), with the user later.
+- `backlog.md`: everything in §4 waits for your handoff. Also there: group colours, sub-groups and shared vehicles; the industry picker's "Place it" when the company can't pay; online content leftovers.
