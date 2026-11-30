@@ -313,3 +313,11 @@ The user reported, from using the phone:
    - Text buttons with start or end alignment (the Menu hub's list, `mobile_gui.cpp`) drew their label at the button's edge. `NWidgetLeaf::Draw` (`widget.cpp`) now insets their label by `MOBILE_TEXT_INSET` in the mobile layout.
    - Centred buttons and the desktop layout are unchanged. This applies to every skin, Classic included (`P-glass-menu-padding.png`).
 4. **Tables and scrolling in the skins** "need a special design". Passed to the design session (`backlog.md`, "Design needed"). Not implementation work yet.
+
+### Part K on the phone (30 Nov)
+
+- Wireless debugging moved twice (ports 45779, then 43771): `Connection refused` on the old port means the phone is reachable and the port changed; rescan 30000–50000. Tailscale itself also dropped once after large screenshot pulls.
+- **Pan fix verified on the phone**: with the World sheet open in Glass, a one-finger swipe (`adb shell input swipe`) moves the map under the sheet too (`screenshots/round7/phone-glass-pan-before-after.png`).
+- **Menu padding and borderless buttons verified** (Menu list, main menu).
+- **The dock's buttons still had outlines.** They are `WWT_PANEL`s with custom drawing (`DrawMobileIconButton`), nested in the dock's panel, so they took the nested-panel path of part G, which drew an outline. That path now skips the outline in skins with `borderless_buttons` (Glass). Verified on the phone (`phone-glass-company-finances.png`).
+- **Found for the table design:** in Glass, the Finances "Profit" row is highlighted with a light classic grey band, and its red figures are almost unreadable. That highlight is a plain fill the skins don't map. To be handled with the table design (`backlog.md`).
