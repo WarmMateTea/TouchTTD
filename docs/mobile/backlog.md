@@ -57,3 +57,11 @@ Glass isn't up to spec yet, especially colours and icons. The user wants a separ
 - translucency is darkening passes (now 2, about 64 %), drawn over the live map since round 7 part C;
 - icons are the classic sprites until the mono icon sheet exists (the designer offered to draw it as SVG; `MobileSkinIcon` is the hook);
 - phone screenshots: `screenshots/round7/phone-glass-*`.
+
+## Design needed: the rail toolbar's tools are hard to read (user, 30 Nov)
+
+From playing on the phone:
+- The rail toolbar doesn't make clear that its **first icon picks the track type** and the **second lays track**. They read as two tools of the same kind.
+- The tool icons are **small on the phone**, so it's hard to tell what you're about to lay down.
+
+For the design session: a clearer track-type control (a labelled chip or dropdown, "Rail ▾", apart from the tools?), larger icons or labels in the tool row, and how this fits the mono icon sheet. Screens: the portrait and landscape rail toolbars (`screenshots/round7/skins/*-rail`).

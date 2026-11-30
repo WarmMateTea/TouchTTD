@@ -321,3 +321,15 @@ The user reported, from using the phone:
 - **Menu padding and borderless buttons verified** (Menu list, main menu).
 - **The dock's buttons still had outlines.** They are `WWT_PANEL`s with custom drawing (`DrawMobileIconButton`), nested in the dock's panel, so they took the nested-panel path of part G, which drew an outline. That path now skips the outline in skins with `borderless_buttons` (Glass). Verified on the phone (`phone-glass-company-finances.png`).
 - **Found for the table design:** in Glass, the Finances "Profit" row is highlighted with a light classic grey band, and its red figures are almost unreadable. That highlight is a plain fill the skins don't map. To be handled with the table design (`backlog.md`).
+
+---
+
+## Part L: dragging in build mode pans the map (user request, 30 Nov)
+
+The user wants one-finger drags to move the map while a construction tool is selected, on by default.
+- **Setting:** `gui.mobile_build_drag_pans` (`gui_settings.ini`, default **on**, client-only), in Settings › Phone and in the tree under the mobile entries. "Mobile layout: dragging in build mode moves the map".
+- **Touch layer** (`mobile_touch.cpp`): `StartDrag` picks the new `TouchMode::MainPan` when the drag starts on the main window, a drag-type placement is active (`_thd.place_mode & HT_DRAG_MASK`) and nothing is pending (`GetMobileBuildState() != Pending`). `PanMainMap` moves the viewport like the two-finger pan.
+- **How construction starts then:** a tap is a click, which makes a one-tile pending selection with its handle; dragging the handle stretches it (the review flow already does this). While a selection is pending, the build code decides as before: a press on a handle adjusts, inside a station or depot moves it, elsewhere the map pans (`MobileBuildOnViewportClick`).
+- **Hints:** with the setting on, the tools that were only dragged (track, remove track, demolish, convert, level, canal, road, remove road, convert road and tram) show "Tap to start · drag the end to stretch" (`STR_MOBILE_BUILD_HINT_TAP_STRETCH`). Tools whose hint already offers a tap (signals, stations, stops, trees, raise/lower, buy land) and the bridge keep theirs.
+- **Verified headless** (mouse, so the tap-and-handle half): a tap with the rail tool gives "1 tile · £120" with a handle, and dragging the handle makes "8 tiles · £1,980" (`screenshots/round7/P-tap-then-stretch.png`). The pan half needs touch input: device test, item 9.
+- **Off:** the old behaviour, a drag lays the track at once.
