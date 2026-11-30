@@ -45,3 +45,15 @@ The money check comes at the review after placing; the picker's "Place it · £x
 ## Design needed: tables and scrolling in the skins (user, 29 Nov)
 
 The user, using Flat/Slate/Glass on the phone: tables and scrolling "don't look right currently" and need a design of their own. That means the list wells, row separators, column alignment (finances, infrastructure, league, station lists) and the skinned scrollbar (part C of the round 7 log: inset track, rounded thumb, symbol arrows). Ask the design session for: row and header styles per skin, separators, zebra or not, and how scrolling shows on touch (thin overlay thumb vs the classic bar with arrows). Pass this with the round 8 request. Concrete case: the Finances "Profit" row is highlighted with a light classic grey band in Glass, red figures on it unreadable (`screenshots/round7/phone-glass-company-finances.png`).
+
+## Menu: the red buttons touch (user, 30 Nov)
+
+In the Menu hub's list, "Exit to main menu" and "Quit game" (both red, `stop` surface) sit directly against each other with no gap. In the rounded skins (Flat, Glass) they read as one red block. Give the destructive pair a gap (and maybe a separator above them) in `mobile_gui.cpp` (the menu list's `NWID_VERTICAL` with the 40-tall `WWT_PUSHTXTBTN` rows).
+
+## Glass: a design pass of its own (user, 30 Nov)
+
+Glass isn't up to spec yet, especially colours and icons. The user wants a separate design pass for it rather than more patching. Inputs for that pass:
+- colours are nearest palette entries (round 7 log, palette table); exact colours need a 32 bpp fill path for skin frames (`MobileSkinDrawFrame`, `FillToken`);
+- translucency is darkening passes (now 2, about 64 %), drawn over the live map since round 7 part C;
+- icons are the classic sprites until the mono icon sheet exists (the designer offered to draw it as SVG; `MobileSkinIcon` is the hook);
+- phone screenshots: `screenshots/round7/phone-glass-*`.
