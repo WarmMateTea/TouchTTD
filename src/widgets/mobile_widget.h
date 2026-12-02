@@ -164,6 +164,9 @@ enum MobileTrainListWidgets : WidgetID {
 	WID_MTL_TOTAL, ///< Total profit this year.
 	WID_MTL_GROUP, ///< Group filter dropdown.
 	WID_MTL_REPLACE, ///< Replace vehicles (autoreplace).
+	WID_MTL_MANAGE, ///< Manage groups.
+	WID_MTL_SEL_NEW, ///< Selection hiding New vehicle when the company has no depot of the type.
+	WID_MTL_NEW, ///< New vehicle: pick one of the company's depots.
 };
 
 /** Widgets of the mobile autoreplace sheet (round 5 design, batch 10). */

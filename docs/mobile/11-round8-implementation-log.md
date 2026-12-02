@@ -10,7 +10,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 
 | # | Item | State |
 |---|---|---|
-| 1 | Vehicle window: list, page, card, orders drag (§3) | Not started |
+| 1 | Vehicle window: list, page, card, orders drag (§3) | 1a list built (part B); 1b page, 1c orders drag, 1d card next |
 | 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Not started |
 | 3 | Second-tap laying (§1.3) | Not started |
 | 4 | "Tap the map to close panels" (§2) | Not started |
@@ -42,3 +42,23 @@ The order is changed on purpose: the vehicle page (grip, rename), the labelled t
 - A forward `struct Sprite;` is enough for `gfx_func.h` (it's included by the script API, which doesn't see `spritecache_type.h`).
 - `Blitter::GetScreenDepth()` isn't const: keep a non-const `Blitter *`.
 - To get a red status line headless without hunting for an unbuildable tile: pause, then tap with a tool.
+
+---
+
+## Part B: the vehicle list (§3.1, batch 1a)
+
+- **Tabs** (`MobileHubTabsWindow::GetWidgetString`, `mobile_gui.cpp`): the Vehicles hub's tabs count the company's vehicles, "Trains 3" (`group_all[type].num_vehicle`, `STR_MOBILE_TAB_COUNT`). The tabs window already redraws every 250 ms.
+- **Filters**: the group and sort dropdowns are 40 tall.
+- **Rows** (`MobileTrainListWindow`, 56 tall, `LIST_ROW`):
+  - the vehicle's sprites, then the name over a status line, profit this year (`text.money` / `text.negative`) over "this year" (small font) at the end;
+  - a line between rows.
+- **Status line**: `GetMobileVehicleStatus()` follows the desktop vehicle window's status bar (`VehicleViewWindow::GetVehicleStatusString`), without its hover cases, in the mobile layout's words: "Heading to X", "Loading at X", "Stopped in depot", "Broken down", "Waiting for free path", "Can't reach X", "No orders", …
+  - `GetMobileVehicleStatusLine()` adds " · 58 km/h" while the vehicle moves.
+  - Problems (stopped, broken down, lost, …) use `text.negative`, the rest the secondary colour.
+  - The vehicle page (1b) uses the same function.
+- **Footer** (48, pinned): Manage groups · Replace · **+ New train** (green).
+  - "+ New train" lists the company's depots of the type (`GetDepotVehicleType`, `IsTileOwner`); one depot opens directly, several open a dropdown of their names; then the mobile depot window.
+  - It's hidden without a depot (`WID_MTL_SEL_NEW`).
+  - New widgets, appended: `WID_MTL_MANAGE`, `WID_MTL_SEL_NEW`, `WID_MTL_NEW`.
+- **Deviation:** the design's footer has only Manage groups and + New train. "Replace vehicles" (autoreplace) had no other place, so it stays as the middle button. The profit total line is gone (the design doesn't show it).
+- Screenshot: `screenshots/round8/P-vehicle-list.png` (`b11test.sav`).

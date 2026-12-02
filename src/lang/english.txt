@@ -1530,6 +1530,31 @@ STR_MOBILE_TRAIN_ENGINE_LINE                                    :{VELOCITY} · {
 STR_MOBILE_TRAIN_SPENT                                          :{BLACK}Spent {CURRENCY_LONG}
 STR_MOBILE_TRAIN_NEXT_ORDERS                                    :{WHITE}Next: orders {RIGHT_ARROW}
 STR_MOBILE_TRAIN_LIST_TOTAL                                     :{BLACK}Profit this year: {CURRENCY_LONG}
+STR_MOBILE_LIST_THIS_YEAR                                       :this year
+STR_MOBILE_LIST_MANAGE_GROUPS                                   :Manage groups
+STR_MOBILE_LIST_REPLACE                                         :Replace
+STR_MOBILE_LIST_NEW_TRAIN                                       :{WHITE}+ New train
+STR_MOBILE_LIST_NEW_ROAD_VEHICLE                                :{WHITE}+ New road vehicle
+STR_MOBILE_LIST_NEW_SHIP                                        :{WHITE}+ New ship
+STR_MOBILE_LIST_NEW_AIRCRAFT                                    :{WHITE}+ New aircraft
+STR_MOBILE_LIST_NEW_TOOLTIP                                     :{BLACK}Open one of your depots to buy a new vehicle
+STR_MOBILE_VEHICLE_STATUS_SPEED                                 :{RAW_STRING} · {VELOCITY}
+STR_MOBILE_VEHICLE_CRASHED                                      :Crashed
+STR_MOBILE_VEHICLE_BROKEN_DOWN                                  :Broken down
+STR_MOBILE_VEHICLE_STOPPED_IN_DEPOT                             :Stopped in depot
+STR_MOBILE_VEHICLE_NO_POWER                                     :No power on this track
+STR_MOBILE_VEHICLE_UNBUNCHING                                   :Waiting to unbunch
+STR_MOBILE_VEHICLE_WAITING_PATH                                 :Waiting for free path
+STR_MOBILE_VEHICLE_TOO_FAR                                      :Destination too far
+STR_MOBILE_VEHICLE_CANT_REACH                                   :Can't reach {STATION}
+STR_MOBILE_VEHICLE_HEADING_TO_WAYPOINT                          :Heading to {WAYPOINT}
+STR_MOBILE_VEHICLE_CANT_REACH_WAYPOINT                          :Can't reach {WAYPOINT}
+STR_MOBILE_VEHICLE_HEADING_TO_DEPOT                             :Heading to a depot
+STR_MOBILE_VEHICLE_CANT_REACH_DEPOT                             :Can't reach the depot
+STR_MOBILE_VEHICLE_LOADING_AT                                   :Loading at {STATION}
+STR_MOBILE_VEHICLE_LEAVING                                      :Leaving
+STR_MOBILE_VEHICLE_NO_ORDERS                                    :No orders
+STR_MOBILE_TAB_COUNT                                            :{STRING} {COMMA}
 STR_MOBILE_TRAIN_LIST_AT_STATION                                :Trains calling at {STATION}
 STR_MOBILE_TRAIN_LIST_EMPTY                                     :No vehicles yet
 STR_MOBILE_ORDERS_EMPTY                                         :No stops yet
