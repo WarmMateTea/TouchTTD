@@ -1555,6 +1555,7 @@ STR_MOBILE_VEHICLE_LOADING_AT                                   :Loading at {STA
 STR_MOBILE_VEHICLE_LEAVING                                      :Leaving
 STR_MOBILE_VEHICLE_NO_ORDERS                                    :No orders
 STR_MOBILE_TAB_COUNT                                            :{STRING} {COMMA}
+STR_MOBILE_ORDERS_NOW                                           :NOW
 STR_MOBILE_PAGE_BACK                                            :{BLACK}{LEFT_ARROW} {STRING}
 STR_MOBILE_PAGE_BACK_TOOLTIP                                    :{BLACK}Back to the list
 STR_MOBILE_PAGE_FOLLOW                                          :Follow: {STRING}

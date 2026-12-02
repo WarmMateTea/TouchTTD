@@ -737,6 +737,29 @@ PixelColour MobileSkinSelectionColour(PixelColour classic)
 	return PixelColour{TokenIndex({mixed, 255}, &t.inset_text)};
 }
 
+/**
+ * The `select` fill of the skin: the active tool, the chosen tab, the current order's marks.
+ * @param classic The colour without a skin.
+ * @return The colour.
+ */
+PixelColour MobileSkinSelectColour(PixelColour classic)
+{
+	if (!IsMobileSkinned()) return classic;
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	return PixelColour{TokenIndex(t.select_bg, &t.select_text)};
+}
+
+/**
+ * The text and icon colour on a `select` fill.
+ * @param classic The colour without a skin.
+ * @return The colour.
+ */
+PixelColour MobileSkinSelectTextColour(PixelColour classic)
+{
+	if (!IsMobileSkinned()) return classic;
+	return PixelColour{TokenIndex(GetMobileSkin().colours.select_text)};
+}
+
 /** A window starts painting (DrawOverlappedWindow()): no panel of it has been darkened yet. */
 void MobileSkinBeginWindowPaint()
 {

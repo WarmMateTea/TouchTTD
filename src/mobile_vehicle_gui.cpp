@@ -82,7 +82,8 @@
 #include "safeguards.h"
 
 static constexpr int MOBILE_ROW = 48; ///< Height of list rows, in GUI pixels at 1x.
-static constexpr int MOBILE_ORDER_ROW = 48; ///< Height of order rows, in GUI pixels at 1x.
+static constexpr int MOBILE_ORDER_ROW = 52; ///< Height of order rows, in GUI pixels at 1x (round 8 design, 3.3).
+static constexpr int MOBILE_ORDER_GRIP = 28; ///< Width of an order row's grip, which drags the order at once.
 static constexpr int MOBILE_TIMETABLE_ROW = 72; ///< Height of timetable rows: the stop's name, then the travel and wait chips.
 static constexpr int MOBILE_TIMETABLE_CHIP = 40; ///< Height of the travel and wait chips.
 static constexpr int MOBILE_STRIP_HEIGHT = 46; ///< Height of a composition strip (sprites and sell buttons), in GUI pixels at 1x.
@@ -2080,43 +2081,9 @@ struct MobileTrainWindow : Window {
 				break;
 			}
 
-			case WID_MTR_ORDERS: {
-				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
-				if (v->GetNumOrders() == 0) {
-					DrawString(tr.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0), STR_MOBILE_ORDERS_EMPTY, TextColour::Black);
-					break;
-				}
-				int row = ScaleGUITrad(MOBILE_ORDER_ROW);
-				int pos = this->vscroll->GetPosition();
-				int index = 0;
-				for (const Order &o : v->Orders()) {
-					if (index < pos) {
-						index++;
-						continue;
-					}
-					if (tr.top + row - 1 > tr.bottom) break;
-					Rect rr = tr.WithHeight(row);
-					bool current = index == v->cur_implicit_order_index || index == v->cur_real_order_index;
-					if (current) DrawFrameRect(rr, Colours::Grey, FrameFlag::Lowered);
-					/* Dragging: the picked-up order is lit, a line marks where it would go. */
-					if (index == this->drag_order) GfxFillRect(rr, GetColourGradient(Colours::Grey, Shade::Lightest));
-					if (this->drag_target >= 0 && index == this->drag_target && this->drag_target != this->drag_order) {
-						int ly = this->drag_target < this->drag_order ? rr.top : rr.bottom - ScaleGUITrad(2);
-						GfxFillRect(rr.left, ly, rr.right, ly + ScaleGUITrad(2), PC_BLACK);
-					}
-					Rect menu = GetOrderMenuButton(rr);
-					DrawString(menu.left, menu.right, CentreBounds(rr.top, rr.bottom, line), STR_MOBILE_ORDERS_MENU, TextColour::Black, AlignmentH::Centre);
-					Rect num = rr.WithWidth(ScaleGUITrad(32), rtl);
-					DrawString(num.left, num.right, CentreBounds(rr.top, rr.bottom, line), current ? GetString(STR_JUST_RIGHT_ARROW) : GetString(STR_JUST_INT, index + 1), TextColour::Black, AlignmentH::Centre);
-					Rect text = rr.Indent(num.Width(), rtl).Indent(menu.Width(), !rtl);
-					int y = CentreBounds(rr.top, rr.bottom, 2 * line);
-					DrawString(text.left, text.right, y, GetOrderName(o), TextColour::Black);
-					if (o.IsType(OT_GOTO_STATION)) DrawString(text.left, text.right, y + line, GetOrderFlagsText(o), TextColour::Black);
-					tr.top += row;
-					index++;
-				}
+			case WID_MTR_ORDERS:
+				this->DrawOrders(r, v);
 				break;
-			}
 
 			case WID_MTR_STRIP:
 				DrawVehicleStrip(v, r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0), true, &this->cells);
@@ -2239,9 +2206,123 @@ struct MobileTrainWindow : Window {
 		ShowDropDownList(this, std::move(list), -1, WID_MTR_ORDERS);
 	}
 
+	/**
+	 * Draw one order row (round 8 design, 3.3): grip · number badge · name over its options · ⋯; the current order
+	 * has a bar at its start and a NOW chip.
+	 * @param rr The row.
+	 * @param o The order.
+	 * @param index Its position.
+	 * @param current Whether the vehicle is on its way there.
+	 */
+	void DrawOrderRow(const Rect &rr, const Order &o, int index, bool current) const
+	{
+		bool rtl = _current_text_dir == TD_RTL;
+		int line = GetCharacterHeight(FontSize::Normal);
+		int small = GetCharacterHeight(FontSize::Small);
+		PixelColour secondary = IsMobileSkinned() ? PixelColour{static_cast<uint8_t>(to_underlying(MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Grey).colour))} : GetColourGradient(Colours::Grey, Shade::Darkest);
+		if (current) GfxFillRect(rr.WithWidth(ScaleGUITrad(4), rtl), MobileSkinSelectColour(GetColourGradient(Colours::Grey, Shade::Darkest)));
+
+		/* Grip: drags the order at once. */
+		Rect grip = rr.WithWidth(ScaleGUITrad(MOBILE_ORDER_GRIP), rtl);
+		int gs = ScaleGUITrad(14);
+		if (!DrawMobileIconCentred("grip", grip, gs, secondary)) {
+			for (int k = -1; k <= 1; k++) GfxFillRect(grip.left + ScaleGUITrad(8), CentreBounds(rr.top, rr.bottom, 0) + k * ScaleGUITrad(4), grip.right - ScaleGUITrad(8), CentreBounds(rr.top, rr.bottom, 0) + k * ScaleGUITrad(4) + ScaleGUITrad(1), secondary);
+		}
+
+		/* Number badge: a round 18 with the order's number. */
+		int bs = ScaleGUITrad(18);
+		Rect badge = rr.Indent(grip.Width(), rtl).WithWidth(bs, rtl);
+		badge = badge.WithY(CentreBounds(rr.top, rr.bottom, bs), CentreBounds(rr.top, rr.bottom, bs) + bs - 1);
+		int radius = bs / 2;
+		for (int y = 0; y < bs; y++) {
+			double dy = radius - y - 0.5;
+			int half = static_cast<int>(std::lround(std::sqrt(std::max(0.0, radius * radius - dy * dy))));
+			GfxFillRect(badge.left + radius - half, badge.top + y, badge.left + radius + half - 1, badge.top + y, secondary);
+		}
+		DrawString(badge.left, badge.right, CentreBounds(badge.top, badge.bottom, small), GetString(STR_JUST_INT, index + 1), TextColour::White, AlignmentH::Centre, false, FontSize::Small);
+
+		Rect menu = GetOrderMenuButton(rr);
+		DrawString(menu.left, menu.right, CentreBounds(rr.top, rr.bottom, line), STR_MOBILE_ORDERS_MENU, TextColour::Black, AlignmentH::Centre);
+		Rect text = rr.Indent(grip.Width() + bs + ScaleGUITrad(8), rtl).Indent(menu.Width(), !rtl);
+		int y = CentreBounds(rr.top, rr.bottom, 2 * line);
+		std::string name = GetOrderName(o);
+		DrawString(text.left, text.right, y, name, TextColour::Black);
+		if (current) {
+			/* The NOW chip after the name. */
+			int name_width = std::min(GetStringBoundingBox(name).width, static_cast<uint>(text.Width()));
+			std::string now = GetString(STR_MOBILE_ORDERS_NOW);
+			int cw = GetStringBoundingBox(now, FontSize::Small).width + ScaleGUITrad(8);
+			int cx = rtl ? text.right - name_width - ScaleGUITrad(6) - cw : text.left + name_width + ScaleGUITrad(6);
+			Rect chip{cx, y + (line - small) / 2 - ScaleGUITrad(1), cx + cw - 1, y + (line - small) / 2 + small};
+			if (chip.right <= text.right && chip.left >= text.left) {
+				GfxFillRect(chip, MobileSkinSelectColour(GetColourGradient(Colours::Grey, Shade::Darkest)));
+				DrawString(chip.left, chip.right, chip.top + ScaleGUITrad(1), now, TextColour::White, AlignmentH::Centre, false, FontSize::Small);
+			}
+		}
+		if (o.IsType(OT_GOTO_STATION)) DrawString(text.left, text.right, y + line, GetOrderFlagsText(o), ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
+	}
+
+	/**
+	 * Draw the order list. While an order is dragged, the others move aside around an empty slot where it would land,
+	 * and the order follows the finger on top, with a shadow (round 8 design, 3.3).
+	 * @param r The list widget.
+	 * @param v The vehicle.
+	 */
+	void DrawOrders(const Rect &r, const Vehicle *v) const
+	{
+		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
+		if (v->GetNumOrders() == 0) {
+			DrawString(tr.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0), STR_MOBILE_ORDERS_EMPTY, TextColour::Black);
+			return;
+		}
+		int row = ScaleGUITrad(MOBILE_ORDER_ROW);
+		int pos = this->vscroll->GetPosition();
+		int count = v->GetNumOrders();
+		bool dragging = this->drag_order >= 0 && this->drag_target >= 0;
+
+		/* The order shown in each slot: without the dragged one, with a gap at the target. */
+		std::vector<int> slots;
+		for (int i = 0; i < count; i++) {
+			if (dragging && i == this->drag_order) continue;
+			slots.push_back(i);
+		}
+		if (dragging) slots.insert(slots.begin() + std::min<int>(this->drag_target, static_cast<int>(slots.size())), -1);
+
+		std::vector<const Order *> orders;
+		for (const Order &o : v->Orders()) orders.push_back(&o);
+
+		for (int slot = pos; slot < static_cast<int>(slots.size()); slot++) {
+			Rect rr = tr.WithHeight(row).Translate(0, (slot - pos) * row);
+			if (rr.top > r.bottom) break;
+			int index = slots[slot];
+			if (index < 0) {
+				/* Where the order will land: an empty slot with an inset outline. */
+				DrawFrameRect(rr.Shrink(ScaleGUITrad(4)), Colours::Grey, {FrameFlag::Lowered, FrameFlag::BorderOnly});
+				continue;
+			}
+			bool current = index == v->cur_implicit_order_index || index == v->cur_real_order_index;
+			this->DrawOrderRow(rr, *orders[index], index, current);
+			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+		}
+
+		if (dragging) {
+			/* The lifted order under the finger, on top, with a darker 2 px edge for a shadow. */
+			int top = Clamp(this->drag_y - this->drag_grab, r.top - row / 2, r.bottom - row / 2);
+			Rect lifted{tr.left, top, tr.right, top + row - 1};
+			int edge = ScaleGUITrad(2);
+			GfxFillRect(lifted.Translate(edge, edge), GetColourGradient(Colours::Grey, Shade::Darkest));
+			DrawFrameRect(lifted, Colours::Grey, {});
+			bool current = this->drag_order == v->cur_implicit_order_index || this->drag_order == v->cur_real_order_index;
+			this->DrawOrderRow(lifted, *orders[this->drag_order], this->drag_order, current);
+		}
+	}
+
 	VehicleOrderID menu_order = 0; ///< Order whose ⋯ menu is open.
 	int drag_order = -1; ///< Order being moved by a long-press drag; -1 for none.
 	int drag_target = -1; ///< Where it would go.
+	int drag_y = 0; ///< The finger's height in the window while dragging.
+	int drag_grab = 0; ///< Where the finger held the row, from the row's top: the row stays under the finger there.
+	std::chrono::steady_clock::time_point drag_scrolled{}; ///< Last auto-scroll step while dragging near an edge.
 
 	/**
 	 * The order row at a point of the window.
@@ -2256,29 +2337,75 @@ struct MobileTrainWindow : Window {
 		return Clamp(this->vscroll->GetPosition() + row, 0, v->GetNumOrders() - 1);
 	}
 
-	bool OnLongPress(Point pt, WidgetID widget) override
+	/**
+	 * Pick up an order to move it.
+	 * @param pt Where the finger is, in the window.
+	 * @return \c true when an order was picked up.
+	 */
+	bool PickUpOrder(Point pt)
 	{
-		/* Long press an order to pick it up, drag it up or down, lift to drop it (round 4 design, section 4.5). */
-		if (widget != WID_MTR_ORDERS || this->details || this->timetable) return false;
+		if (this->details || this->timetable || this->engine_details) return false;
 		this->drag_order = this->drag_target = this->GetOrderRowAt(pt.y);
 		if (this->drag_order < 0) return false;
+		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MTR_ORDERS);
+		int row_top = nwid->pos_y + WidgetDimensions::scaled.framerect.top + (this->drag_order - this->vscroll->GetPosition()) * ScaleGUITrad(MOBILE_ORDER_ROW);
+		this->drag_grab = pt.y - row_top;
+		this->drag_y = pt.y;
 		this->SetWidgetDirty(WID_MTR_ORDERS);
 		return true;
 	}
 
+	bool OnLongPress(Point pt, WidgetID widget) override
+	{
+		/* Long press an order anywhere on its row to pick it up (round 8 design, 3.3). */
+		if (widget != WID_MTR_ORDERS) return false;
+		return this->PickUpOrder(pt);
+	}
+
+	bool OnDragStart(Point pt, WidgetID widget) override
+	{
+		/* From the grip, a drag moves the order at once. */
+		if (widget != WID_MTR_ORDERS) return false;
+		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MTR_ORDERS);
+		bool rtl = _current_text_dir == TD_RTL;
+		int grip = ScaleGUITrad(MOBILE_ORDER_GRIP) + WidgetDimensions::scaled.framerect.left;
+		bool on_grip = rtl ? pt.x >= nwid->pos_x + static_cast<int>(nwid->current_x) - grip : pt.x < nwid->pos_x + grip;
+		return on_grip && this->PickUpOrder(pt);
+	}
+
+	/** While an order is dragged within 32 of the list's top or bottom, scroll the list a row at a time. */
+	void AutoScrollOrders()
+	{
+		if (this->drag_order < 0) return;
+		auto now = std::chrono::steady_clock::now();
+		if (now - this->drag_scrolled < std::chrono::milliseconds(180)) return;
+		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MTR_ORDERS);
+		int edge = ScaleGUITrad(32);
+		int step = 0;
+		if (this->drag_y < nwid->pos_y + edge) step = -1;
+		if (this->drag_y > nwid->pos_y + static_cast<int>(nwid->current_y) - edge) step = 1;
+		if (step == 0 || !this->vscroll->UpdatePosition(step)) return;
+		this->drag_scrolled = now;
+		this->drag_target = this->GetOrderRowAt(this->drag_y);
+		this->SetWidgetDirty(WID_MTR_ORDERS);
+	}
+
 	void OnLongPressMove(Point pt) override
 	{
+		this->drag_y = pt.y;
 		int target = this->GetOrderRowAt(pt.y);
-		if (target != this->drag_target) {
-			this->drag_target = target;
-			this->SetWidgetDirty(WID_MTR_ORDERS);
-		}
+		if (target != this->drag_target) this->drag_target = target;
+		this->AutoScrollOrders();
+		this->SetWidgetDirty(WID_MTR_ORDERS);
 	}
 
 	void OnLongPressEnd(Point pt, bool cancelled) override
 	{
 		const Vehicle *v = this->GetTrain();
-		if (!cancelled && v != nullptr && this->drag_order >= 0) {
+		/* Lifting outside the list cancels. */
+		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MTR_ORDERS);
+		bool inside = nwid != nullptr && nwid->GetCurrentRect().Contains(pt);
+		if (!cancelled && inside && v != nullptr && this->drag_order >= 0) {
 			int target = this->GetOrderRowAt(pt.y);
 			if (target >= 0 && target != this->drag_order) {
 				Command<Commands::MoveOrder>::Post(STR_ERROR_CAN_T_MOVE_THIS_ORDER, v->tile, v->index, this->drag_order, target);
@@ -2642,6 +2769,11 @@ struct MobileTrainWindow : Window {
 			return;
 		}
 		this->UpdateState();
+	}};
+
+	/** Keep auto-scrolling while a dragged order is held still near the list's edge. */
+	const IntervalTimer<TimerWindow> drag_scroll = {std::chrono::milliseconds(60), [this](auto) {
+		this->AutoScrollOrders();
 	}};
 };
 

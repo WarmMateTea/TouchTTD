@@ -724,6 +724,15 @@ public:
 	virtual bool OnLongPress([[maybe_unused]] Point pt, [[maybe_unused]] WidgetID widget) { return false; }
 
 	/**
+	 * Touch screens: a one-finger drag starts on a widget. The window may pick something up at once, as with a long
+	 * press (e.g. an order dragged by its grip).
+	 * @param pt The point inside the window where the finger went down.
+	 * @param widget The widget under it.
+	 * @return True when the window took the drag; it then gets #OnLongPressMove and #OnLongPressEnd.
+	 */
+	virtual bool OnDragStart([[maybe_unused]] Point pt, [[maybe_unused]] WidgetID widget) { return false; }
+
+	/**
 	 * Touch screens: the finger of a long press taken by #OnLongPress moved.
 	 * @param pt The point inside the window.
 	 */
