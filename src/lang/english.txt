@@ -1555,6 +1555,14 @@ STR_MOBILE_VEHICLE_LOADING_AT                                   :Loading at {STA
 STR_MOBILE_VEHICLE_LEAVING                                      :Leaving
 STR_MOBILE_VEHICLE_NO_ORDERS                                    :No orders
 STR_MOBILE_TAB_COUNT                                            :{STRING} {COMMA}
+STR_MOBILE_CARD_STOPS                                           :{COMMA} stop{P "" s}
+STR_MOBILE_CARD_TIMETABLE_NOT_SET                               :not set
+STR_MOBILE_CARD_TIMETABLE_ON_TIME                               :on time
+STR_MOBILE_CARD_TIMETABLE_LATE                                  :{COMMA} day{P "" s} late
+STR_MOBILE_CARD_TIMETABLE_EARLY                                 :{COMMA} day{P "" s} early
+STR_MOBILE_CARD_DETAILS                                         :Details
+STR_MOBILE_CARD_DETAILS_VALUE                                   :{COMMA}% · {COMMA} yr{P "" s}
+STR_MOBILE_CARD_TOOLTIP                                         :{BLACK}Tap a summary, or drag up, for the full page
 STR_MOBILE_ORDERS_NOW                                           :NOW
 STR_MOBILE_PAGE_BACK                                            :{BLACK}{LEFT_ARROW} {STRING}
 STR_MOBILE_PAGE_BACK_TOOLTIP                                    :{BLACK}Back to the list

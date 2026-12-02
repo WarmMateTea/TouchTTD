@@ -10,7 +10,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 
 | # | Item | State |
 |---|---|---|
-| 1 | Vehicle window: list, page, card, orders drag (§3) | 1a list (part B), 1b page (part C), 1c orders (part D) built; 1d card next |
+| 1 | Vehicle window: list, page, card, orders drag (§3) | Built (parts B–E); drags and the card's swipe to verify on the phone |
 | 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Not started |
 | 3 | Second-tap laying (§1.3) | Not started |
 | 4 | "Tap the map to close panels" (§2) | Not started |
@@ -116,3 +116,24 @@ The order is changed on purpose: the vehicle page (grip, rename), the labelled t
   - **Lifting outside the list cancels.** Lifting on the list moves the order (`MoveOrder`).
 - No buttons for moving orders, as designed.
 - Screenshot (rows): `screenshots/round8/P-order-rows.png`. The drag is touch-only: to verify on the phone.
+
+---
+
+## Part E: the card (§3.4, batch 1d)
+
+- **A map tap** on a vehicle (`HandleViewportClicked`, `viewport.cpp`) calls `ShowMobileVehicleFromMap()` in the mobile layout.
+  - In portrait without a hub open, it opens the vehicle window as a **card** (`MobileTrainWindow::card`): header and summary block as on the page, then three summary buttons (`WID_MTR_CARD`): Orders "3 stops", Timetable "not set / on time / n days late / early" (`lateness_counter`), Details "90% · 0 yrs". Below them, a grabber.
+  - The tabs are hidden (`WID_MTR_SEL_TABS`), there is no footer, and the sheet is only as tall as the card (`GetSheetSlot`: `IsMobileVehicleCard`).
+  - **Follow is on** when the card opens (the viewport's `follow_vehicle`).
+  - In landscape, with a hub open, or when the vehicle's window is already open, it shows the full page as before.
+- **Opening the full page:** a summary button opens the page on that tab (Details → Overview), full height (`SetMobileSheetFull(true)`). Dragging the card up 24 px does the same (Overview): a one-finger drag on the card is taken with `OnDragStart`.
+- **Opened from the list**, a vehicle goes straight to the page (unchanged).
+- **Bugs found and fixed while testing:**
+  - **Crash** when Follow was turned off on the mobile page: `ViewportData::CancelFollow` raised the desktop vehicle window's `WID_VV_LOCATION`, which the mobile window doesn't have (`GetWidget` assert). In the mobile layout it now just redraws the window.
+  - **The page stayed card-sized** after leaving the card. A selection's resize step is the one all its planes share, and the card panel had resize 0, so the window's `resize.step_height` was 0 and `FitWindowTo` couldn't grow it. The card panel is now resizable like the other planes; the card's sheet height still comes from its smallest size.
+- **Test aid:** the console command `mobile_vehicle_card <id>` opens a primary vehicle as a map tap does (`console_cmds.cpp`). Hitting a moving vehicle with a scripted tap was unreliable headless. In `b11test.sav` the train is one of ids 0–5; trying them all opens it.
+- Screenshot: `screenshots/round8/P-vehicle-card-then-page.png` (card, then Orders after tapping its summary).
+
+### Tips
+
+- `run_headless.sh` loses stderr (its log stays empty, even for Critical debug lines). For a quick value, append to a file in the scratchpad from the code under test (`fopen` needs `#undef fopen` after `safeguards.h`), and remove it before committing.

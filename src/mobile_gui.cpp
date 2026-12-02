@@ -23,6 +23,7 @@
 #include "mobile_company_gui.h"
 #include "mobile_network_gui.h"
 #include "mobile_skin.h"
+#include "mobile_vehicle_gui.h"
 #include "group.h"
 #include "mobile_icons.h"
 #include "gui.h"
@@ -542,6 +543,10 @@ static Rect GetSheetSlot()
 	 * (round 6 design §1.7). Lists keep the half sheet: their smallest height is a few rows. */
 	if (const Window *content = GetSheetContent(); content != nullptr && !_sheet.full && FindWindowById(WindowClass::MobileHubTabs, 0) == nullptr && IsSheetPicker(content->window_class)) {
 		height = std::min(height, static_cast<int>(content->nested_root->smallest_y));
+	}
+	/* A vehicle's card is a short sheet that leaves the map visible (round 8 design, 3.4). */
+	if (const Window *content = GetSheetContent(); content != nullptr && IsMobileVehicleCard(content)) {
+		height = std::min(full_height, static_cast<int>(content->nested_root->smallest_y));
 	}
 	return {safe.left, bottom - height, safe.right, bottom - 1};
 }
@@ -2308,6 +2313,15 @@ Rect DrawMobileStatusWarning(const Rect &tr, const Rect &r)
 bool IsMobileSheetOverlay(const Window *w)
 {
 	return w != nullptr && GetSheetOverlay() == w;
+}
+
+/**
+ * Make the portrait sheet full height or half height (a vehicle's card opens its page full height).
+ * @param full Full height.
+ */
+void SetMobileSheetFull(bool full)
+{
+	_sheet.full = full;
 }
 
 /** Close the sheet with whatever it shows (a page's ✕, round 8 design, 3.2). */

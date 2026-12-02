@@ -53,6 +53,9 @@
 
 #include "table/strings.h"
 
+#include "mobile_vehicle_gui.h"
+#include "vehicle_base.h"
+#include "mobile_gui.h"
 #include "safeguards.h"
 
 /* scriptfile handling */
@@ -257,6 +260,26 @@ static bool ConResetEngines(std::span<std::string_view> argv)
 	}
 
 	StartupEngines();
+	return true;
+}
+
+/**
+ * Mobile layout: open a vehicle as if it was tapped on the map (its card in portrait). For headless tests.
+ * @copydoc IConsoleCmdProc
+ */
+static bool ConMobileVehicleCard(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Mobile layout: open a vehicle as a map tap does. Usage: 'mobile_vehicle_card <vehicle id>'.");
+		return true;
+	}
+	auto id = ParseInteger(argv[1]);
+	const Vehicle *v = id.has_value() ? Vehicle::GetIfValid(*id) : nullptr;
+	if (v == nullptr || !v->IsPrimaryVehicle() || !IsMobileLayout()) {
+		IConsolePrint(CC_ERROR, "No such vehicle (give the id of a train, road vehicle, ship or aircraft), or the mobile layout is off.");
+		return true;
+	}
+	ShowMobileVehicleFromMap(v);
 	return true;
 }
 
@@ -2982,6 +3005,7 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("reset_enginepool",        ConResetEnginePool,  ConHookNoNetwork);
 	IConsole::CmdRegister("return",                  ConReturn);
 	IConsole::CmdRegister("screenshot",              ConScreenShot);
+	IConsole::CmdRegister("mobile_vehicle_card",     ConMobileVehicleCard);
 	IConsole::CmdRegister("script",                  ConScript);
 	IConsole::CmdRegister("zoomto",                  ConZoomToLevel);
 	IConsole::CmdRegister("scrollto",                ConScrollToTile);

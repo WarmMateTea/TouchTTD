@@ -79,6 +79,7 @@
 
 #include "spritecache.h"
 
+#include "debug.h"
 #include "safeguards.h"
 
 static constexpr int MOBILE_ROW = 48; ///< Height of list rows, in GUI pixels at 1x.
@@ -1335,6 +1336,8 @@ struct MobileTrainWindow : Window {
 	bool details = true; ///< Showing the Overview tab (round 8 design, 3.2; the round 5 Details tab became part of it).
 	bool engine_details = false; ///< Overview's "Engine details" page: the composition and a block per vehicle.
 	bool cells_open = false; ///< Overview's Vehicles row shows the vehicle cells.
+	bool card = false; ///< The short card a map tap opens in portrait (round 8 design, 3.4); the full page otherwise.
+	int card_drag_y = -1; ///< Where a drag on the card started, to open the full page when it goes up.
 	Scrollbar *overview_scroll = nullptr;
 	bool timetable = false; ///< Showing the Timetable tab.
 	VehicleOrderID timetable_order = 0; ///< Order whose travel or wait time is being typed.
@@ -1389,9 +1392,11 @@ struct MobileTrainWindow : Window {
 		};
 		bool stopped = v->vehstatus.Test(VehState::Stopped);
 		set_plane(WID_MTR_SEL_START, stopped ? 0 : 1);
-		set_plane(WID_MTR_SEL_CONTENT, this->engine_details ? 3 : (this->details ? 1 : (this->timetable ? 2 : 0)));
+		set_plane(WID_MTR_SEL_CONTENT, this->card ? 4 : (this->engine_details ? 3 : (this->details ? 1 : (this->timetable ? 2 : 0))));
 		/* A footer per tab, pinned above the dock (round 8 design, 3.2): Orders, Timetable; Overview has none. */
-		set_plane(WID_MTR_SEL_FOOTER, this->details ? SZSP_HORIZONTAL : (this->timetable ? 1 : 0));
+		set_plane(WID_MTR_SEL_FOOTER, (this->card || this->details) ? SZSP_HORIZONTAL : (this->timetable ? 1 : 0));
+		/* The card shows summaries instead of the tabs. */
+		set_plane(WID_MTR_SEL_TABS, this->card ? SZSP_HORIZONTAL : 0);
 		set_plane(WID_MTR_SEL_CHIPS, this->adding && !this->details && !this->timetable && !this->chips.empty() ? 0 : SZSP_HORIZONTAL);
 		/* The suggestions panel is as tall as its rows. */
 		if (this->shown_chips != this->chips.size()) {
@@ -1554,6 +1559,10 @@ struct MobileTrainWindow : Window {
 				fill.height = resize.height = 1;
 				size.height = 2 * ScaleGUITrad(52);
 				break;
+			case WID_MTR_CARD:
+				/* Three summary buttons (56) and the grabber. */
+				size.height = ScaleGUITrad(4 + 56 + 20);
+				break;
 			case WID_MTR_CHIP_FIRST:
 				size.height = static_cast<uint>(std::max<size_t>(1, this->chips.size())) * ScaleGUITrad(32);
 				break;
@@ -1580,6 +1589,84 @@ struct MobileTrainWindow : Window {
 		this->timetable_scroll->SetCapacity(GetRowCapacity(this, WID_MTR_TIMETABLE, ScaleGUITrad(MOBILE_TIMETABLE_ROW)));
 		this->details_scroll->SetCapacityFromWidget(this, WID_MTR_DETAILS);
 		this->overview_scroll->SetCapacityFromWidget(this, WID_MTR_OVERVIEW);
+	}
+
+	/** The card's summary buttons, in order. */
+	enum CardButton : uint8_t { CARD_ORDERS, CARD_TIMETABLE, CARD_DETAILS, CARD_END };
+
+	/**
+	 * Where a summary button of the card is.
+	 * @param r The card widget.
+	 * @param button The button.
+	 * @return Its rectangle.
+	 */
+	static Rect GetCardButton(const Rect &r, CardButton button)
+	{
+		Rect row = r.Shrink(ScaleGUITrad(4), ScaleGUITrad(4), ScaleGUITrad(4), 0).WithHeight(ScaleGUITrad(56));
+		int gap = ScaleGUITrad(4);
+		int w = (row.Width() - 2 * gap) / 3;
+		int i = _current_text_dir == TD_RTL ? 2 - button : button;
+		return row.WithX(row.left + i * (w + gap), row.left + i * (w + gap) + w - 1);
+	}
+
+	/**
+	 * The timetable's state in a few words: not set, on time, or late / early.
+	 * @param v The vehicle.
+	 * @return The text.
+	 */
+	static std::string GetTimetableSummary(const Vehicle *v)
+	{
+		if (!v->vehicle_flags.Test(VehicleFlag::TimetableStarted)) return GetString(STR_MOBILE_CARD_TIMETABLE_NOT_SET);
+		int days = v->lateness_counter / Ticks::DAY_TICKS;
+		if (days > 0) return GetString(STR_MOBILE_CARD_TIMETABLE_LATE, days);
+		if (days < 0) return GetString(STR_MOBILE_CARD_TIMETABLE_EARLY, -days);
+		return GetString(STR_MOBILE_CARD_TIMETABLE_ON_TIME);
+	}
+
+	/**
+	 * Draw the card: Orders "3 stops", Timetable "on time", Details "75 % · 0 yrs", then the grabber.
+	 * @param r The card widget.
+	 * @param v The vehicle.
+	 */
+	void DrawCard(const Rect &r, const Vehicle *v) const
+	{
+		int line = GetCharacterHeight(FontSize::Normal);
+		for (int b = 0; b < CARD_END; b++) {
+			Rect br = GetCardButton(r, static_cast<CardButton>(b));
+			DrawFrameRect(br, Colours::Grey, {});
+			StringID title;
+			std::string value;
+			switch (b) {
+				case CARD_ORDERS: title = STR_MOBILE_TRAIN_TAB_ORDERS; value = GetString(STR_MOBILE_CARD_STOPS, v->GetNumManualOrders()); break;
+				case CARD_TIMETABLE: title = STR_MOBILE_TRAIN_TAB_TIMETABLE; value = GetTimetableSummary(v); break;
+				default: title = STR_MOBILE_CARD_DETAILS; value = GetString(STR_MOBILE_CARD_DETAILS_VALUE, ToPercent16(v->reliability), TimerGameCalendar::DateToYear(v->age)); break;
+			}
+			int y = CentreBounds(br.top, br.bottom, 2 * line);
+			DrawString(br.left, br.right, y, title, TextColour::Black, AlignmentH::Centre);
+			DrawString(br.left, br.right, y + line, value, ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade}, AlignmentH::Centre);
+		}
+		/* The grabber: drag it up for the full page. */
+		int gw = ScaleGUITrad(36);
+		int gh = ScaleGUITrad(4);
+		int gy = r.bottom - ScaleGUITrad(10);
+		GfxFillRect(CentreBounds(r.left, r.right + 1, gw), gy, CentreBounds(r.left, r.right + 1, gw) + gw - 1, gy + gh - 1, GetColourGradient(Colours::Grey, Shade::Dark));
+	}
+
+	/**
+	 * Leave the card for the full page, on a tab.
+	 * @param button The summary button that was tapped; CARD_END for Overview.
+	 */
+	void OpenFullPage(CardButton button)
+	{
+		this->card = false;
+		this->engine_details = false;
+		this->details = button == CARD_DETAILS || button == CARD_END;
+		this->timetable = button == CARD_TIMETABLE;
+		SetMobileSheetFull(true);
+		this->UpdateState();
+		/* The card was resized as a short window: lay the page out again, then the sheet fits it to the full slot. */
+		this->ReInit();
+		RelocateMobileWindows();
 	}
 
 	/** @return Whether the main map follows this vehicle. */
@@ -2062,6 +2149,10 @@ struct MobileTrainWindow : Window {
 				this->DrawOverview(r, v);
 				break;
 
+			case WID_MTR_CARD:
+				this->DrawCard(r, v);
+				break;
+
 			case WID_MTR_STATUS: {
 				/* The summary block (round 8 design, 3.2): the vehicle's sprites, its state, then speed and profits. */
 				Rect tr = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), ScaleGUITrad(4));
@@ -2364,6 +2455,11 @@ struct MobileTrainWindow : Window {
 
 	bool OnDragStart(Point pt, WidgetID widget) override
 	{
+		/* Dragging the card up opens the full page (round 8 design, 3.4). */
+		if (widget == WID_MTR_CARD && this->card) {
+			this->card_drag_y = pt.y;
+			return true;
+		}
 		/* From the grip, a drag moves the order at once. */
 		if (widget != WID_MTR_ORDERS) return false;
 		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MTR_ORDERS);
@@ -2392,6 +2488,13 @@ struct MobileTrainWindow : Window {
 
 	void OnLongPressMove(Point pt) override
 	{
+		if (this->card_drag_y >= 0) {
+			if (this->card_drag_y - pt.y > ScaleGUITrad(24)) {
+				this->card_drag_y = -1;
+				this->OpenFullPage(CARD_END);
+			}
+			return;
+		}
 		this->drag_y = pt.y;
 		int target = this->GetOrderRowAt(pt.y);
 		if (target != this->drag_target) this->drag_target = target;
@@ -2401,6 +2504,7 @@ struct MobileTrainWindow : Window {
 
 	void OnLongPressEnd(Point pt, bool cancelled) override
 	{
+		this->card_drag_y = -1;
 		const Vehicle *v = this->GetTrain();
 		/* Lifting outside the list cancels. */
 		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MTR_ORDERS);
@@ -2632,6 +2736,14 @@ struct MobileTrainWindow : Window {
 			case WID_MTR_OVERVIEW:
 				this->OnOverviewClick(pt, v);
 				break;
+			case WID_MTR_CARD: {
+				/* A summary button opens the full page on its tab. */
+				Rect r = this->GetWidget<NWidgetBase>(WID_MTR_CARD)->GetCurrentRect();
+				for (int b = 0; b < CARD_END; b++) {
+					if (GetCardButton(r, static_cast<CardButton>(b)).Contains(pt)) this->OpenFullPage(static_cast<CardButton>(b));
+				}
+				break;
+			}
 			case WID_MTR_DETAILS_BACK:
 				this->engine_details = false;
 				this->UpdateState();
@@ -2798,11 +2910,13 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_train_widgets
 			EndContainer(),
 		EndContainer(),
 	EndContainer(),
-	/* Tabs: Overview · Orders · Timetable. */
-	NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
-		NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_DETAILS), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_PAGE_TAB_OVERVIEW),
-		NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_ORDERS), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_TAB_ORDERS),
-		NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_TIMETABLE), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_TAB_TIMETABLE),
+	/* Tabs: Overview · Orders · Timetable (hidden on the card). */
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MTR_SEL_TABS),
+		NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_DETAILS), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_PAGE_TAB_OVERVIEW),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_ORDERS), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_TAB_ORDERS),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_TIMETABLE), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_TAB_TIMETABLE),
+		EndContainer(),
 	EndContainer(),
 	/* One scroll area per tab. */
 	NWidget(NWID_SELECTION, Colours::Invalid, WID_MTR_SEL_CONTENT),
@@ -2837,6 +2951,10 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_train_widgets
 				NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MTR_DETAILS_SCROLL),
 			EndContainer(),
 		EndContainer(),
+		/* The card (portrait, from a map tap): summaries of Orders, Timetable and Details, and the grabber. */
+		/* Resizable like the other planes: a selection's resize step is the one all its planes share (a 0 here made the
+		 * page unable to grow when it left the card). The card's sheet is only as tall as its smallest size anyway. */
+		NWidget(WWT_PANEL, Colours::Grey, WID_MTR_CARD), SetFill(1, 1), SetResize(1, 1), SetToolTip(STR_MOBILE_CARD_TOOLTIP), EndContainer(),
 	EndContainer(),
 	/* The footer of the tab, pinned above the dock: Orders [+ Add stops · Skip to...], Timetable [Autofill · Start · More]. */
 	NWidget(NWID_SELECTION, Colours::Invalid, WID_MTR_SEL_FOOTER),
@@ -2862,6 +2980,43 @@ static WindowDesc _mobile_train_desc(
 	{},
 	_nested_mobile_train_widgets
 );
+
+/**
+ * A vehicle tapped on the map (round 8 design, 3.4): in portrait without a hub open, the short card, with the map
+ * following the vehicle; otherwise the full page.
+ * @param v The vehicle.
+ */
+/**
+ * Is a window a vehicle's card (round 8 design, 3.4)? The sheet is then only as tall as the card.
+ * @param w The window.
+ * @return \c true for a card.
+ */
+bool IsMobileVehicleCard(const Window *w)
+{
+	const MobileTrainWindow *tw = dynamic_cast<const MobileTrainWindow *>(w);
+	return tw != nullptr && tw->card;
+}
+
+void ShowMobileVehicleFromMap(const Vehicle *v)
+{
+	if (v == nullptr) return;
+	v = v->First();
+	if (IsMobileLandscapeLayout() || FindWindowById(WindowClass::MobileHubTabs, 0) != nullptr || FindWindowById(WindowClass::VehicleView, v->index) != nullptr) {
+		ShowMobileTrainWindow(v);
+		return;
+	}
+	MobileTrainWindow *w = new MobileTrainWindow(_mobile_train_desc, v);
+	w->card = true;
+	w->UpdateState();
+	SetMobileSheetFull(false);
+	MobileShowInfoWindow(w);
+	/* Follow is on when the card opens from the map. */
+	if (Window *main = GetMainWindow(); main != nullptr && main->viewport != nullptr) {
+		ScrollMainWindowTo(v->x_pos, v->y_pos, v->z_pos);
+		main->viewport->follow_vehicle = v->index;
+	}
+	w->UpdateState();
+}
 
 /**
  * Show a train's window in the sheet slot.

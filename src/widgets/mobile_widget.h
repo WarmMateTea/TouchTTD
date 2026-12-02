@@ -158,6 +158,8 @@ enum MobileTrainWidgets : WidgetID {
 	WID_MTR_SEL_FOOTER, ///< Selection of the footer of the tab shown.
 	WID_MTR_SKIP, ///< Orders footer: skip to an order.
 	WID_MTR_DETAILS_BACK, ///< Engine details: back to Overview.
+	WID_MTR_SEL_TABS, ///< Selection hiding the tabs on the card.
+	WID_MTR_CARD, ///< The card: Orders, Timetable and Details summaries, and the grabber.
 };
 
 /** Widgets of the mobile train list (#MobileTrainListWindow). */
