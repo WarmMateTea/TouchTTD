@@ -23,6 +23,7 @@
 #include "mobile_company_gui.h"
 #include "mobile_network_gui.h"
 #include "mobile_skin.h"
+#include "group.h"
 #include "mobile_icons.h"
 #include "gui.h"
 #include "window_gui.h"
@@ -803,6 +804,18 @@ struct MobileHubTabsWindow : Window {
 		_last_hub_tab[to_underlying(this->hub)] = index;
 		OpenSheetContent(info.tabs[index].content, info.tabs[index].open, info.tabs[index].matches);
 		this->SetDirty();
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		/* The Vehicles hub's tabs count the company's vehicles: "Trains 3" (round 8 design, 3.1). */
+		if (this->hub == MobileHub::Vehicles && widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_FIRST + 3) {
+			if (const Company *c = Company::GetIfValid(_local_company); c != nullptr) {
+				VehicleType type = static_cast<VehicleType>(widget - WID_MHUB_TAB_FIRST);
+				return GetString(STR_MOBILE_TAB_COUNT, stringid, c->group_all[type].num_vehicle);
+			}
+		}
+		return this->Window::GetWidgetString(widget, stringid);
 	}
 
 	/** Reflect the content being closed by its own close box. */

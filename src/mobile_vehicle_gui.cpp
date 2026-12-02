@@ -52,6 +52,8 @@
 #include "date_gui.h"
 #include "timer/timer_game_tick.h"
 #include "group.h"
+#include "depot_base.h"
+#include "mobile_skin.h"
 #include "group_cmd.h"
 #include "autoreplace_func.h"
 #include "autoreplace_cmd.h"
@@ -2692,6 +2694,64 @@ void ShowMobileAutoreplace(VehicleType type, GroupID group)
 /* --- Train list --- */
 
 /** The company's trains, or those calling at a station: name and state, profit, and a row opens the train. */
+/** A vehicle's state in a line (round 8 design, 3.1 and 3.2): what it does, and whether that is a problem. */
+struct MobileVehicleStatus {
+	std::string text; ///< "Heading to Lufield Valley", "Loading at ...", "Stopped in depot", ...
+	bool moving = false; ///< It's on its way: its speed is worth showing.
+	bool bad = false; ///< Stopped, broken down, lost, ...: drawn in the negative colour.
+};
+
+/**
+ * The state of a vehicle, as the desktop vehicle window's status bar tells it, in the mobile layout's words.
+ * @param v The vehicle (the front of a train).
+ * @return The state.
+ */
+static MobileVehicleStatus GetMobileVehicleStatus(const Vehicle *v)
+{
+	if (v->vehstatus.Test(VehState::Crashed)) return {GetString(STR_MOBILE_VEHICLE_CRASHED), false, true};
+	if (v->type != VehicleType::Aircraft && v->breakdown_ctr == 1) return {GetString(STR_MOBILE_VEHICLE_BROKEN_DOWN), false, true};
+	if (v->vehstatus.Test(VehState::Stopped)) {
+		if (v->IsStoppedInDepot()) return {GetString(STR_MOBILE_VEHICLE_STOPPED_IN_DEPOT), false, true};
+		if (v->type == VehicleType::Train && Train::From(v)->gcache.cached_power == 0) return {GetString(STR_MOBILE_VEHICLE_NO_POWER), false, true};
+		return {GetString(v->GetNumManualOrders() == 0 ? STR_MOBILE_TRAIN_STOPPED_NO_ORDERS : STR_MOBILE_TRAIN_STOPPED), false, true};
+	}
+	if (v->IsInDepot() && v->IsWaitingForUnbunching()) return {GetString(STR_MOBILE_VEHICLE_UNBUNCHING), false, false};
+	if (v->type == VehicleType::Train && Train::From(v)->flags.Test(VehicleRailFlag::Stuck) && !v->current_order.IsType(OT_LOADING)) return {GetString(STR_MOBILE_VEHICLE_WAITING_PATH), false, true};
+	if (v->type == VehicleType::Aircraft && Aircraft::From(v)->flags.Test(VehicleAirFlag::DestinationTooFar) && !v->current_order.IsType(OT_LOADING)) return {GetString(STR_MOBILE_VEHICLE_TOO_FAR), false, true};
+
+	bool lost = v->vehicle_flags.Test(VehicleFlag::PathfinderLost);
+	switch (v->current_order.GetType()) {
+		case OT_GOTO_STATION:
+			return {GetString(lost ? STR_MOBILE_VEHICLE_CANT_REACH : STR_MOBILE_TRAIN_HEADING_TO, v->current_order.GetDestination()), true, lost};
+		case OT_GOTO_WAYPOINT:
+			return {GetString(lost ? STR_MOBILE_VEHICLE_CANT_REACH_WAYPOINT : STR_MOBILE_VEHICLE_HEADING_TO_WAYPOINT, v->current_order.GetDestination()), true, lost};
+		case OT_GOTO_DEPOT:
+			return {GetString(lost ? STR_MOBILE_VEHICLE_CANT_REACH_DEPOT : STR_MOBILE_VEHICLE_HEADING_TO_DEPOT), true, lost};
+		case OT_LOADING:
+			return {GetString(STR_MOBILE_VEHICLE_LOADING_AT, v->last_station_visited), false, false};
+		case OT_LEAVESTATION:
+			if (v->type != VehicleType::Aircraft) return {GetString(STR_MOBILE_VEHICLE_LEAVING), true, false};
+			[[fallthrough]];
+		default:
+			if (v->GetNumManualOrders() == 0) return {GetString(STR_MOBILE_VEHICLE_NO_ORDERS), true, false};
+			return {GetString(STR_MOBILE_TRAIN_RUNNING), true, false};
+	}
+}
+
+/**
+ * A vehicle's state with its speed while it moves: "Heading to Lufield Valley · 58 km/h".
+ * @param v The vehicle.
+ * @param[out] bad Whether the state is a problem.
+ * @return The line.
+ */
+static std::string GetMobileVehicleStatusLine(const Vehicle *v, bool &bad)
+{
+	MobileVehicleStatus status = GetMobileVehicleStatus(v);
+	bad = status.bad;
+	if (!status.moving) return status.text;
+	return GetString(STR_MOBILE_VEHICLE_STATUS_SPEED, status.text, PackVelocity(v->GetDisplaySpeed(), v->type));
+}
+
 struct MobileTrainListWindow : Window {
 	StationID station; ///< Only trains calling here, or invalid for all.
 	VehicleType type; ///< The vehicles listed.
@@ -2701,6 +2761,19 @@ struct MobileTrainListWindow : Window {
 	Scrollbar *vscroll = nullptr;
 
 	static inline const StringID sort_names[] = {STR_SORT_BY_NAME, STR_SORT_BY_PROFIT_THIS_YEAR, STR_SORT_BY_PROFIT_LAST_YEAR, STR_SORT_BY_AGE, STR_SORT_BY_RELIABILITY};
+	static constexpr int LIST_ROW = 56; ///< Height of a vehicle row (round 8 design, 3.1).
+	std::vector<const Depot *> depots; ///< The company's depots of this type, for "+ New train".
+
+	/** Find the company's depots of this type, and hide "+ New train" without any. */
+	void BuildDepots()
+	{
+		this->depots.clear();
+		for (const Depot *d : Depot::Iterate()) {
+			if (GetDepotVehicleType(d->xy) == this->type && IsTileOwner(d->xy, _local_company)) this->depots.push_back(d);
+		}
+		NWidgetStacked *sel = this->GetWidget<NWidgetStacked>(WID_MTL_SEL_NEW);
+		if (sel != nullptr && sel->SetDisplayedPlane(this->depots.empty() ? SZSP_HORIZONTAL : 0)) this->ReInit();
+	}
 
 	MobileTrainListWindow(WindowDesc &desc, WindowNumber number, StationID station, VehicleType type) : Window(desc), station(station), type(type)
 	{
@@ -2711,6 +2784,7 @@ struct MobileTrainListWindow : Window {
 		this->FinishInitNested(number);
 		this->owner = _local_company;
 		this->BuildList();
+		this->BuildDepots();
 	}
 
 	/**
@@ -2750,7 +2824,7 @@ struct MobileTrainListWindow : Window {
 		switch (widget) {
 			case WID_MTL_LIST:
 				fill.height = resize.height = 1;
-				size.height = 2 * ScaleGUITrad(MOBILE_ROW);
+				size.height = 2 * ScaleGUITrad(LIST_ROW);
 				break;
 			case WID_MTL_TITLE:
 			case WID_MTL_TOTAL:
@@ -2761,12 +2835,13 @@ struct MobileTrainListWindow : Window {
 
 	void OnResize() override
 	{
-		this->vscroll->SetCapacity(GetRowCapacity(this, WID_MTL_LIST, ScaleGUITrad(MOBILE_ROW)));
+		this->vscroll->SetCapacity(GetRowCapacity(this, WID_MTL_LIST, ScaleGUITrad(LIST_ROW)));
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
 	{
 		switch (widget) {
+			case WID_MTL_NEW: return GetString(STR_MOBILE_LIST_NEW_TRAIN + to_underlying(this->type));
 			case WID_MTL_SORT: return GetString(sort_names[this->sort]);
 			case WID_MTL_GROUP:
 				if (this->group == ALL_GROUP) return GetString(STR_MOBILE_GROUP_ALL);
@@ -2794,38 +2869,35 @@ struct MobileTrainListWindow : Window {
 			DrawString(tr.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0), STR_MOBILE_TRAIN_LIST_EMPTY, TextColour::Black);
 			return;
 		}
+		/* Round 8 design, 3.1: the vehicle's sprites, the name over its state; profit this year at the end. */
 		bool rtl = _current_text_dir == TD_RTL;
-		int row = ScaleGUITrad(MOBILE_ROW);
+		int row = ScaleGUITrad(LIST_ROW);
 		int line = GetCharacterHeight(FontSize::Normal);
+		int small = GetCharacterHeight(FontSize::Small);
 		auto [first, last] = this->vscroll->GetVisibleRangeIterators(this->trains);
 		for (auto it = first; it != last; ++it) {
 			const Vehicle *t = *it;
 			Rect rr = tr.WithHeight(row);
-			Rect arrow = rr.WithWidth(ScaleGUITrad(32), !rtl);
-			DrawString(arrow.left, arrow.right, CentreBounds(rr.top, rr.bottom, line), STR_JUST_RIGHT_ARROW, TextColour::Black, AlignmentH::Centre);
-			Rect content = rr.Indent(arrow.Width(), !rtl).Indent(ScaleGUITrad(MOBILE_TEXT_INSET), rtl);
+			Rect content = rr.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
 
 			Money profit = t->GetDisplayProfitThisYear();
 			std::string money = GetString(STR_JUST_CURRENCY_SHORT, profit);
-			int money_width = GetStringBoundingBox(money).width;
-			DrawString(content.left, content.right, CentreBounds(rr.top, rr.bottom, line), money, profit < 0 ? TextColour::Red : TextColour::Black, AlignmentH::End);
-			content = content.Indent(money_width + WidgetDimensions::scaled.hsep_wide, !rtl);
+			std::string year = GetString(STR_MOBILE_LIST_THIS_YEAR);
+			int value_width = std::max(GetStringBoundingBox(money).width, GetStringBoundingBox(year, FontSize::Small).width);
+			int vy = CentreBounds(rr.top, rr.bottom, line + small);
+			DrawString(content.left, content.right, vy, money, profit < 0 ? MobileSkinTextColour(MobileSkinText::Negative, TextColour::Red) : MobileSkinTextColour(MobileSkinText::Money, TextColour::Black), AlignmentH::End);
+			DrawString(content.left, content.right, vy + line, year, TextColour::Grey, AlignmentH::End, false, FontSize::Small);
+			content = content.Indent(value_width + WidgetDimensions::scaled.hsep_wide, !rtl);
 
 			Rect strip = content.WithWidth(ScaleGUITrad(70), rtl);
 			DrawVehicleStrip(t, strip.WithY(rr.top, rr.bottom), false, nullptr);
 			Rect text = content.Indent(strip.Width() + WidgetDimensions::scaled.hsep_wide, rtl);
 			int y = CentreBounds(rr.top, rr.bottom, 2 * line);
 			DrawString(text.left, text.right, y, GetString(STR_MOBILE_TRAIN_NAME, t->index), TextColour::Black);
-			bool stopped = t->vehstatus.Test(VehState::Stopped);
-			std::string state;
-			if (stopped) {
-				state = GetString(t->GetNumManualOrders() == 0 ? STR_MOBILE_TRAIN_STOPPED_NO_ORDERS : STR_MOBILE_TRAIN_STOPPED);
-			} else if (t->current_order.IsType(OT_GOTO_STATION)) {
-				state = GetString(STR_MOBILE_TRAIN_HEADING_TO, t->current_order.GetDestination());
-			} else {
-				state = GetString(STR_MOBILE_TRAIN_RUNNING);
-			}
-			DrawString(text.left, text.right, y + line, state, stopped ? TextColour::Red : TextColour::Black);
+			bool bad;
+			std::string state = GetMobileVehicleStatusLine(t, bad);
+			DrawString(text.left, text.right, y + line, state, bad ? MobileSkinTextColour(MobileSkinText::Negative, TextColour::Red) : ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
+			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
 			tr.top += row;
 		}
 	}
@@ -2855,11 +2927,29 @@ struct MobileTrainListWindow : Window {
 				if (it != this->trains.end()) ShowMobileTrainWindow(*it);
 				break;
 			}
+			case WID_MTL_MANAGE: ShowMobileGroups(this->type); break;
+			case WID_MTL_NEW: {
+				/* "+ New train" opens one of the company's depots (round 8 design, 3.1). */
+				this->BuildDepots();
+				if (this->depots.empty()) break;
+				if (this->depots.size() == 1) {
+					ShowMobileDepotWindow(this->depots.front()->xy, this->type);
+					break;
+				}
+				DropDownList list;
+				for (const Depot *d : this->depots) list.push_back(MakeDropDownListStringItem(GetString(STR_DEPOT_NAME, this->type, d->index), d->index.base()));
+				ShowDropDownList(this, std::move(list), -1, widget);
+				break;
+			}
 		}
 	}
 
 	void OnDropdownSelect(WidgetID widget, int index, int) override
 	{
+		if (widget == WID_MTL_NEW) {
+			if (const Depot *d = Depot::GetIfValid(DepotID(index)); d != nullptr) ShowMobileDepotWindow(d->xy, this->type);
+			return;
+		}
 		if (widget == WID_MTL_GROUP) {
 			GroupID chosen = GroupID(index);
 			if (chosen == GroupID::Invalid()) {
@@ -2884,6 +2974,7 @@ struct MobileTrainListWindow : Window {
 
 	const IntervalTimer<TimerWindow> refresh = {std::chrono::milliseconds(1000), [this](auto) {
 		this->BuildList();
+		this->BuildDepots();
 		this->SetDirty();
 	}};
 };
@@ -2897,18 +2988,22 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_train_list_wi
 	EndContainer(),
 	NWidget(WWT_PANEL, Colours::Grey),
 		NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPadding(4), SetPIP(0, 4, 0),
-			NWidget(WWT_DROPDOWN, Colours::Grey, WID_MTL_GROUP), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_GROUP_TOOLTIP),
-			NWidget(WWT_DROPDOWN, Colours::Grey, WID_MTL_SORT), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_TOOLTIP_SORT_CRITERIA),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_MTL_GROUP), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_GROUP_TOOLTIP),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_MTL_SORT), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_TOOLTIP_SORT_CRITERIA),
 		EndContainer(),
 	EndContainer(),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PANEL, Colours::Grey, WID_MTL_LIST), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MTL_SCROLL), EndContainer(),
 		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MTL_SCROLL),
 	EndContainer(),
+	/* The footer (round 8 design, 3.1), 48 tall above the dock: Manage groups and + New train; Replace vehicles stays here too. */
 	NWidget(WWT_PANEL, Colours::Grey),
-		NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
-			NWidget(WWT_TEXT, Colours::Invalid, WID_MTL_TOTAL), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetPadding(0, MOBILE_TEXT_INSET, 0, MOBILE_TEXT_INSET),
-			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTL_REPLACE), SetMinimalSize(120, 32), SetStringTip(STR_MOBILE_REPLACE_VEHICLES, STR_MOBILE_REPLACE_VEHICLES_TOOLTIP),
+		NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTL_MANAGE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_LIST_MANAGE_GROUPS, STR_MOBILE_GROUP_TOOLTIP),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTL_REPLACE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_LIST_REPLACE, STR_MOBILE_REPLACE_VEHICLES_TOOLTIP),
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_MTL_SEL_NEW),
+				NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_MTL_NEW), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_LIST_NEW_TOOLTIP),
+			EndContainer(),
 		EndContainer(),
 	EndContainer(),
 };
