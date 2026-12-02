@@ -10,7 +10,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 
 | # | Item | State |
 |---|---|---|
-| 1 | Vehicle window: list, page, card, orders drag (§3) | 1a list (part B), 1b page (part C) built; 1c orders drag, 1d card next |
+| 1 | Vehicle window: list, page, card, orders drag (§3) | 1a list (part B), 1b page (part C), 1c orders (part D) built; 1d card next |
 | 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Not started |
 | 3 | Second-tap laying (§1.3) | Not started |
 | 4 | "Tap the map to close panels" (§2) | Not started |
@@ -96,3 +96,23 @@ The order is changed on purpose: the vehicle page (grip, rename), the labelled t
   - the selected tab's `select` colours (§3.2, Classic #3A3A3A with white text) come with the smaller fixes (§7);
   - the order rows and dragging (1c);
   - the card (1d).
+
+---
+
+## Part D: order rows and dragging (§3.3, batch 1c)
+
+- **Rows** (52, `MOBILE_ORDER_ROW`; `MobileTrainWindow::DrawOrderRow`):
+  - grip (28, the `grip` icon in the secondary colour; three bars without the icon sheet);
+  - a round number badge (18, the number in the small font);
+  - the name over its options (secondary);
+  - ⋯ (the order's own menu, as before; a tap on the row still opens it).
+- **The current order:** a 4 px bar at the row's start in `select` (`MobileSkinSelectColour`; Classic: the darkest grey) and a **NOW** chip after the name. The ▸ is gone.
+- **Dragging** (`DrawOrders`, `PickUpOrder`):
+  - **From the grip**, a drag starts at once. A new hook, `Window::OnDragStart` (`window_gui.h`), lets a window take a one-finger drag as it starts. The touch layer (`StartDrag`, `mobile_touch.cpp`) asks it before list scrolling, then treats the gesture as a long-press item drag (`OnLongPressMove` / `OnLongPressEnd`).
+  - **Anywhere else on the row**, a drag starts after a long press, as before.
+  - **The lifted row** is drawn last, under the finger at the height it was grabbed (`drag_grab`), with a 2 px darker edge as a shadow.
+  - **The other rows move aside** around an empty slot with an inset outline where the order will land.
+  - **Auto-scroll:** within 32 of the list's top or bottom, a row every 180 ms. It continues while the finger is held still (a 60 ms timer).
+  - **Lifting outside the list cancels.** Lifting on the list moves the order (`MoveOrder`).
+- No buttons for moving orders, as designed.
+- Screenshot (rows): `screenshots/round8/P-order-rows.png`. The drag is touch-only: to verify on the phone.

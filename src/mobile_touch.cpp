@@ -227,6 +227,14 @@ static void StartDrag(Point current)
 	Window *w = FindWindowFromPt(_touch.start.x, _touch.start.y);
 	if (w != nullptr && w->window_class != WindowClass::MainWindow) {
 		const NWidgetCore *nw = w->nested_root->GetWidgetFromPos(_touch.start.x - w->left, _touch.start.y - w->top);
+		/* The window may pick something up right away (an order by its grip): then it follows the finger. */
+		if (nw != nullptr && nw->GetIndex() >= 0 && w->OnDragStart({_touch.start.x - w->left, _touch.start.y - w->top}, nw->GetIndex())) {
+			_touch.mode = TouchMode::ItemDrag;
+			_touch.drag_cls = w->window_class;
+			_touch.drag_num = w->window_number;
+			w->OnLongPressMove({current.x - w->left, current.y - w->top});
+			return;
+		}
 		if (nw != nullptr && nw->GetScrollbarIndex() != INVALID_WIDGET) {
 			Scrollbar *sb = w->GetScrollbar(nw->GetScrollbarIndex());
 			if (sb != nullptr) {
