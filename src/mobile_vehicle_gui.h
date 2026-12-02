@@ -26,6 +26,8 @@ struct Vehicle;
 void ShowMobileDepotWindow(TileIndex tile, VehicleType type);
 void ShowMobileRefitWindow(const Vehicle *v);
 void ShowMobileGroups(VehicleType type);
+void ShowMobileVehicleFromMap(const struct Vehicle *v);
+bool IsMobileVehicleCard(const struct Window *w);
 void ShowMobileAutoreplace(VehicleType type, GroupID group = ALL_GROUP);
 void ShowMobileNewTrainWindow(TileIndex tile, VehicleID target);
 void ShowMobileTrainWindow(const Vehicle *v, bool add_stops = false, bool show_details = false);

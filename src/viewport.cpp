@@ -2633,7 +2633,11 @@ bool HandleViewportClicked(const Viewport &vp, int x, int y)
 			if (IsCtrlPressed() && v->owner == _local_company) {
 				StartStopVehicle(v, true);
 			} else {
-				ShowVehicleViewWindow(v);
+				if (IsMobileLayout()) {
+					ShowMobileVehicleFromMap(v);
+				} else {
+					ShowVehicleViewWindow(v);
+				}
 			}
 		}
 		return true;
@@ -4025,7 +4029,14 @@ void ViewportData::CancelFollow(const Window &viewport_window)
 		/* We're cancelling follow in the main viewport, so we need to check for a vehicle view window
 		 * to raise the location follow widget. */
 		Window *vehicle_window = FindWindowById(WindowClass::VehicleView, this->follow_vehicle);
-		if (vehicle_window != nullptr) vehicle_window->RaiseWidgetWhenLowered(WID_VV_LOCATION);
+		if (vehicle_window != nullptr) {
+			if (IsMobileLayout()) {
+				/* The mobile vehicle page has a Follow button instead; it reads the viewport's state when redrawn. */
+				vehicle_window->SetDirty();
+			} else {
+				vehicle_window->RaiseWidgetWhenLowered(WID_VV_LOCATION);
+			}
+		}
 	}
 
 	this->dest_scrollpos_x = this->scrollpos_x;

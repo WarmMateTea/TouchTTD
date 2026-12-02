@@ -31,6 +31,7 @@ void ApplyMobileLayoutSetting();
 void ApplyMobileSystemBars();
 int GetMobileKeyboardHeight();
 void CloseMobileSheetFromPage();
+void SetMobileSheetFull(bool full);
 bool IsMobileSheetOverlay(const Window *w);
 Rect DrawMobileStatusWarning(const Rect &tr, const Rect &r);
 Rect GetMobileVisibleMapRect();
