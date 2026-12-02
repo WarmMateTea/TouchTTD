@@ -15,6 +15,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 | [`08-round5-implementation-log.md`](08-round5-implementation-log.md) | Round 5: the big one, batch by batch |
 | [`09-round6-implementation-log.md`](09-round6-implementation-log.md) | Round 6: polish, the remaining windows, skins |
 | [`10-round7-implementation-log.md`](10-round7-implementation-log.md) | Round 7: the device pass, skin corrections, review fixes |
+| [`11-round8-implementation-log.md`](11-round8-implementation-log.md) | Round 8: the Build sheet and labelled toolbars, the vehicle window, Night and Glass, mono icons, tables |
 | [`backlog.md`](backlog.md) | Things for later steps, with context |
 | [`teaching-resume.md`](teaching-resume.md) | Where the learning stands and how to continue it with the new code |
 | `handoffs/` | Documents passed between sessions (mentor, design, implementation), numbered in order |
@@ -45,6 +46,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 14. `13-impl-to-design-round7.md`: round 6 results (items 1-11, skins with screenshots in both orientations), token findings (palette mapping), questions (map labels and the skin font, Glass bar transparency), the device pass still to run
 15. `14-design-to-impl-round7.md`: design round 7: review of round 6 (single Cancel, timetable chips, empty story book, headings, infrastructure costs, newspaper body, Exit colour), skin corrections (scrollbars, clear button, ✕ sprite, map text shadow, Flat select tokens, Glass green and 65 % darkening, Slate desaturation), answers (labels may follow the skin font, palette is fine for v1, Glass (preview), face editor on tapping the face), the round 7 ranking
 16. `15-impl-to-design-round8.md`: round 7 results (device pass findings and fixes, review fixes, skin corrections, the Glass see-through fix, palette values actually used, backlog items), questions (⚠ in errors, Classic secondary grey, ✕ in Classic, Glass top strip, mono icons)
+17. `16-design-to-impl-round8.md`: design round 8: the Build sheet and labelled toolbars with a type chip, second-tap laying, "tap the map to close panels", the vehicle window rebuilt (list, page, card, orders drag), Night skin and the Glass/Night shell, the Frosted Glass estimate, tables and scrolling tokens, the mono icon sheet (84 icons, `media/mobile_icons/`), answers and smaller fixes
 
 ## Code map
 
