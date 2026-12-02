@@ -1824,15 +1824,20 @@ void RelocateMobileWindows()
 		if (tabs != nullptr) {
 			tabs->UpdateOrientation(true);
 			FitWindowTo(tabs, slot.Width(), tabs->height);
-			MoveWindowTo(tabs, slot.left, slot.top);
+			/* A vehicle page has its own header: the hub's title and tabs go away while it shows (round 8 design, 3.2). */
+			const Window *overlay = GetSheetOverlay();
+			bool hidden = overlay != nullptr && overlay->window_class == WindowClass::VehicleView;
+			MoveWindowTo(tabs, slot.left, hidden ? _screen.height : slot.top);
 			content_top += tabs->height;
 			colour = _hubs[to_underlying(tabs->hub)].colour;
 		}
 		int content_bottom = content_top;
 		for (Window *w : {GetSheetContent(), GetSheetOverlay()}) {
 			if (w == nullptr) continue;
-			FitWindowTo(w, slot.Width(), slot.bottom + 1 - content_top);
-			MoveWindowTo(w, slot.left, content_top);
+			/* The vehicle page covers the hub's title and type tabs: it has its own header (round 8 design, 3.2). */
+			int top = (w == GetSheetOverlay() && w->window_class == WindowClass::VehicleView) ? slot.top : content_top;
+			FitWindowTo(w, slot.Width(), slot.bottom + 1 - top);
+			MoveWindowTo(w, slot.left, top);
 			content_bottom = std::max(content_bottom, w->top + w->height);
 			if (tabs == nullptr) colour = GetWindowColour(w);
 		}
@@ -2293,6 +2298,22 @@ Rect DrawMobileStatusWarning(const Rect &tr, const Rect &r)
 	Dimension d = GetSpriteSize(SPR_WARNING_SIGN);
 	DrawSprite(SPR_WARNING_SIGN, PAL_NONE, rtl ? tr.right - d.width + 1 : tr.left, CentreBounds(r.top, r.bottom, d.height));
 	return tr.Indent(d.width + WidgetDimensions::scaled.hsep_normal, rtl);
+}
+
+/**
+ * Is a window the overlay shown in the sheet (a page over a hub's list)?
+ * @param w The window.
+ * @return \c true when it is.
+ */
+bool IsMobileSheetOverlay(const Window *w)
+{
+	return w != nullptr && GetSheetOverlay() == w;
+}
+
+/** Close the sheet with whatever it shows (a page's ✕, round 8 design, 3.2). */
+void CloseMobileSheetFromPage()
+{
+	CloseMobileSheet();
 }
 
 /** @return The height of the soft keyboard in screen pixels; 0 when it's hidden, or there is none. */

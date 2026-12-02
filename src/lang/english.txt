@@ -1333,7 +1333,7 @@ STR_MOBILE_DETAILS_RELIABILITY                                  :Reliability {CO
 STR_MOBILE_DETAILS_AGE                                          :Age {COMMA} of {COMMA} year{P "" s} · built {NUM}
 STR_MOBILE_VEHICLE_RENAME                                       :Rename
 STR_MOBILE_VEHICLE_ADD_TO_GROUP                                 :Add to group:
-STR_MOBILE_VEHICLE_MENU_TOOLTIP                                 :{BLACK}Rename, or add to a group
+STR_MOBILE_VEHICLE_MENU_TOOLTIP                                 :{BLACK}Show on map, send to a depot, clone, refit or sell
 STR_MOBILE_GROUP_ALL                                            :All
 STR_MOBILE_GROUP_NEW                                            :+ New group
 STR_MOBILE_GROUP_MANAGE                                         :Manage groups {RIGHT_ARROW}
@@ -1555,6 +1555,36 @@ STR_MOBILE_VEHICLE_LOADING_AT                                   :Loading at {STA
 STR_MOBILE_VEHICLE_LEAVING                                      :Leaving
 STR_MOBILE_VEHICLE_NO_ORDERS                                    :No orders
 STR_MOBILE_TAB_COUNT                                            :{STRING} {COMMA}
+STR_MOBILE_PAGE_BACK                                            :{BLACK}{LEFT_ARROW} {STRING}
+STR_MOBILE_PAGE_BACK_TOOLTIP                                    :{BLACK}Back to the list
+STR_MOBILE_PAGE_FOLLOW                                          :Follow: {STRING}
+STR_MOBILE_PAGE_FOLLOW_TOOLTIP                                  :{BLACK}Keep the map on this vehicle
+STR_MOBILE_PAGE_FIGURES                                         :{VELOCITY} · this year {CURRENCY_LONG} · last year {CURRENCY_LONG}
+STR_MOBILE_PAGE_TAB_OVERVIEW                                    :Overview
+STR_MOBILE_PAGE_SKIP                                            :Skip to...
+STR_MOBILE_PAGE_SKIP_TOOLTIP                                    :{BLACK}Make the vehicle go to another order now
+STR_MOBILE_PAGE_SKIP_TITLE                                      :Skip to
+STR_MOBILE_PAGE_SKIP_TO                                         :{NUM}. {RAW_STRING}
+STR_MOBILE_PAGE_DETAILS_BACK                                    :{BLACK}{LEFT_ARROW} Overview
+STR_MOBILE_OVERVIEW_ADD                                         :+ Add
+STR_MOBILE_OVERVIEW_COMPOSITION                                 :{COMMA} engine{P "" s}, {COMMA} wagon{P "" s}
+STR_MOBILE_OVERVIEW_CAPACITY                                    :{CARGO_LONG} capacity · {CARGO_LONG} loaded
+STR_MOBILE_OVERVIEW_NO_CARGO                                    :Carries no cargo
+STR_MOBILE_OVERVIEW_LAST_SERVICE                                :Last service {COMMA} day{P "" s} ago
+STR_MOBILE_OVERVIEW_RELIABILITY                                 :Reliability {COMMA}%
+STR_MOBILE_OVERVIEW_BREAKDOWNS                                  :{COMMA} breakdown{P "" s} since service
+STR_MOBILE_OVERVIEW_AGE                                         :Age {COMMA} of {COMMA} years
+STR_MOBILE_OVERVIEW_BUILT                                       :Built {NUM} · value {CURRENCY_LONG}
+STR_MOBILE_OVERVIEW_GROUP                                       :Group
+STR_MOBILE_OVERVIEW_ENGINE_AND_WAGONS                           :{ENGINE} and wagons
+STR_MOBILE_OVERVIEW_TRAIN_FIGURES                               :{VELOCITY} · {POWER} · {WEIGHT_SHORT} · {CURRENCY_LONG}/year
+STR_MOBILE_OVERVIEW_FIGURES                                     :{VELOCITY} · {CURRENCY_LONG}/year
+STR_MOBILE_VEHICLE_MENU_SERVICE                                 :Service at depot
+STR_MOBILE_VEHICLE_MENU_SELL_VEHICLE                            :{RED}Sell...
+STR_MOBILE_VEHICLE_SELL_IN_DEPOT                                :Stop it in a depot first
+STR_MOBILE_VEHICLE_SELL_TITLE                                   :Sell this vehicle?
+STR_MOBILE_VEHICLE_SELL_TEXT                                    :{VEHICLE} is sold for its value.
+STR_MOBILE_VEHICLE_SELL_VERB                                    :Sell
 STR_MOBILE_TRAIN_LIST_AT_STATION                                :Trains calling at {STATION}
 STR_MOBILE_TRAIN_LIST_EMPTY                                     :No vehicles yet
 STR_MOBILE_ORDERS_EMPTY                                         :No stops yet

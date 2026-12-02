@@ -151,6 +151,13 @@ enum MobileTrainWidgets : WidgetID {
 	WID_MTR_DETAILS_SCROLL, ///< Scrollbar of the details.
 	WID_MTR_START_DATE, ///< Timetable: the start date dropdown.
 	WID_MTR_CLEAR_TIMETABLE, ///< Timetable: clear all times (asks).
+	WID_MTR_BACK, ///< Round 8 page: back to the list.
+	WID_MTR_FOLLOW, ///< Round 8 page: the map follows the vehicle, on or off.
+	WID_MTR_OVERVIEW, ///< Round 8 page: the Overview rows.
+	WID_MTR_OVERVIEW_SCROLL, ///< Scrollbar of the Overview rows.
+	WID_MTR_SEL_FOOTER, ///< Selection of the footer of the tab shown.
+	WID_MTR_SKIP, ///< Orders footer: skip to an order.
+	WID_MTR_DETAILS_BACK, ///< Engine details: back to Overview.
 };
 
 /** Widgets of the mobile train list (#MobileTrainListWindow). */

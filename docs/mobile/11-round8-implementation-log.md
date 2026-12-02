@@ -10,7 +10,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 
 | # | Item | State |
 |---|---|---|
-| 1 | Vehicle window: list, page, card, orders drag (§3) | 1a list built (part B); 1b page, 1c orders drag, 1d card next |
+| 1 | Vehicle window: list, page, card, orders drag (§3) | 1a list (part B), 1b page (part C) built; 1c orders drag, 1d card next |
 | 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Not started |
 | 3 | Second-tap laying (§1.3) | Not started |
 | 4 | "Tap the map to close panels" (§2) | Not started |
@@ -62,3 +62,37 @@ The order is changed on purpose: the vehicle page (grip, rename), the labelled t
   - New widgets, appended: `WID_MTL_MANAGE`, `WID_MTL_SEL_NEW`, `WID_MTL_NEW`.
 - **Deviation:** the design's footer has only Manage groups and + New train. "Replace vehicles" (autoreplace) had no other place, so it stays as the middle button. The profit total line is gone (the design doesn't show it).
 - Screenshot: `screenshots/round8/P-vehicle-list.png` (`b11test.sav`).
+
+---
+
+## Part C: the vehicle page (§3.2, batch 1b)
+
+`MobileTrainWindow` (`mobile_vehicle_gui.cpp`) keeps its working parts: the order and timetable lists, adding stops, the vehicle cells, the per-vehicle detail blocks, and the service interval. Its frame is rebuilt (`_nested_mobile_train_widgets`):
+
+- **Header (44), one row:** ‹ Trains (`WID_MTR_BACK`, 75) · the name with the `rename` icon (a tap renames) · ⋯ (40) · ✕ (40).
+  - ‹ closes the page. When no list of that type is open (the page came from the map), it opens the Vehicles hub's list.
+  - ✕ closes the whole sheet when the page is the sheet's overlay (`IsMobileSheetOverlay`, `CloseMobileSheetFromPage`); elsewhere it closes the page.
+- **The hub's title and type tabs are hidden on the page:** in `RelocateMobileWindows` the page is placed at the slot's top, and the tabs window moves off screen while a `VehicleView` is the sheet's overlay.
+- **Summary block (always visible):**
+  - the sprite strip, the state (`GetMobileVehicleStatus`, part B; "Add two stops" while it can't start), and "58 km/h · this year £x · last year £y";
+  - on the right, Start/Stop (80×40) and **Follow** (80×32, `WID_MTR_FOLLOW`), which sets the main viewport's `follow_vehicle` (and scrolls there) or clears it.
+- **Tabs (44):** Overview · Orders · Timetable. Overview is the round 5 Details tab rebuilt, and the page opens on it (`details = true` by default). Adding stops still switches to Orders.
+- **Overview** (`WID_MTR_OVERVIEW`): one scroll area, pixel-scrolled (`overview_scroll`). Rows (`GetOverviewRows`):
+  - **Vehicles** (52): "1 engine, 4 wagons" over the main cargo's capacity and load, and **[+ Add]** (green, enabled only when a train is stopped in a depot). A tap on the row shows or hides the vehicle cells below it (Sell / Refit / Details per vehicle, the round 5 cells).
+  - **Service** (52): the interval over "Last service n days ago", with − and +.
+  - **Reliability** (48): with a bar in the go colour on a well.
+  - **Age** (48): "Age n of m years" over "Built y · value £".
+  - **Group** (48): the touch list of groups (✓ on the current one, New group).
+  - **Engine details** (48): "<engine> and wagons" over "speed · power · weight · £/year". It opens a fourth plane: ‹ Overview, the cells, and the per-vehicle blocks (`WID_MTR_DETAILS_BACK`). A cell's Details opens it too.
+- **Footers per tab** (`WID_MTR_SEL_FOOTER`):
+  - Orders: [+ Add stops] · [Skip to…] (a list of the orders: `SkipToOrder`);
+  - Timetable: [Autofill] · [Start ▾] · [More ›];
+  - Overview: none.
+- **⋯ menu** (`ShowVehicleMenu`, titled with the name): Show on map · Send to depot · Service at depot (`DepotCommandFlag::Service`) · Clone · Refit… · Sell… (red). Sell asks first, and says "Stop it in a depot first" when it can't. On the Timetable tab the menu also has "Clear timetable", which had no other place in the design's footer. Rename and grouping are gone from the menu.
+- **Removed from the window:** the bottom row (Show on map, Depot, Clone), the Details tab's Add vehicles button and service row, and the Clear timetable button. Their enum values stay (script API); their click code is still reached from the ⋯ menu.
+- New widgets, appended: `WID_MTR_BACK`, `WID_MTR_FOLLOW`, `WID_MTR_OVERVIEW`, `WID_MTR_OVERVIEW_SCROLL`, `WID_MTR_SEL_FOOTER`, `WID_MTR_SKIP`, `WID_MTR_DETAILS_BACK`.
+- Screenshots: `screenshots/round8/P-vehicle-page-overview.png`, `-orders.png`, `-menu.png`.
+- **Not yet:**
+  - the selected tab's `select` colours (§3.2, Classic #3A3A3A with white text) come with the smaller fixes (§7);
+  - the order rows and dragging (1c);
+  - the card (1d).
