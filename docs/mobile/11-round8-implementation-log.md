@@ -15,8 +15,30 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | 3 | Second-tap laying (§1.3) | Not started |
 | 4 | "Tap the map to close panels" (§2) | Not started |
 | 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Not started |
-| 6 | Icon integration (§6) | Icons in the repo |
+| 6 | Icon integration (§6) | Loader and ⚠ built (part A); the other icons go in with items 2 and 7 |
 | 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Not started |
 | 8 | Glass: no map text under panels, tokens, shell (§4.3 c, §4.4) | Not started |
 | 9 | Smaller fixes (§7) | Not started |
 | 10 | Frosted estimate (§4.3), report only | Not started |
+
+---
+
+## Part A: the mono icon sheet in the game (§6, first because items 1, 2, 7 and 9 need it)
+
+The order is changed on purpose: the vehicle page (grip, rename), the labelled toolbars, Night and the ⚠ all draw these icons.
+
+- **Packing** (`tools/mobile/pack_icons.sh`): the 72 px PNGs go into one atlas, `media/baseset/mobile_icons.png` (12 per row, 864×504), with the ids in `mobile_icons.txt` (the manifest's order). `media/baseset/CMakeLists.txt` copies both to `baseset/`, which `os/android/build.sh` copies into the APK's assets, like the fonts. Rerun the script when the designer redraws icons. The sources stay in `media/mobile_icons/` (svg, png at 18/36/72, manifest).
+- **Loading and drawing** (`src/mobile_icons.cpp`):
+  - The atlas is read with the game's file functions (`FioFOpenFile`, baseset directory) and decoded with libpng's simplified API (grey + alpha; only the alpha is used). libpng is in both builds (`WITH_PNG`).
+  - An icon at a pixel size is scaled from 72 px by averaging a 4×4 grid of samples per pixel, then encoded like an anti-aliased font glyph: palette index 1 with the coverage as alpha (`SpriteType::Font`). Without alpha (8 bpp) a pixel counts only above 112 coverage, so strokes don't grow.
+  - Sprites are cached per (icon, size) and dropped when the blitter changes.
+  - `GfxBlitTintedSprite` (`gfx.cpp`) draws such a sprite with index 1 remapped to the tint, so one sprite serves every skin's colour.
+- **API** (`mobile_icons.h`): `HasMobileIcon(id)`, `DrawMobileIcon(id, x, y, size, colour)`, `DrawMobileIconCentred(id, rect, size, colour)`. They return false when the icon is missing, so the caller draws its classic fallback.
+- **First use, ⚠ (§7.1):** `DrawMobileStatusWarning` (`mobile_gui.cpp`) starts every error in a build status line (rail, road and the generic toolbars). It draws the `warning` icon at the text's height, in `text.warning` (Classic: red, `PC_RED`), in every skin, falling back to the old warning sprite.
+- **Verified headless:** a paused game's build estimate ("Paused · tap ▶ to build") shows the red ⚠ in Classic and the orange one in Flat (`screenshots/round8/P-status-warning-classic-flat.png`).
+
+### Tips
+
+- A forward `struct Sprite;` is enough for `gfx_func.h` (it's included by the script API, which doesn't see `spritecache_type.h`).
+- `Blitter::GetScreenDepth()` isn't const: keep a non-const `Blitter *`.
+- To get a red status line headless without hunting for an unbuildable tile: pause, then tap with a tool.

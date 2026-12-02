@@ -26,6 +26,8 @@ set(BASESET_OTHER_SOURCE_FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/Inter-LICENSE.txt
         ${CMAKE_CURRENT_SOURCE_DIR}/Manrope-Variable.ttf
         ${CMAKE_CURRENT_SOURCE_DIR}/Manrope-LICENSE.txt
+        ${CMAKE_CURRENT_SOURCE_DIR}/mobile_icons.png
+        ${CMAKE_CURRENT_SOURCE_DIR}/mobile_icons.txt
 )
 
 # Done by the subdirectories, if nforenum / grfcodec is installed
