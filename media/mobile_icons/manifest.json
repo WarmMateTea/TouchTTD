@@ -1,0 +1,422 @@
+[
+ {
+  "id": "menu",
+  "label": "Menu",
+  "group": "Shell"
+ },
+ {
+  "id": "company",
+  "label": "Company",
+  "group": "Shell"
+ },
+ {
+  "id": "world",
+  "label": "World",
+  "group": "Shell"
+ },
+ {
+  "id": "vehicles",
+  "label": "Vehicles",
+  "group": "Shell"
+ },
+ {
+  "id": "build",
+  "label": "Build",
+  "group": "Shell"
+ },
+ {
+  "id": "pause",
+  "label": "Pause",
+  "group": "Shell"
+ },
+ {
+  "id": "play",
+  "label": "Continue",
+  "group": "Shell"
+ },
+ {
+  "id": "fast",
+  "label": "Fast forward",
+  "group": "Shell"
+ },
+ {
+  "id": "minimap",
+  "label": "Minimap",
+  "group": "Shell"
+ },
+ {
+  "id": "chat",
+  "label": "Chat",
+  "group": "Shell"
+ },
+ {
+  "id": "close",
+  "label": "Close",
+  "group": "Generic"
+ },
+ {
+  "id": "check",
+  "label": "Confirm",
+  "group": "Generic"
+ },
+ {
+  "id": "back",
+  "label": "Back",
+  "group": "Generic"
+ },
+ {
+  "id": "next",
+  "label": "Open",
+  "group": "Generic"
+ },
+ {
+  "id": "dropdown",
+  "label": "Dropdown",
+  "group": "Generic"
+ },
+ {
+  "id": "expand",
+  "label": "Expand sheet",
+  "group": "Generic"
+ },
+ {
+  "id": "more",
+  "label": "More",
+  "group": "Generic"
+ },
+ {
+  "id": "plus",
+  "label": "Add",
+  "group": "Generic"
+ },
+ {
+  "id": "minus",
+  "label": "Less",
+  "group": "Generic"
+ },
+ {
+  "id": "rename",
+  "label": "Rename",
+  "group": "Generic"
+ },
+ {
+  "id": "search",
+  "label": "Search",
+  "group": "Generic"
+ },
+ {
+  "id": "clear",
+  "label": "Clear text",
+  "group": "Generic"
+ },
+ {
+  "id": "grip",
+  "label": "Drag handle",
+  "group": "Generic"
+ },
+ {
+  "id": "warning",
+  "label": "Warning",
+  "group": "Generic"
+ },
+ {
+  "id": "info",
+  "label": "Information",
+  "group": "Generic"
+ },
+ {
+  "id": "help",
+  "label": "Help",
+  "group": "Generic"
+ },
+ {
+  "id": "undo",
+  "label": "Undo",
+  "group": "Generic"
+ },
+ {
+  "id": "rotate",
+  "label": "Rotate",
+  "group": "Generic"
+ },
+ {
+  "id": "follow",
+  "label": "Follow",
+  "group": "Generic"
+ },
+ {
+  "id": "showonmap",
+  "label": "Show on map",
+  "group": "Generic"
+ },
+ {
+  "id": "settings",
+  "label": "Settings",
+  "group": "Generic"
+ },
+ {
+  "id": "save",
+  "label": "Save",
+  "group": "Generic"
+ },
+ {
+  "id": "load",
+  "label": "Load",
+  "group": "Generic"
+ },
+ {
+  "id": "orders",
+  "label": "Orders",
+  "group": "Windows"
+ },
+ {
+  "id": "timetable",
+  "label": "Timetable",
+  "group": "Windows"
+ },
+ {
+  "id": "depotsend",
+  "label": "Send to depot",
+  "group": "Windows"
+ },
+ {
+  "id": "refit",
+  "label": "Refit",
+  "group": "Windows"
+ },
+ {
+  "id": "group",
+  "label": "Group",
+  "group": "Windows"
+ },
+ {
+  "id": "clone",
+  "label": "Clone",
+  "group": "Windows"
+ },
+ {
+  "id": "town",
+  "label": "Towns",
+  "group": "Windows"
+ },
+ {
+  "id": "industry",
+  "label": "Industries",
+  "group": "Windows"
+ },
+ {
+  "id": "graph",
+  "label": "Graphs",
+  "group": "Windows"
+ },
+ {
+  "id": "league",
+  "label": "League",
+  "group": "Windows"
+ },
+ {
+  "id": "finances",
+  "label": "Finances",
+  "group": "Windows"
+ },
+ {
+  "id": "story",
+  "label": "Story book",
+  "group": "Windows"
+ },
+ {
+  "id": "goal",
+  "label": "Goals",
+  "group": "Windows"
+ },
+ {
+  "id": "train",
+  "label": "Train",
+  "group": "Vehicle types"
+ },
+ {
+  "id": "roadveh",
+  "label": "Road vehicle",
+  "group": "Vehicle types"
+ },
+ {
+  "id": "ship",
+  "label": "Ship",
+  "group": "Vehicle types"
+ },
+ {
+  "id": "aircraft",
+  "label": "Aircraft",
+  "group": "Vehicle types"
+ },
+ {
+  "id": "track",
+  "label": "Track",
+  "group": "Rail"
+ },
+ {
+  "id": "autotrack",
+  "label": "Track (any direction)",
+  "group": "Rail"
+ },
+ {
+  "id": "station",
+  "label": "Station",
+  "group": "Rail"
+ },
+ {
+  "id": "signals",
+  "label": "Signals",
+  "group": "Rail"
+ },
+ {
+  "id": "depot",
+  "label": "Depot",
+  "group": "Rail"
+ },
+ {
+  "id": "bridge",
+  "label": "Bridge",
+  "group": "Rail"
+ },
+ {
+  "id": "tunnel",
+  "label": "Tunnel",
+  "group": "Rail"
+ },
+ {
+  "id": "waypoint",
+  "label": "Waypoint",
+  "group": "Rail"
+ },
+ {
+  "id": "demolish",
+  "label": "Demolish",
+  "group": "Rail"
+ },
+ {
+  "id": "remove",
+  "label": "Remove",
+  "group": "Rail"
+ },
+ {
+  "id": "convert",
+  "label": "Convert",
+  "group": "Rail"
+ },
+ {
+  "id": "railway",
+  "label": "Railway",
+  "group": "Rail types"
+ },
+ {
+  "id": "electrified",
+  "label": "Electrified railway",
+  "group": "Rail types"
+ },
+ {
+  "id": "monorail",
+  "label": "Monorail",
+  "group": "Rail types"
+ },
+ {
+  "id": "maglev",
+  "label": "Maglev",
+  "group": "Rail types"
+ },
+ {
+  "id": "road",
+  "label": "Road",
+  "group": "Road and tram"
+ },
+ {
+  "id": "tram",
+  "label": "Tram",
+  "group": "Road and tram"
+ },
+ {
+  "id": "busstop",
+  "label": "Bus stop",
+  "group": "Road and tram"
+ },
+ {
+  "id": "truckstop",
+  "label": "Lorry stop",
+  "group": "Road and tram"
+ },
+ {
+  "id": "roaddepot",
+  "label": "Road depot",
+  "group": "Road and tram"
+ },
+ {
+  "id": "oneway",
+  "label": "One way",
+  "group": "Road and tram"
+ },
+ {
+  "id": "canal",
+  "label": "Canal",
+  "group": "Water and air"
+ },
+ {
+  "id": "lock",
+  "label": "Lock",
+  "group": "Water and air"
+ },
+ {
+  "id": "dock",
+  "label": "Dock",
+  "group": "Water and air"
+ },
+ {
+  "id": "buoy",
+  "label": "Buoy",
+  "group": "Water and air"
+ },
+ {
+  "id": "shipdepot",
+  "label": "Ship depot",
+  "group": "Water and air"
+ },
+ {
+  "id": "aqueduct",
+  "label": "Aqueduct",
+  "group": "Water and air"
+ },
+ {
+  "id": "airport",
+  "label": "Airport",
+  "group": "Water and air"
+ },
+ {
+  "id": "raise",
+  "label": "Raise land",
+  "group": "Landscape"
+ },
+ {
+  "id": "lower",
+  "label": "Lower land",
+  "group": "Landscape"
+ },
+ {
+  "id": "level",
+  "label": "Level land",
+  "group": "Landscape"
+ },
+ {
+  "id": "trees",
+  "label": "Trees",
+  "group": "Landscape"
+ },
+ {
+  "id": "buyland",
+  "label": "Buy land",
+  "group": "Landscape"
+ },
+ {
+  "id": "sign",
+  "label": "Sign",
+  "group": "Landscape"
+ }
+]
