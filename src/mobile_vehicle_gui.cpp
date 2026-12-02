@@ -54,6 +54,7 @@
 #include "group.h"
 #include "depot_base.h"
 #include "mobile_skin.h"
+#include "mobile_icons.h"
 #include "group_cmd.h"
 #include "autoreplace_func.h"
 #include "autoreplace_cmd.h"
@@ -1271,8 +1272,69 @@ static WindowDesc _mobile_stops_bar_desc(
 );
 
 /** A train in the sheet slot: state and Start/Stop, its orders or details, and Show on map, Send to depot, Clone. */
+/** A vehicle's state in a line (round 8 design, 3.1 and 3.2): what it does, and whether that is a problem. */
+struct MobileVehicleStatus {
+	std::string text; ///< "Heading to Lufield Valley", "Loading at ...", "Stopped in depot", ...
+	bool moving = false; ///< It's on its way: its speed is worth showing.
+	bool bad = false; ///< Stopped, broken down, lost, ...: drawn in the negative colour.
+};
+
+/**
+ * The state of a vehicle, as the desktop vehicle window's status bar tells it, in the mobile layout's words.
+ * @param v The vehicle (the front of a train).
+ * @return The state.
+ */
+static MobileVehicleStatus GetMobileVehicleStatus(const Vehicle *v)
+{
+	if (v->vehstatus.Test(VehState::Crashed)) return {GetString(STR_MOBILE_VEHICLE_CRASHED), false, true};
+	if (v->type != VehicleType::Aircraft && v->breakdown_ctr == 1) return {GetString(STR_MOBILE_VEHICLE_BROKEN_DOWN), false, true};
+	if (v->vehstatus.Test(VehState::Stopped)) {
+		if (v->IsStoppedInDepot()) return {GetString(STR_MOBILE_VEHICLE_STOPPED_IN_DEPOT), false, true};
+		if (v->type == VehicleType::Train && Train::From(v)->gcache.cached_power == 0) return {GetString(STR_MOBILE_VEHICLE_NO_POWER), false, true};
+		return {GetString(v->GetNumManualOrders() == 0 ? STR_MOBILE_TRAIN_STOPPED_NO_ORDERS : STR_MOBILE_TRAIN_STOPPED), false, true};
+	}
+	if (v->IsInDepot() && v->IsWaitingForUnbunching()) return {GetString(STR_MOBILE_VEHICLE_UNBUNCHING), false, false};
+	if (v->type == VehicleType::Train && Train::From(v)->flags.Test(VehicleRailFlag::Stuck) && !v->current_order.IsType(OT_LOADING)) return {GetString(STR_MOBILE_VEHICLE_WAITING_PATH), false, true};
+	if (v->type == VehicleType::Aircraft && Aircraft::From(v)->flags.Test(VehicleAirFlag::DestinationTooFar) && !v->current_order.IsType(OT_LOADING)) return {GetString(STR_MOBILE_VEHICLE_TOO_FAR), false, true};
+
+	bool lost = v->vehicle_flags.Test(VehicleFlag::PathfinderLost);
+	switch (v->current_order.GetType()) {
+		case OT_GOTO_STATION:
+			return {GetString(lost ? STR_MOBILE_VEHICLE_CANT_REACH : STR_MOBILE_TRAIN_HEADING_TO, v->current_order.GetDestination()), true, lost};
+		case OT_GOTO_WAYPOINT:
+			return {GetString(lost ? STR_MOBILE_VEHICLE_CANT_REACH_WAYPOINT : STR_MOBILE_VEHICLE_HEADING_TO_WAYPOINT, v->current_order.GetDestination()), true, lost};
+		case OT_GOTO_DEPOT:
+			return {GetString(lost ? STR_MOBILE_VEHICLE_CANT_REACH_DEPOT : STR_MOBILE_VEHICLE_HEADING_TO_DEPOT), true, lost};
+		case OT_LOADING:
+			return {GetString(STR_MOBILE_VEHICLE_LOADING_AT, v->last_station_visited), false, false};
+		case OT_LEAVESTATION:
+			if (v->type != VehicleType::Aircraft) return {GetString(STR_MOBILE_VEHICLE_LEAVING), true, false};
+			[[fallthrough]];
+		default:
+			if (v->GetNumManualOrders() == 0) return {GetString(STR_MOBILE_VEHICLE_NO_ORDERS), true, false};
+			return {GetString(STR_MOBILE_TRAIN_RUNNING), true, false};
+	}
+}
+
+/**
+ * A vehicle's state with its speed while it moves: "Heading to Lufield Valley · 58 km/h".
+ * @param v The vehicle.
+ * @param[out] bad Whether the state is a problem.
+ * @return The line.
+ */
+static std::string GetMobileVehicleStatusLine(const Vehicle *v, bool &bad)
+{
+	MobileVehicleStatus status = GetMobileVehicleStatus(v);
+	bad = status.bad;
+	if (!status.moving) return status.text;
+	return GetString(STR_MOBILE_VEHICLE_STATUS_SPEED, status.text, PackVelocity(v->GetDisplaySpeed(), v->type));
+}
+
 struct MobileTrainWindow : Window {
-	bool details = false; ///< Showing the Details tab.
+	bool details = true; ///< Showing the Overview tab (round 8 design, 3.2; the round 5 Details tab became part of it).
+	bool engine_details = false; ///< Overview's "Engine details" page: the composition and a block per vehicle.
+	bool cells_open = false; ///< Overview's Vehicles row shows the vehicle cells.
+	Scrollbar *overview_scroll = nullptr;
 	bool timetable = false; ///< Showing the Timetable tab.
 	VehicleOrderID timetable_order = 0; ///< Order whose travel or wait time is being typed.
 	ModifyTimetableFlags timetable_mtf = MTF_WAIT_TIME; ///< Which time is being typed: travel or wait.
@@ -1297,6 +1359,7 @@ struct MobileTrainWindow : Window {
 		this->vscroll = this->GetScrollbar(WID_MTR_ORDERS_SCROLL);
 		this->timetable_scroll = this->GetScrollbar(WID_MTR_TIMETABLE_SCROLL);
 		this->details_scroll = this->GetScrollbar(WID_MTR_DETAILS_SCROLL);
+		this->overview_scroll = this->GetScrollbar(WID_MTR_OVERVIEW_SCROLL);
 		this->FinishInitNested(v->index);
 		this->owner = v->owner;
 		this->UpdateState();
@@ -1325,7 +1388,9 @@ struct MobileTrainWindow : Window {
 		};
 		bool stopped = v->vehstatus.Test(VehState::Stopped);
 		set_plane(WID_MTR_SEL_START, stopped ? 0 : 1);
-		set_plane(WID_MTR_SEL_CONTENT, this->details ? 1 : (this->timetable ? 2 : 0));
+		set_plane(WID_MTR_SEL_CONTENT, this->engine_details ? 3 : (this->details ? 1 : (this->timetable ? 2 : 0)));
+		/* A footer per tab, pinned above the dock (round 8 design, 3.2): Orders, Timetable; Overview has none. */
+		set_plane(WID_MTR_SEL_FOOTER, this->details ? SZSP_HORIZONTAL : (this->timetable ? 1 : 0));
 		set_plane(WID_MTR_SEL_CHIPS, this->adding && !this->details && !this->timetable && !this->chips.empty() ? 0 : SZSP_HORIZONTAL);
 		/* The suggestions panel is as tall as its rows. */
 		if (this->shown_chips != this->chips.size()) {
@@ -1336,9 +1401,7 @@ struct MobileTrainWindow : Window {
 		bool can_start = v->GetNumManualOrders() >= 2 || !stopped;
 		this->SetWidgetDisabledState(WID_MTR_START, !can_start);
 		this->GetWidget<NWidgetCore>(WID_MTR_START)->colour = can_start ? Colours::Green : Colours::Grey;
-		this->SetWidgetDisabledState(WID_MTR_DEPOT, v->IsInDepot());
-		/* Only trains get more vehicles; other vehicles are bought whole. */
-		this->SetWidgetDisabledState(WID_MTR_ADD_VEHICLES, v->type != VehicleType::Train || !v->IsStoppedInDepot());
+		this->SetWidgetLoweredState(WID_MTR_FOLLOW, this->IsFollowed());
 		this->SetWidgetLoweredState(WID_MTR_TAB_ORDERS, !this->details && !this->timetable);
 		this->SetWidgetLoweredState(WID_MTR_TAB_DETAILS, this->details);
 		this->SetWidgetLoweredState(WID_MTR_TAB_TIMETABLE, this->timetable);
@@ -1346,6 +1409,8 @@ struct MobileTrainWindow : Window {
 		this->timetable_scroll->SetCount(v->GetNumOrders());
 		this->details_scroll->SetCount(this->GetDetailsHeight());
 		this->details_scroll->SetStepSize(GetCharacterHeight(FontSize::Normal));
+		this->overview_scroll->SetCount(this->GetOverviewHeight());
+		this->overview_scroll->SetStepSize(GetCharacterHeight(FontSize::Normal));
 		this->SetWidgetLoweredState(WID_MTR_ADD_STOPS, this->adding);
 		this->vscroll->SetCount(v->GetNumOrders());
 		if (reinit) {
@@ -1402,6 +1467,7 @@ struct MobileTrainWindow : Window {
 		this->adding = adding;
 		if (adding) {
 			this->details = false;
+			this->engine_details = false;
 			this->timetable = false;
 			this->UpdateChips();
 			SetObjectToPlaceWnd(SPR_CURSOR_MOUSE, PAL_NONE, HT_RECT, this);
@@ -1480,7 +1546,12 @@ struct MobileTrainWindow : Window {
 				size.height = ScaleGUITrad(MOBILE_STRIP_HEIGHT);
 				break;
 			case WID_MTR_STATUS:
-				size.height = std::max<uint>(size.height, 2 * GetCharacterHeight(FontSize::Normal));
+				/* The summary block: the vehicle's sprites, its state, speed and profits (round 8 design, 3.2). */
+				size.height = std::max<uint>(size.height, ScaleGUITrad(78));
+				break;
+			case WID_MTR_OVERVIEW:
+				fill.height = resize.height = 1;
+				size.height = 2 * ScaleGUITrad(52);
 				break;
 			case WID_MTR_CHIP_FIRST:
 				size.height = static_cast<uint>(std::max<size_t>(1, this->chips.size())) * ScaleGUITrad(32);
@@ -1507,6 +1578,323 @@ struct MobileTrainWindow : Window {
 		this->vscroll->SetCapacity(GetRowCapacity(this, WID_MTR_ORDERS, ScaleGUITrad(MOBILE_ORDER_ROW)));
 		this->timetable_scroll->SetCapacity(GetRowCapacity(this, WID_MTR_TIMETABLE, ScaleGUITrad(MOBILE_TIMETABLE_ROW)));
 		this->details_scroll->SetCapacityFromWidget(this, WID_MTR_DETAILS);
+		this->overview_scroll->SetCapacityFromWidget(this, WID_MTR_OVERVIEW);
+	}
+
+	/** @return Whether the main map follows this vehicle. */
+	bool IsFollowed() const
+	{
+		const Window *main = GetMainWindow();
+		return main != nullptr && main->viewport != nullptr && main->viewport->follow_vehicle == static_cast<VehicleID>(this->window_number);
+	}
+
+	/** The rows of Overview (round 8 design, 3.2). */
+	enum OverviewRow : uint8_t { OV_VEHICLES, OV_CELLS, OV_SERVICE, OV_RELIABILITY, OV_AGE, OV_GROUP, OV_ENGINE };
+
+	/**
+	 * The rows of Overview with their heights, in order.
+	 * @return The rows.
+	 */
+	std::vector<std::pair<OverviewRow, int>> GetOverviewRows() const
+	{
+		std::vector<std::pair<OverviewRow, int>> rows;
+		rows.emplace_back(OV_VEHICLES, ScaleGUITrad(52));
+		if (this->cells_open) rows.emplace_back(OV_CELLS, ScaleGUITrad(MOBILE_STRIP_HEIGHT + 8));
+		rows.emplace_back(OV_SERVICE, ScaleGUITrad(52));
+		rows.emplace_back(OV_RELIABILITY, ScaleGUITrad(48));
+		rows.emplace_back(OV_AGE, ScaleGUITrad(48));
+		rows.emplace_back(OV_GROUP, ScaleGUITrad(48));
+		rows.emplace_back(OV_ENGINE, ScaleGUITrad(48));
+		return rows;
+	}
+
+	/** @return Height of all of Overview's rows. */
+	int GetOverviewHeight() const
+	{
+		int h = 0;
+		for (const auto &[row, height] : this->GetOverviewRows()) h += height;
+		return h;
+	}
+
+	/**
+	 * The button at the end of an Overview row ([+ Add] of Vehicles).
+	 * @param row The row.
+	 * @return The button.
+	 */
+	static Rect GetOverviewButton(const Rect &row)
+	{
+		return row.WithWidth(ScaleGUITrad(76), _current_text_dir != TD_RTL).Shrink(0, ScaleGUITrad(8));
+	}
+
+	/**
+	 * Draw an Overview row's two lines: what it is, then its detail.
+	 * @param r The text area.
+	 * @param title The first line.
+	 * @param detail The second line.
+	 */
+	static void DrawOverviewText(const Rect &r, const std::string &title, const std::string &detail)
+	{
+		int line = GetCharacterHeight(FontSize::Normal);
+		int y = CentreBounds(r.top, r.bottom, 2 * line);
+		DrawString(r.left, r.right, y, title, TextColour::Black);
+		DrawString(r.left, r.right, y + line, detail, ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
+	}
+
+	/**
+	 * Draw Overview: Vehicles, Service, Reliability, Age, Group, Engine details; one scroll area.
+	 * @param r The widget.
+	 * @param v The vehicle.
+	 */
+	void DrawOverview(const Rect &r, const Vehicle *v) const
+	{
+		bool rtl = _current_text_dir == TD_RTL;
+		int line = GetCharacterHeight(FontSize::Normal);
+		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		int y = tr.top - this->overview_scroll->GetPosition();
+		this->cells.clear();
+		for (const auto &[row, height] : this->GetOverviewRows()) {
+			Rect rr = tr.WithY(y, y + height - 1);
+			y += height;
+			if (rr.bottom < r.top || rr.top > r.bottom) continue;
+			Rect text = rr;
+			switch (row) {
+				case OV_VEHICLES: {
+					Rect add = GetOverviewButton(rr);
+					bool can_add = v->type == VehicleType::Train && v->IsStoppedInDepot();
+					DrawFrameRect(add, can_add ? Colours::Green : Colours::Grey, {});
+					DrawString(add.left, add.right, CentreBounds(add.top, add.bottom, line), STR_MOBILE_OVERVIEW_ADD, can_add ? TextColour::White : TextColour::Grey, AlignmentH::Centre);
+					text = rr.Indent(add.Width() + WidgetDimensions::scaled.hsep_wide, !rtl);
+					DrawOverviewText(text, this->GetCompositionText(v), this->GetCapacityText(v));
+					break;
+				}
+				case OV_CELLS:
+					DrawVehicleStrip(v, rr.Shrink(0, ScaleGUITrad(4)), true, &this->cells);
+					break;
+				case OV_SERVICE: {
+					Rect minus, plus;
+					GetServiceButtons(rr, minus, plus);
+					DrawFrameRect(minus, Colours::Grey, {});
+					DrawFrameRect(plus, Colours::Grey, {});
+					DrawString(minus.left, minus.right, CentreBounds(minus.top, minus.bottom, line), STR_MOBILE_MINUS, TextColour::Black, AlignmentH::Centre);
+					DrawString(plus.left, plus.right, CentreBounds(plus.top, plus.bottom, line), STR_MOBILE_PLUS, TextColour::Black, AlignmentH::Centre);
+					text = rr.Indent(2 * ScaleGUITrad(40) + ScaleGUITrad(8), !rtl);
+					StringID str = v->ServiceIntervalIsPercent() ? STR_MOBILE_SERVICE_PERCENT : (TimerGameEconomy::UsingWallclockUnits() ? STR_MOBILE_SERVICE_MINUTES : STR_MOBILE_SERVICE_DAYS);
+					int days = (TimerGameEconomy::date - v->date_of_last_service).base();
+					DrawOverviewText(text, GetString(str, v->GetServiceInterval()), GetString(STR_MOBILE_OVERVIEW_LAST_SERVICE, std::max(0, days)));
+					break;
+				}
+				case OV_RELIABILITY: {
+					/* A bar in the go colour on the well colour. */
+					Rect bar = rr.WithWidth(ScaleGUITrad(90), !rtl).WithY(CentreBounds(rr.top, rr.bottom, ScaleGUITrad(8)), CentreBounds(rr.top, rr.bottom, ScaleGUITrad(8)) + ScaleGUITrad(8) - 1);
+					DrawFrameRect(bar, Colours::Grey, FrameFlag::Lowered);
+					Rect fill = bar.Shrink(WidgetDimensions::scaled.bevel);
+					int w = fill.Width() * ToPercent16(v->reliability) / 100;
+					if (w > 0) GfxFillRect(fill.WithWidth(w, rtl), GetColourGradient(Colours::Green, Shade::Normal));
+					text = rr.Indent(bar.Width() + WidgetDimensions::scaled.hsep_wide, !rtl);
+					DrawOverviewText(text, GetString(STR_MOBILE_OVERVIEW_RELIABILITY, ToPercent16(v->reliability)), GetString(STR_MOBILE_OVERVIEW_BREAKDOWNS, v->breakdowns_since_last_service));
+					break;
+				}
+				case OV_AGE:
+					DrawOverviewText(text, GetString(STR_MOBILE_OVERVIEW_AGE, TimerGameCalendar::DateToYear(v->age), TimerGameCalendar::DateToYear(v->max_age)),
+						GetString(STR_MOBILE_OVERVIEW_BUILT, v->build_year, v->value));
+					break;
+				case OV_GROUP:
+				case OV_ENGINE: {
+					Rect arrow = rr.WithWidth(ScaleGUITrad(24), !rtl);
+					DrawString(arrow.left, arrow.right, CentreBounds(rr.top, rr.bottom, line), STR_JUST_RIGHT_ARROW, TextColour::Black, AlignmentH::Centre);
+					text = rr.Indent(arrow.Width(), !rtl);
+					if (row == OV_GROUP) {
+						std::string group = v->group_id == DEFAULT_GROUP ? GetString(STR_GROUP_DEFAULT_TRAINS + to_underlying(v->type)) : GetString(STR_GROUP_NAME, v->group_id);
+						DrawOverviewText(text, GetString(STR_MOBILE_OVERVIEW_GROUP), group);
+					} else {
+						DrawOverviewText(text, GetString(v->Next() != nullptr && v->type == VehicleType::Train ? STR_MOBILE_OVERVIEW_ENGINE_AND_WAGONS : STR_ENGINE_NAME, v->engine_type), this->GetEngineFiguresText(v));
+					}
+					break;
+				}
+			}
+			if (row != OV_VEHICLES || !this->cells_open) GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+		}
+	}
+
+	/**
+	 * "1 engine, 4 wagons" for a train; the model for other vehicles.
+	 * @param v The vehicle.
+	 * @return The text.
+	 */
+	std::string GetCompositionText(const Vehicle *v) const
+	{
+		if (v->type != VehicleType::Train) return GetString(STR_ENGINE_NAME, v->engine_type);
+		uint engines = 0, wagons = 0;
+		for (const Train *u = Train::From(v); u != nullptr; u = u->Next()) {
+			if (u->IsArticulatedPart()) continue;
+			if (u->IsEngine()) {
+				engines++;
+			} else {
+				wagons++;
+			}
+		}
+		return GetString(STR_MOBILE_OVERVIEW_COMPOSITION, engines, wagons);
+	}
+
+	/**
+	 * What the vehicle carries: "80 tonnes of coal capacity · 0 tonnes loaded" for its main cargo.
+	 * @param v The vehicle.
+	 * @return The text.
+	 */
+	std::string GetCapacityText(const Vehicle *v) const
+	{
+		CargoArray capacity{}, loaded{};
+		for (const Vehicle *u = v; u != nullptr; u = u->Next()) {
+			if (!IsValidCargoType(u->cargo_type)) continue;
+			capacity[u->cargo_type] += u->cargo_cap;
+			loaded[u->cargo_type] += u->cargo.StoredCount();
+		}
+		CargoType main = INVALID_CARGO;
+		for (CargoType c : EnumRange(NUM_CARGO)) {
+			if (capacity[c] > 0 && (main == INVALID_CARGO || capacity[c] > capacity[main])) main = c;
+		}
+		if (main == INVALID_CARGO) return GetString(STR_MOBILE_OVERVIEW_NO_CARGO);
+		return GetString(STR_MOBILE_OVERVIEW_CAPACITY, main, capacity[main], main, loaded[main]);
+	}
+
+	/**
+	 * Max speed, power, weight and running cost of the vehicle (power and weight for trains).
+	 * @param v The vehicle.
+	 * @return The text.
+	 */
+	std::string GetEngineFiguresText(const Vehicle *v) const
+	{
+		if (v->type == VehicleType::Train) {
+			const Train *t = Train::From(v);
+			return GetString(STR_MOBILE_OVERVIEW_TRAIN_FIGURES, PackVelocity(t->GetDisplayMaxSpeed(), v->type), t->gcache.cached_power, t->gcache.cached_weight, v->GetDisplayRunningCost());
+		}
+		return GetString(STR_MOBILE_OVERVIEW_FIGURES, PackVelocity(v->GetDisplayMaxSpeed(), v->type), v->GetDisplayRunningCost());
+	}
+
+	/**
+	 * A tap on Overview.
+	 * @param pt Where, in window coordinates.
+	 * @param v The vehicle.
+	 */
+	void OnOverviewClick(Point pt, const Vehicle *v)
+	{
+		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MTR_OVERVIEW);
+		Rect r = nwid->GetCurrentRect();
+		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		int y = tr.top - this->overview_scroll->GetPosition();
+		for (const auto &[row, height] : this->GetOverviewRows()) {
+			Rect rr = tr.WithY(y, y + height - 1);
+			y += height;
+			if (pt.y < rr.top || pt.y > rr.bottom) continue;
+			switch (row) {
+				case OV_VEHICLES:
+					if (GetOverviewButton(rr).Contains(pt)) {
+						if (v->type == VehicleType::Train && v->IsStoppedInDepot()) ShowMobileNewTrainWindow(v->tile, v->index);
+						return;
+					}
+					/* A tap on the row shows or hides the vehicle cells (Sell, Refit, Details per vehicle). */
+					this->cells_open = !this->cells_open;
+					this->UpdateState();
+					return;
+				case OV_CELLS:
+					this->cell_vehicle = FindVehicleCell(this->cells, pt);
+					if (this->cell_vehicle != VehicleID::Invalid()) ShowVehicleCellMenu(this, WID_MTR_STRIP, this->cell_vehicle);
+					return;
+				case OV_SERVICE: {
+					Rect minus, plus;
+					GetServiceButtons(rr, minus, plus);
+					int step = (!v->ServiceIntervalIsPercent() && TimerGameEconomy::UsingWallclockUnits()) ? 5 : 10;
+					if (minus.Contains(pt)) {
+						step = -step;
+					} else if (!plus.Contains(pt)) {
+						return;
+					}
+					uint16_t interval = GetServiceIntervalClamped(v->GetServiceInterval() + step, v->ServiceIntervalIsPercent());
+					if (interval != v->GetServiceInterval()) Command<Commands::ChangeServiceInterval>::Post(STR_ERROR_CAN_T_CHANGE_SERVICING, v->index, interval, true, v->ServiceIntervalIsPercent());
+					return;
+				}
+				case OV_GROUP:
+					this->ShowGroupMenu();
+					return;
+				case OV_ENGINE:
+					this->engine_details = true;
+					this->UpdateState();
+					return;
+				default:
+					return;
+			}
+		}
+	}
+
+	/** Open the group list: the groups to move the vehicle to, ✓ on its own, and New group. */
+	void ShowGroupMenu()
+	{
+		const Vehicle *v = this->GetTrain();
+		if (v == nullptr) return;
+		DropDownList list;
+		list.push_back(MakeDropDownListStringItem(STR_GROUP_DEFAULT_TRAINS + to_underlying(v->type), DEFAULT_GROUP.base()));
+		for (const Group *g : Group::Iterate()) {
+			if (g->owner != _local_company || g->vehicle_type != v->type) continue;
+			list.push_back(MakeDropDownListStringItem(GetString(STR_GROUP_NAME, g->index), g->index.base()));
+		}
+		list.push_back(MakeDropDownListStringItem(STR_MOBILE_GROUP_NEW, NEW_GROUP.base()));
+		ShowDropDownList(this, std::move(list), v->group_id.base(), WID_MTR_OVERVIEW);
+	}
+
+	/** Entries of the ⋯ menu (round 8 design, 3.2). */
+	enum VehicleMenu : int { VM_SHOW_ON_MAP, VM_DEPOT, VM_SERVICE, VM_CLONE, VM_REFIT, VM_SELL, VM_CLEAR_TIMETABLE };
+
+	/** Open the ⋯ menu: Show on map, Send to depot, Service at depot, Clone, Refit, Sell...; Clear timetable on that tab. */
+	void ShowVehicleMenu()
+	{
+		const Vehicle *v = this->GetTrain();
+		if (v == nullptr) return;
+		DropDownList list;
+		list.push_back(MakeDropDownListStringItem(STR_MOBILE_SHOW_ON_MAP, VM_SHOW_ON_MAP));
+		list.push_back(MakeDropDownListStringItem(STR_MOBILE_TRAIN_SEND_TO_DEPOT, VM_DEPOT, v->IsInDepot()));
+		list.push_back(MakeDropDownListStringItem(STR_MOBILE_VEHICLE_MENU_SERVICE, VM_SERVICE, v->IsInDepot()));
+		list.push_back(MakeDropDownListStringItem(STR_MOBILE_TRAIN_CLONE, VM_CLONE));
+		list.push_back(MakeDropDownListStringItem(STR_MOBILE_VEHICLE_MENU_REFIT, VM_REFIT));
+		if (this->timetable) list.push_back(MakeDropDownListStringItem(STR_MOBILE_TIMETABLE_CLEAR, VM_CLEAR_TIMETABLE));
+		list.push_back(MakeDropDownListStringItem(STR_MOBILE_VEHICLE_MENU_SELL_VEHICLE, VM_SELL));
+		ShowDropDownList(this, std::move(list), -1, WID_MTR_RENAME);
+	}
+
+	/**
+	 * An entry of the ⋯ menu was chosen.
+	 * @param index The entry.
+	 */
+	void OnVehicleMenu(int index)
+	{
+		const Vehicle *v = this->GetTrain();
+		if (v == nullptr) return;
+		switch (index) {
+			case VM_SHOW_ON_MAP: ScrollMainWindowTo(v->x_pos, v->y_pos, v->z_pos); break;
+			case VM_DEPOT: Command<Commands::SendVehicleToDepot>::Post(GetCmdSendToDepotMsg(v), v->index, {}, {}); break;
+			case VM_SERVICE: Command<Commands::SendVehicleToDepot>::Post(GetCmdSendToDepotMsg(v), v->index, DepotCommandFlag::Service, {}); break;
+			case VM_CLONE:
+				if (v->IsInDepot()) {
+					Command<Commands::CloneVehicle>::Post(GetCmdBuildVehMsg(v), CcCloneVehicle, v->tile, v->index, false);
+				} else {
+					ShowErrorMessage(GetEncodedString(GetCmdBuildVehMsg(v)), GetEncodedString(STR_MOBILE_TRAIN_CLONE_IN_DEPOT), WarningLevel::Info);
+				}
+				break;
+			case VM_REFIT: ShowVehicleRefitWindow(v, INVALID_VEH_ORDER_ID, this, false); break;
+			case VM_CLEAR_TIMETABLE: this->OnClick({}, WID_MTR_CLEAR_TIMETABLE, 1); break;
+			case VM_SELL:
+				if (!v->IsStoppedInDepot()) {
+					ShowErrorMessage(GetEncodedString(GetCmdSellVehMsg(v)), GetEncodedString(STR_MOBILE_VEHICLE_SELL_IN_DEPOT), WarningLevel::Info);
+					break;
+				}
+				_mobile_train_sell = v->index;
+				ShowQuery(GetEncodedString(STR_MOBILE_VEHICLE_SELL_TITLE), GetEncodedString(STR_MOBILE_VEHICLE_SELL_TEXT, v->index), this, [](Window *, bool confirmed) {
+					if (!confirmed) return;
+					if (const Vehicle *sold = Vehicle::GetIfValid(_mobile_train_sell); sold != nullptr) {
+						Command<Commands::SellVehicle>::Post(GetCmdSellVehMsg(sold), sold->tile, sold->index, true, false, ClientID::Invalid);
+					}
+				}, false, STR_MOBILE_VEHICLE_SELL_VERB, true);
+				break;
+		}
 	}
 
 	/**
@@ -1655,32 +2043,40 @@ struct MobileTrainWindow : Window {
 		}
 
 		switch (widget) {
-			case WID_MTR_TITLE:
-				DrawMobileTitle(r, GetString(STR_MOBILE_TRAIN_NAME, v->index));
+			case WID_MTR_TITLE: {
+				/* The name with the rename icon: a tap renames (round 8 design, 3.2). */
+				int size = GetCharacterHeight(FontSize::Normal);
+				Rect icon = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0).WithWidth(size, !rtl);
+				ExtendedTextColour tc = MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Grey);
+				PixelColour colour = IsMobileSkinned() ? PixelColour{static_cast<uint8_t>(to_underlying(tc.colour))} : GetColourGradient(Colours::Grey, Shade::Darkest);
+				if (!DrawMobileIcon("rename", icon.left, CentreBounds(r.top, r.bottom + 1, size), size, colour) && SpriteExists(SPR_RENAME)) {
+					Dimension d = GetSpriteSize(SPR_RENAME);
+					DrawSprite(SPR_RENAME, PAL_NONE, icon.left, CentreBounds(r.top, r.bottom, d.height));
+				}
+				DrawMobileTitle(r.Indent(size + ScaleGUITrad(MOBILE_TEXT_INSET), !rtl), GetString(STR_MOBILE_TRAIN_NAME, v->index));
+				break;
+			}
+
+			case WID_MTR_OVERVIEW:
+				this->DrawOverview(r, v);
 				break;
 
 			case WID_MTR_STATUS: {
-				Rect tr = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
-				int y = CentreBounds(r.top, r.bottom, 2 * line);
-				bool stopped = v->vehstatus.Test(VehState::Stopped);
-				std::string state;
-				std::string detail;
-				if (stopped) {
-					state = GetString(STR_MOBILE_TRAIN_STOPPED);
+				/* The summary block (round 8 design, 3.2): the vehicle's sprites, its state, then speed and profits. */
+				Rect tr = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), ScaleGUITrad(4));
+				int strip = ScaleGUITrad(26);
+				DrawVehicleStrip(v, tr.WithHeight(strip), false, nullptr);
+				int y = tr.top + strip + ScaleGUITrad(4);
+				bool bad;
+				MobileVehicleStatus status = GetMobileVehicleStatus(v);
+				bad = status.bad;
+				std::string state = status.text;
+				if (v->vehstatus.Test(VehState::Stopped) && v->GetNumManualOrders() < 2) {
 					uint orders = v->GetNumManualOrders();
-					detail = orders == 0 ? GetString(STR_MOBILE_TRAIN_ADD_TWO_STOPS) : (orders == 1 ? GetString(STR_MOBILE_TRAIN_ADD_ONE_STOP) : GetString(STR_MOBILE_TRAIN_READY));
-				} else {
-					if (v->current_order.IsType(OT_GOTO_STATION)) {
-						state = GetString(STR_MOBILE_TRAIN_HEADING_TO, v->current_order.GetDestination());
-					} else if (v->current_order.IsType(OT_LOADING)) {
-						state = GetString(STR_VEHICLE_STATUS_LOADING_UNLOADING);
-					} else {
-						state = GetString(STR_MOBILE_TRAIN_RUNNING);
-					}
-					detail = GetString(STR_MOBILE_TRAIN_SPEED_PROFIT, PackVelocity(v->GetDisplaySpeed(), v->type), v->GetDisplayProfitThisYear());
+					state = orders == 0 ? GetString(STR_MOBILE_TRAIN_ADD_TWO_STOPS) : GetString(STR_MOBILE_TRAIN_ADD_ONE_STOP);
 				}
-				DrawString(tr.left, tr.right, y, state, stopped ? TextColour::Red : TextColour::DarkGreen);
-				DrawString(tr.left, tr.right, y + line, detail, TextColour::Black);
+				DrawString(tr.left, tr.right, y, state, bad ? MobileSkinTextColour(MobileSkinText::Negative, TextColour::Red) : ExtendedTextColour{TextColour::Black});
+				DrawString(tr.left, tr.right, y + line, GetString(STR_MOBILE_PAGE_FIGURES, PackVelocity(v->GetDisplaySpeed(), v->type), v->GetDisplayProfitThisYear(), v->GetDisplayProfitLastYear()), ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
 				break;
 			}
 
@@ -1896,6 +2292,8 @@ struct MobileTrainWindow : Window {
 	{
 		const Vehicle *v = this->GetTrain();
 		if (widget == WID_MTR_AUTOFILL && v != nullptr) return GetString(STR_MOBILE_TIMETABLE_AUTOFILL, v->vehicle_flags.Test(VehicleFlag::AutofillTimetable) ? STR_CONFIG_SETTING_ON : STR_CONFIG_SETTING_OFF);
+		if (widget == WID_MTR_BACK && v != nullptr) return GetString(STR_MOBILE_PAGE_BACK, STR_MOBILE_TAB_TRAINS + to_underlying(v->type));
+		if (widget == WID_MTR_FOLLOW) return GetString(STR_MOBILE_PAGE_FOLLOW, this->IsFollowed() ? STR_CONFIG_SETTING_ON : STR_CONFIG_SETTING_OFF);
 		if (widget == WID_MTR_START_DATE && v != nullptr) {
 			if (!v->vehicle_flags.Test(VehicleFlag::TimetableStarted) && v->timetable_start == 0) return GetString(STR_MOBILE_TIMETABLE_START_UNSET);
 			if (v->timetable_start == 0) return GetString(STR_MOBILE_TIMETABLE_STARTED);
@@ -1944,6 +2342,8 @@ struct MobileTrainWindow : Window {
 
 	std::string GetMobileDropDownTitle(WidgetID widget) const override
 	{
+		if (widget == WID_MTR_OVERVIEW) return GetString(STR_MOBILE_OVERVIEW_GROUP);
+		if (widget == WID_MTR_SKIP) return GetString(STR_MOBILE_PAGE_SKIP_TITLE);
 		if (widget == WID_MTR_RENAME) {
 			const Vehicle *v = this->GetTrain();
 			return v == nullptr ? std::string{} : GetString(STR_MOBILE_TRAIN_NAME, v->index);
@@ -1993,7 +2393,17 @@ struct MobileTrainWindow : Window {
 	void OnDropdownSelect(WidgetID widget, int index, int) override
 	{
 		if (widget == WID_MTR_RENAME) {
+			this->OnVehicleMenu(index);
+			return;
+		}
+		if (widget == WID_MTR_OVERVIEW) {
+			/* The group list of Overview's Group row. */
 			this->OnTitleMenu(index);
+			return;
+		}
+		if (widget == WID_MTR_SKIP) {
+			const Vehicle *sv = this->GetTrain();
+			if (sv != nullptr) Command<Commands::SkipToOrder>::Post(STR_ERROR_CAN_T_SKIP_TO_ORDER, sv->tile, sv->index, static_cast<VehicleOrderID>(index));
 			return;
 		}
 		if (widget == WID_MTR_START_DATE) {
@@ -2007,8 +2417,9 @@ struct MobileTrainWindow : Window {
 				case VCM_SELL: SellTrainVehicle(this, cv->index); break;
 				case VCM_REFIT: ShowVehicleRefitWindow(cv, INVALID_VEH_ORDER_ID, this, false); break;
 				case VCM_DETAILS:
-					/* The Details tab, at this vehicle's block. */
+					/* Overview's Engine details, at this vehicle's block. */
 					this->details = true;
+					this->engine_details = true;
 					this->timetable = false;
 					this->details_vehicle = cv->index;
 					this->UpdateState();
@@ -2049,9 +2460,54 @@ struct MobileTrainWindow : Window {
 		const Vehicle *v = this->GetTrain();
 		if (v == nullptr) return;
 		switch (widget) {
-			case WID_MTR_CLOSE: this->Close(); break;
+			case WID_MTR_CLOSE:
+				/* ✕ closes the sheet; ‹ goes back to the list (round 8 design, 3.2). Outside the sheet (a landscape side panel, an
+				 * info window) it closes the page. */
+				if (IsMobileSheetOverlay(this)) {
+					CloseMobileSheetFromPage();
+				} else {
+					this->Close();
+				}
+				return;
+			case WID_MTR_BACK: {
+				/* Back to the list it came from; from the map, the Vehicles hub's list of its type. */
+				VehicleType type = v->type;
+				this->Close();
+				static const WindowClass list_classes[] = {WindowClass::TrainList, WindowClass::RoadVehicleList, WindowClass::ShipList, WindowClass::AircraftList};
+				if (FindWindowByClass(list_classes[to_underlying(type)]) == nullptr) ShowVehicleListWindow(_local_company, type);
+				return;
+			}
 			case WID_MTR_RENAME:
-				this->ShowTitleMenu();
+				this->ShowVehicleMenu();
+				break;
+			case WID_MTR_FOLLOW: {
+				Window *main = GetMainWindow();
+				if (main == nullptr || main->viewport == nullptr) break;
+				if (this->IsFollowed()) {
+					main->viewport->follow_vehicle = VehicleID::Invalid();
+				} else {
+					ScrollMainWindowTo(v->x_pos, v->y_pos, v->z_pos);
+					main->viewport->follow_vehicle = v->index;
+				}
+				this->UpdateState();
+				break;
+			}
+			case WID_MTR_SKIP: {
+				DropDownList list;
+				int i = 0;
+				for (const Order &o : v->Orders()) {
+					list.push_back(MakeDropDownListStringItem(GetString(STR_MOBILE_PAGE_SKIP_TO, i + 1, GetOrderName(o)), i, false));
+					i++;
+				}
+				if (!list.empty()) ShowDropDownList(this, std::move(list), v->cur_real_order_index, widget);
+				break;
+			}
+			case WID_MTR_OVERVIEW:
+				this->OnOverviewClick(pt, v);
+				break;
+			case WID_MTR_DETAILS_BACK:
+				this->engine_details = false;
+				this->UpdateState();
 				break;
 			case WID_MTR_TITLE:
 				/* A tap on the name renames the train (a shortcut for ⋯ › Rename). */
@@ -2065,6 +2521,7 @@ struct MobileTrainWindow : Window {
 			case WID_MTR_TAB_ORDERS:
 			case WID_MTR_TAB_DETAILS:
 			case WID_MTR_TAB_TIMETABLE:
+				this->engine_details = false;
 				this->details = widget == WID_MTR_TAB_DETAILS;
 				this->timetable = widget == WID_MTR_TAB_TIMETABLE;
 				if (this->details || this->timetable) this->SetAdding(false);
@@ -2189,25 +2646,33 @@ struct MobileTrainWindow : Window {
 };
 
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_train_widgets = {
+	/* Round 8 design, 3.2: one header row, ‹ list · name · ⋯ · ✕. */
 	NWidget(NWID_HORIZONTAL),
-		NWidget(WWT_PANEL, Colours::Grey, WID_MTR_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_RENAME), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_ORDERS_MENU, STR_MOBILE_VEHICLE_MENU_TOOLTIP),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_BACK), SetMinimalSize(75, 44), SetStringTip(STR_NULL, STR_MOBILE_PAGE_BACK_TOOLTIP),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MTR_TITLE), SetMinimalSize(0, 44), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_VEHICLE_RENAME), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_RENAME), SetMinimalSize(40, 44), SetStringTip(STR_MOBILE_ORDERS_MENU, STR_MOBILE_VEHICLE_MENU_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_CLOSE), SetMinimalSize(40, 44), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
 	EndContainer(),
+	/* The summary block, always visible: sprites, state, speed and profits; Start or Stop, and Follow. */
 	NWidget(WWT_PANEL, Colours::Grey),
 		NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
 			NWidget(WWT_EMPTY, Colours::Invalid, WID_MTR_STATUS), SetFill(1, 1), SetResize(1, 0),
-			NWidget(NWID_SELECTION, Colours::Invalid, WID_MTR_SEL_START),
-				NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_MTR_START), SetMinimalSize(90, 40), SetStringTip(STR_MOBILE_TRAIN_START, STR_VEHICLE_VIEW_TRAIN_STATUS_START_STOP_TOOLTIP),
-				NWidget(WWT_PUSHTXTBTN, Colours::Red, WID_MTR_STOP), SetMinimalSize(90, 40), SetStringTip(STR_MOBILE_TRAIN_STOP, STR_VEHICLE_VIEW_TRAIN_STATUS_START_STOP_TOOLTIP),
+			NWidget(NWID_VERTICAL), SetPIP(0, 4, 0),
+				NWidget(NWID_SELECTION, Colours::Invalid, WID_MTR_SEL_START),
+					NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_MTR_START), SetMinimalSize(80, 40), SetStringTip(STR_MOBILE_TRAIN_START, STR_VEHICLE_VIEW_TRAIN_STATUS_START_STOP_TOOLTIP),
+					NWidget(WWT_PUSHTXTBTN, Colours::Red, WID_MTR_STOP), SetMinimalSize(80, 40), SetStringTip(STR_MOBILE_TRAIN_STOP, STR_VEHICLE_VIEW_TRAIN_STATUS_START_STOP_TOOLTIP),
+				EndContainer(),
+				NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_FOLLOW), SetMinimalSize(80, 32), SetToolTip(STR_MOBILE_PAGE_FOLLOW_TOOLTIP),
 			EndContainer(),
 		EndContainer(),
 	EndContainer(),
+	/* Tabs: Overview · Orders · Timetable. */
 	NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
-		NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_ORDERS), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_TAB_ORDERS),
-		NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_TIMETABLE), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_TAB_TIMETABLE),
-		NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_DETAILS), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_TAB_DETAILS),
+		NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_DETAILS), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_PAGE_TAB_OVERVIEW),
+		NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_ORDERS), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_TAB_ORDERS),
+		NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_TAB_TIMETABLE), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_TAB_TIMETABLE),
 	EndContainer(),
+	/* One scroll area per tab. */
 	NWidget(NWID_SELECTION, Colours::Invalid, WID_MTR_SEL_CONTENT),
 		/* Orders. */
 		NWidget(NWID_VERTICAL),
@@ -2218,38 +2683,44 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_train_widgets
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_MTR_SEL_CHIPS),
 				NWidget(WWT_PANEL, Colours::Grey, WID_MTR_CHIP_FIRST), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_ORDERS_CHIP_TOOLTIP), EndContainer(),
 			EndContainer(),
-			NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_ADD_STOPS), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_ORDERS_ADD_STOPS, STR_MOBILE_ORDERS_ADD_STOPS_TOOLTIP),
 		EndContainer(),
-		/* Details. */
+		/* Overview. */
+		NWidget(NWID_HORIZONTAL),
+			NWidget(WWT_PANEL, Colours::Grey, WID_MTR_OVERVIEW), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MTR_OVERVIEW_SCROLL), EndContainer(),
+			NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MTR_OVERVIEW_SCROLL),
+		EndContainer(),
+		/* Timetable. */
+		NWidget(NWID_HORIZONTAL),
+			NWidget(WWT_PANEL, Colours::Grey, WID_MTR_TIMETABLE), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MTR_TIMETABLE_SCROLL), SetToolTip(STR_MOBILE_TIMETABLE_TOOLTIP), EndContainer(),
+			NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MTR_TIMETABLE_SCROLL),
+		EndContainer(),
+		/* Overview's Engine details: the vehicle cells and a block per vehicle, ‹ back to Overview. */
 		NWidget(NWID_VERTICAL),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_DETAILS_BACK), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_PAGE_DETAILS_BACK), SetAlignment({AlignmentH::Start, AlignmentV::Middle}),
 			NWidget(WWT_PANEL, Colours::Grey),
 				NWidget(WWT_EMPTY, Colours::Invalid, WID_MTR_STRIP), SetFill(1, 0), SetResize(1, 0),
 			EndContainer(),
-			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_ADD_VEHICLES), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_ADD_VEHICLES, STR_MOBILE_TRAIN_ADD_VEHICLES_TOOLTIP),
-			NWidget(WWT_PANEL, Colours::Grey, WID_MTR_SERVICE), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_VEHICLE_DETAILS_INCREASE_SERVICING_INTERVAL_TOOLTIP_DAYS), EndContainer(),
 			NWidget(NWID_HORIZONTAL),
 				NWidget(WWT_PANEL, Colours::Grey, WID_MTR_DETAILS), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MTR_DETAILS_SCROLL), EndContainer(),
 				NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MTR_DETAILS_SCROLL),
 			EndContainer(),
 		EndContainer(),
-		/* Timetable. */
-		NWidget(NWID_VERTICAL),
-			NWidget(NWID_HORIZONTAL),
-				NWidget(WWT_PANEL, Colours::Grey, WID_MTR_TIMETABLE), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MTR_TIMETABLE_SCROLL), SetToolTip(STR_MOBILE_TIMETABLE_TOOLTIP), EndContainer(),
-				NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MTR_TIMETABLE_SCROLL),
-			EndContainer(),
-			NWidget(WWT_DROPDOWN, Colours::Grey, WID_MTR_START_DATE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_TIMETABLE_START_TOOLTIP),
-			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_AUTOFILL), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TIMETABLE_AUTOFILL, STR_TIMETABLE_AUTOFILL_TOOLTIP),
-				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_CLEAR_TIMETABLE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TIMETABLE_CLEAR, STR_MOBILE_TIMETABLE_CLEAR),
-				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_MORE_TIMETABLE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TIMETABLE_MORE_SHORT, STR_MOBILE_TIMETABLE_MORE),
+	EndContainer(),
+	/* The footer of the tab, pinned above the dock: Orders [+ Add stops · Skip to...], Timetable [Autofill · Start · More]. */
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_MTR_SEL_FOOTER),
+		NWidget(WWT_PANEL, Colours::Grey),
+			NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
+				NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_ADD_STOPS), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_ORDERS_ADD_STOPS, STR_MOBILE_ORDERS_ADD_STOPS_TOOLTIP),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_SKIP), SetMinimalSize(110, 40), SetStringTip(STR_MOBILE_PAGE_SKIP, STR_MOBILE_PAGE_SKIP_TOOLTIP),
 			EndContainer(),
 		EndContainer(),
-	EndContainer(),
-	NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_SHOW_ON_MAP), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_SHOW_ON_MAP, STR_VEHICLE_VIEW_TRAIN_CENTER_TOOLTIP),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_DEPOT), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_SEND_TO_DEPOT, STR_VEHICLE_VIEW_TRAIN_SEND_TO_DEPOT_TOOLTIP),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_CLONE), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TRAIN_CLONE, STR_VEHICLE_VIEW_CLONE_TRAIN_INFO),
+		NWidget(WWT_PANEL, Colours::Grey),
+			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPadding(4), SetPIP(0, 4, 0),
+				NWidget(WWT_TEXTBTN, Colours::Grey, WID_MTR_AUTOFILL), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TIMETABLE_AUTOFILL, STR_TIMETABLE_AUTOFILL_TOOLTIP),
+				NWidget(WWT_DROPDOWN, Colours::Grey, WID_MTR_START_DATE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_TIMETABLE_START_TOOLTIP),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTR_MORE_TIMETABLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_TIMETABLE_MORE_SHORT, STR_MOBILE_TIMETABLE_MORE),
+			EndContainer(),
+		EndContainer(),
 	EndContainer(),
 };
 
@@ -2694,64 +3165,6 @@ void ShowMobileAutoreplace(VehicleType type, GroupID group)
 /* --- Train list --- */
 
 /** The company's trains, or those calling at a station: name and state, profit, and a row opens the train. */
-/** A vehicle's state in a line (round 8 design, 3.1 and 3.2): what it does, and whether that is a problem. */
-struct MobileVehicleStatus {
-	std::string text; ///< "Heading to Lufield Valley", "Loading at ...", "Stopped in depot", ...
-	bool moving = false; ///< It's on its way: its speed is worth showing.
-	bool bad = false; ///< Stopped, broken down, lost, ...: drawn in the negative colour.
-};
-
-/**
- * The state of a vehicle, as the desktop vehicle window's status bar tells it, in the mobile layout's words.
- * @param v The vehicle (the front of a train).
- * @return The state.
- */
-static MobileVehicleStatus GetMobileVehicleStatus(const Vehicle *v)
-{
-	if (v->vehstatus.Test(VehState::Crashed)) return {GetString(STR_MOBILE_VEHICLE_CRASHED), false, true};
-	if (v->type != VehicleType::Aircraft && v->breakdown_ctr == 1) return {GetString(STR_MOBILE_VEHICLE_BROKEN_DOWN), false, true};
-	if (v->vehstatus.Test(VehState::Stopped)) {
-		if (v->IsStoppedInDepot()) return {GetString(STR_MOBILE_VEHICLE_STOPPED_IN_DEPOT), false, true};
-		if (v->type == VehicleType::Train && Train::From(v)->gcache.cached_power == 0) return {GetString(STR_MOBILE_VEHICLE_NO_POWER), false, true};
-		return {GetString(v->GetNumManualOrders() == 0 ? STR_MOBILE_TRAIN_STOPPED_NO_ORDERS : STR_MOBILE_TRAIN_STOPPED), false, true};
-	}
-	if (v->IsInDepot() && v->IsWaitingForUnbunching()) return {GetString(STR_MOBILE_VEHICLE_UNBUNCHING), false, false};
-	if (v->type == VehicleType::Train && Train::From(v)->flags.Test(VehicleRailFlag::Stuck) && !v->current_order.IsType(OT_LOADING)) return {GetString(STR_MOBILE_VEHICLE_WAITING_PATH), false, true};
-	if (v->type == VehicleType::Aircraft && Aircraft::From(v)->flags.Test(VehicleAirFlag::DestinationTooFar) && !v->current_order.IsType(OT_LOADING)) return {GetString(STR_MOBILE_VEHICLE_TOO_FAR), false, true};
-
-	bool lost = v->vehicle_flags.Test(VehicleFlag::PathfinderLost);
-	switch (v->current_order.GetType()) {
-		case OT_GOTO_STATION:
-			return {GetString(lost ? STR_MOBILE_VEHICLE_CANT_REACH : STR_MOBILE_TRAIN_HEADING_TO, v->current_order.GetDestination()), true, lost};
-		case OT_GOTO_WAYPOINT:
-			return {GetString(lost ? STR_MOBILE_VEHICLE_CANT_REACH_WAYPOINT : STR_MOBILE_VEHICLE_HEADING_TO_WAYPOINT, v->current_order.GetDestination()), true, lost};
-		case OT_GOTO_DEPOT:
-			return {GetString(lost ? STR_MOBILE_VEHICLE_CANT_REACH_DEPOT : STR_MOBILE_VEHICLE_HEADING_TO_DEPOT), true, lost};
-		case OT_LOADING:
-			return {GetString(STR_MOBILE_VEHICLE_LOADING_AT, v->last_station_visited), false, false};
-		case OT_LEAVESTATION:
-			if (v->type != VehicleType::Aircraft) return {GetString(STR_MOBILE_VEHICLE_LEAVING), true, false};
-			[[fallthrough]];
-		default:
-			if (v->GetNumManualOrders() == 0) return {GetString(STR_MOBILE_VEHICLE_NO_ORDERS), true, false};
-			return {GetString(STR_MOBILE_TRAIN_RUNNING), true, false};
-	}
-}
-
-/**
- * A vehicle's state with its speed while it moves: "Heading to Lufield Valley · 58 km/h".
- * @param v The vehicle.
- * @param[out] bad Whether the state is a problem.
- * @return The line.
- */
-static std::string GetMobileVehicleStatusLine(const Vehicle *v, bool &bad)
-{
-	MobileVehicleStatus status = GetMobileVehicleStatus(v);
-	bad = status.bad;
-	if (!status.moving) return status.text;
-	return GetString(STR_MOBILE_VEHICLE_STATUS_SPEED, status.text, PackVelocity(v->GetDisplaySpeed(), v->type));
-}
-
 struct MobileTrainListWindow : Window {
 	StationID station; ///< Only trains calling here, or invalid for all.
 	VehicleType type; ///< The vehicles listed.
