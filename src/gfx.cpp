@@ -1186,6 +1186,23 @@ static void GfxBlitter(const Sprite * const sprite, int x, int y, BlitterMode mo
 }
 
 /**
+ * Draw a one-colour sprite (pixels of palette index 1 with an alpha, like a font glyph) in a colour: the mono icons
+ * of the mobile layout's skins.
+ * @param sprite The sprite, encoded as SpriteType::Font.
+ * @param x Left edge.
+ * @param y Top edge.
+ * @param colour The colour to draw it in.
+ */
+void GfxBlitTintedSprite(const Sprite *sprite, int x, int y, PixelColour colour)
+{
+	static uint8_t remap[256];
+	for (uint i = 0; i < std::size(remap); i++) remap[i] = static_cast<uint8_t>(i);
+	remap[1] = colour.p;
+	_colour_remap_ptr = remap;
+	GfxMainBlitter(sprite, x, y, BlitterMode::ColourRemap);
+}
+
+/**
  * Draws a sprite to a new RGBA buffer (see Colour union) instead of drawing to the screen.
  *
  * @param spriteId The sprite to draw.

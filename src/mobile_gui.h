@@ -30,6 +30,7 @@ Point GetMobileToolbarAlignedWindowPosition(int window_width);
 void ApplyMobileLayoutSetting();
 void ApplyMobileSystemBars();
 int GetMobileKeyboardHeight();
+Rect DrawMobileStatusWarning(const Rect &tr, const Rect &r);
 Rect GetMobileVisibleMapRect();
 Rect GetMobileEdgeGaps();
 Point GetMobileMapCentreOffset();

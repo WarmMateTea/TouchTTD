@@ -684,10 +684,7 @@ struct BuildRoadToolbarWindow : Window {
 				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
 				if (colour == TextColour::Red) {
 					/* Errors start with a warning sign. */
-					Dimension d = GetSpriteSize(SPR_WARNING_SIGN);
-					bool rtl = _current_text_dir == TD_RTL;
-					DrawSprite(SPR_WARNING_SIGN, PAL_NONE, rtl ? tr.right - d.width + 1 : tr.left, CentreBounds(r.top, r.bottom, d.height));
-					tr = tr.Indent(d.width + WidgetDimensions::scaled.hsep_normal, rtl);
+					tr = DrawMobileStatusWarning(tr, r);
 				}
 				int lines_height = std::min<int>(tr.Height(), GetCharacterHeight(FontSize::Normal) * 2);
 				tr.top = CentreBounds(r.top, r.bottom, std::min(lines_height, GetStringHeight(status, tr.Width())));

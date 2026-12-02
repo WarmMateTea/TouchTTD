@@ -23,6 +23,7 @@
 #include "mobile_company_gui.h"
 #include "mobile_network_gui.h"
 #include "mobile_skin.h"
+#include "mobile_icons.h"
 #include "gui.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -2257,6 +2258,28 @@ Point GetMobileToolbarAlignedWindowPosition(int window_width)
 	Rect safe = GetSafeArea();
 	int map_left = (dock != nullptr && IsLandscape()) ? dock->left + dock->width : safe.left;
 	return {std::max(map_left, CentreBounds(map_left, safe.right + 1, window_width)), safe.top + ScaleGUITrad(MOBILE_MAP_STRIP)};
+}
+
+/**
+ * Draw the warning sign that starts an error in a status line: the mono `warning` icon in the skin's warning colour
+ * (red in Classic) in every skin, the size of the text (round 8 design, 7.1).
+ * @param tr Where the status text goes.
+ * @param r The status widget, to centre the sign in.
+ * @return Where the text goes now, after the sign.
+ */
+Rect DrawMobileStatusWarning(const Rect &tr, const Rect &r)
+{
+	bool rtl = _current_text_dir == TD_RTL;
+	int size = GetCharacterHeight(FontSize::Normal);
+	ExtendedTextColour warning = MobileSkinTextColour(MobileSkinText::Warning, TextColour::Red);
+	PixelColour colour = IsMobileSkinned() ? PixelColour{static_cast<uint8_t>(to_underlying(warning.colour))} : PC_RED;
+	if (DrawMobileIcon("warning", rtl ? tr.right - size + 1 : tr.left, CentreBounds(r.top, r.bottom + 1, size), size, colour)) {
+		return tr.Indent(size + WidgetDimensions::scaled.hsep_normal, rtl);
+	}
+	/* Without the icon sheet: the classic warning sprite. */
+	Dimension d = GetSpriteSize(SPR_WARNING_SIGN);
+	DrawSprite(SPR_WARNING_SIGN, PAL_NONE, rtl ? tr.right - d.width + 1 : tr.left, CentreBounds(r.top, r.bottom, d.height));
+	return tr.Indent(d.width + WidgetDimensions::scaled.hsep_normal, rtl);
 }
 
 /** @return The height of the soft keyboard in screen pixels; 0 when it's hidden, or there is none. */
