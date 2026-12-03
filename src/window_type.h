@@ -869,6 +869,12 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileChatButton,
 
+	/**
+	 * Mobile layout: the Build sheet, what to build (round 8 design, 1.1); %Window numbers:
+	 *   - 0 = #MobileBuildSheetWidgets
+	 */
+	MobileBuildSheet,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

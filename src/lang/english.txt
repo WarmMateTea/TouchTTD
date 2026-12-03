@@ -1555,6 +1555,19 @@ STR_MOBILE_VEHICLE_LOADING_AT                                   :Loading at {STA
 STR_MOBILE_VEHICLE_LEAVING                                      :Leaving
 STR_MOBILE_VEHICLE_NO_ORDERS                                    :No orders
 STR_MOBILE_TAB_COUNT                                            :{STRING} {COMMA}
+STR_MOBILE_BUILD_SHEET_TITLE                                    :What do you want to build?
+STR_MOBILE_BUILD_SHEET_RAIL                                     :Rail
+STR_MOBILE_BUILD_SHEET_ROAD                                     :Road and tram
+STR_MOBILE_BUILD_SHEET_WATER                                    :Water
+STR_MOBILE_BUILD_SHEET_AIR                                      :Air
+STR_MOBILE_BUILD_SHEET_LAND                                     :Land
+STR_MOBILE_BUILD_SHEET_CANAL                                    :Canals
+STR_MOBILE_BUILD_SHEET_LOCK                                     :Locks
+STR_MOBILE_BUILD_SHEET_DOCK                                     :Docks
+STR_MOBILE_BUILD_SHEET_AIRPORT                                  :Airports
+STR_MOBILE_BUILD_SHEET_LANDSCAPING                              :Landscaping
+STR_MOBILE_BUILD_SHEET_TREES                                    :Trees
+STR_MOBILE_BUILD_SHEET_SIGN                                     :Signs
 STR_MOBILE_CARD_STOPS                                           :{COMMA} stop{P "" s}
 STR_MOBILE_CARD_TIMETABLE_NOT_SET                               :not set
 STR_MOBILE_CARD_TIMETABLE_ON_TIME                               :on time
