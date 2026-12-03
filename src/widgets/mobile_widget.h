@@ -41,6 +41,14 @@ enum MobileBuildMenuWidgets : WidgetID {
 	WID_MB_RAILTYPES, ///< List of rail types.
 };
 
+/** Widgets of the #MobileBuildSheetWindow class. */
+enum MobileBuildSheetWidgets : WidgetID {
+	WID_MBS_TITLE, ///< Title: what do you want to build.
+	WID_MBS_CLOSE, ///< Close.
+	WID_MBS_LIST, ///< The sections and their tiles.
+	WID_MBS_SCROLL, ///< Scrollbar of the list.
+};
+
 /** Widgets of the #MobileErrorWindow class. */
 enum MobileErrorWidgets : WidgetID {
 	WID_MERR_TEXT,    ///< The error; tapping it dismisses it.

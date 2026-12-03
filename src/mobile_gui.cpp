@@ -79,6 +79,8 @@
 #	include "os/android/android_bridge.h"
 #endif
 #include "widgets/mobile_widget.h"
+#include "widgets/terraform_widget.h"
+#include "widgets/dock_widget.h"
 #include "mobile_toolbar.h"
 #include "widgets/road_widget.h"
 #include "widgets/rail_widget.h"
@@ -1115,6 +1117,245 @@ static WindowDesc _mobile_build_menu_desc(
 	_nested_mobile_build_menu_widgets
 );
 
+/* --- Build sheet --- */
+
+/** What a tile of the Build sheet opens. */
+struct BuildSheetTile {
+	StringID section; ///< The section it's in.
+	std::string name; ///< Its name.
+	SpriteID sprite; ///< Its icon.
+	BuildCategory category; ///< The toolbar it opens.
+	int type = -1; ///< The rail, road or tram type, or -1.
+	WidgetID tool = INVALID_WIDGET; ///< A tool to select in the toolbar, or INVALID_WIDGET.
+	bool available = true; ///< The company can build it now.
+};
+
+static std::string _last_build_sheet_tile; ///< Name of the tile tapped last: highlighted the next time.
+
+/** The Build sheet (round 8 design, 1.1): every type and kind of construction as tiles, in sections. */
+struct MobileBuildSheetWindow : Window {
+	static constexpr int TILE_HEIGHT = 56; ///< Height of a tile.
+	static constexpr int HEADER_HEIGHT = 28; ///< Height of a section's header.
+	static constexpr int GAP = 4; ///< Space between tiles.
+	std::vector<BuildSheetTile> tiles; ///< The tiles, section by section.
+	Scrollbar *vscroll = nullptr;
+
+	MobileBuildSheetWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->BuildTiles();
+		this->CreateNestedTree();
+		this->vscroll = this->GetScrollbar(WID_MBS_SCROLL);
+		this->FinishInitNested(0);
+		this->vscroll->SetStepSize(GetCharacterHeight(FontSize::Normal));
+	}
+
+	/** List the tiles: the types the desktop's dropdowns list for this year, and the other kinds of construction. */
+	void BuildTiles()
+	{
+		this->tiles.clear();
+		const Company *c = Company::GetIfValid(_local_company);
+		RailTypes rail = GetRailTypes(true);
+		rail.Reset(_railtypes_hidden_mask);
+		for (RailType rt : _sorted_railtypes) {
+			if (!rail.Test(rt)) continue;
+			const RailTypeInfo *rti = GetRailTypeInfo(rt);
+			this->tiles.push_back({STR_MOBILE_BUILD_SHEET_RAIL, GetString(rti->strings.name), rti->gui_sprites.build_x_rail, BuildCategory::Rail, rt, INVALID_WIDGET, c != nullptr && c->avail_railtypes.Test(rt)});
+		}
+		RoadTypes road = GetRoadTypes(true);
+		road.Reset(_roadtypes_hidden_mask);
+		for (RoadTramType rtt : {RoadTramType::Road, RoadTramType::Tram}) {
+			for (RoadType rt : _sorted_roadtypes) {
+				if (!road.Test(rt) || GetRoadTramType(rt) != rtt) continue;
+				const RoadTypeInfo *rti = GetRoadTypeInfo(rt);
+				this->tiles.push_back({STR_MOBILE_BUILD_SHEET_ROAD, GetString(rti->strings.name), rti->gui_sprites.build_x_road, rtt == RoadTramType::Road ? BuildCategory::Road : BuildCategory::Tram, rt, INVALID_WIDGET, c != nullptr && c->avail_roadtypes.Test(rt)});
+			}
+		}
+		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_WATER, GetString(STR_MOBILE_BUILD_SHEET_CANAL), SPR_IMG_BUILD_CANAL, BuildCategory::Water, -1, WID_DT_CANAL});
+		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_WATER, GetString(STR_MOBILE_BUILD_SHEET_LOCK), SPR_IMG_BUILD_LOCK, BuildCategory::Water, -1, WID_DT_LOCK});
+		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_WATER, GetString(STR_MOBILE_BUILD_SHEET_DOCK), SPR_IMG_SHIP_DOCK, BuildCategory::Water, -1, WID_DT_STATION});
+		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_AIR, GetString(STR_MOBILE_BUILD_SHEET_AIRPORT), SPR_IMG_AIRPORT, BuildCategory::Air});
+		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_LAND, GetString(STR_MOBILE_BUILD_SHEET_LANDSCAPING), SPR_IMG_LANDSCAPING, BuildCategory::Landscape});
+		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_LAND, GetString(STR_MOBILE_BUILD_SHEET_TREES), SPR_IMG_PLANTTREES, BuildCategory::Landscape, -1, WID_TT_PLANT_TREES});
+		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_LAND, GetString(STR_MOBILE_BUILD_SHEET_SIGN), SPR_IMG_SIGN, BuildCategory::Landscape, -1, WID_TT_PLACE_SIGN});
+		for (BuildSheetTile &t : this->tiles) {
+			if (!IsBuildCategoryAvailable(t.category)) t.available = false;
+		}
+	}
+
+	/** @return Tiles per row: 4 in portrait, 3 in landscape (round 8 design, 1.1). */
+	int GetColumns() const
+	{
+		return IsMobileLandscapeLayout() ? 3 : 4;
+	}
+
+	/**
+	 * Lay the tiles out: each tile's rectangle, relative to the top of the list's content.
+	 * @param width The list's inner width.
+	 * @param[out] headers Each section's header: its top and its title.
+	 * @return The rectangles, one per tile; their total height is the bottom of the last one.
+	 */
+	std::vector<Rect> LayoutTiles(int width, std::vector<std::pair<int, StringID>> *headers = nullptr) const
+	{
+		std::vector<Rect> rects;
+		int cols = this->GetColumns();
+		int gap = ScaleGUITrad(GAP);
+		int tw = (width - (cols - 1) * gap) / cols;
+		int th = ScaleGUITrad(TILE_HEIGHT);
+		int y = 0;
+		int col = 0;
+		StringID section = STR_NULL;
+		for (const BuildSheetTile &t : this->tiles) {
+			if (t.section != section) {
+				if (col != 0) y += th + gap;
+				col = 0;
+				if (headers != nullptr) headers->emplace_back(y, t.section);
+				y += ScaleGUITrad(HEADER_HEIGHT);
+				section = t.section;
+			}
+			int x = (_current_text_dir == TD_RTL) ? width - (col + 1) * tw - col * gap : col * (tw + gap);
+			rects.push_back({x, y, x + tw - 1, y + th - 1});
+			if (++col == cols) {
+				col = 0;
+				y += th + gap;
+			}
+		}
+		return rects;
+	}
+
+	/** @return The height of all the sections. */
+	int GetContentHeight() const
+	{
+		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MBS_LIST);
+		std::vector<Rect> rects = this->LayoutTiles(nwid->current_x - 2 * ScaleGUITrad(MOBILE_TEXT_INSET));
+		return rects.empty() ? 0 : rects.back().bottom + 1 + ScaleGUITrad(GAP);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
+	{
+		if (widget == WID_MBS_TITLE) size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
+		if (widget == WID_MBS_LIST) {
+			fill.height = resize.height = 1;
+			size.height = ScaleGUITrad(HEADER_HEIGHT + 2 * TILE_HEIGHT);
+		}
+	}
+
+	void OnResize() override
+	{
+		this->vscroll->SetCapacityFromWidget(this, WID_MBS_LIST);
+		this->vscroll->SetCount(this->GetContentHeight());
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget == WID_MBS_TITLE) {
+			DrawMobileTitle(r, GetString(STR_MOBILE_BUILD_SHEET_TITLE));
+			return;
+		}
+		if (widget != WID_MBS_LIST) return;
+
+		Rect inner = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		int top = r.top + ScaleGUITrad(GAP) - this->vscroll->GetPosition();
+		std::vector<std::pair<int, StringID>> headers;
+		std::vector<Rect> rects = this->LayoutTiles(inner.Width(), &headers);
+		int line = GetCharacterHeight(FontSize::Normal);
+		for (const auto &[y, title] : headers) {
+			int hy = top + y;
+			if (hy + ScaleGUITrad(HEADER_HEIGHT) < r.top || hy > r.bottom) continue;
+			DrawString(inner.left, inner.right, hy + ScaleGUITrad(HEADER_HEIGHT) - line - ScaleGUITrad(4), title, ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
+		}
+		for (size_t i = 0; i < this->tiles.size(); i++) {
+			const BuildSheetTile &t = this->tiles[i];
+			Rect tr = rects[i].Translate(inner.left, top);
+			if (tr.bottom < r.top || tr.top > r.bottom) continue;
+			/* The last type used is highlighted, so it's one tap from the dock. */
+			bool last = t.name == _last_build_sheet_tile;
+			DrawFrameRect(tr, Colours::Grey, last ? FrameFlags{FrameFlag::Lowered} : FrameFlags{});
+			Dimension d = GetSpriteSize(t.sprite);
+			int icon_top = tr.top + ScaleGUITrad(6);
+			DrawSprite(t.sprite, t.available ? PAL_NONE : PALETTE_TO_GREY, CentreBounds(tr.left, tr.right + 1, d.width), icon_top);
+			Rect text = tr.Shrink(ScaleGUITrad(2), 0).WithY(icon_top + d.height + ScaleGUITrad(2), tr.bottom - ScaleGUITrad(2));
+			DrawStringMultiLineWithClipping(text, t.name, t.available ? TextColour::Black : TextColour::Grey, AlignmentH::Centre);
+		}
+	}
+
+	void OnClick(Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget == WID_MBS_CLOSE) {
+			CloseMobileSheet();
+			RelocateMobileWindows();
+			return;
+		}
+		if (widget != WID_MBS_LIST) return;
+		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MBS_LIST);
+		Rect r = nwid->GetCurrentRect();
+		Rect inner = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		int top = r.top + ScaleGUITrad(GAP) - this->vscroll->GetPosition();
+		std::vector<Rect> rects = this->LayoutTiles(inner.Width());
+		for (size_t i = 0; i < this->tiles.size(); i++) {
+			if (!rects[i].Translate(inner.left, top).Contains(pt)) continue;
+			BuildSheetTile t = this->tiles[i];
+			if (!t.available) return;
+			OpenBuildSheetTile(t);
+			return;
+		}
+	}
+
+	/**
+	 * Open what a tile stands for: its toolbar, with its type and tool. Closes the sheet.
+	 * @param t The tile.
+	 */
+	static void OpenBuildSheetTile(const BuildSheetTile &t)
+	{
+		_last_build_sheet_tile = t.name;
+		switch (t.category) {
+			case BuildCategory::Rail: if (t.type >= 0) _last_built_railtype = static_cast<RailType>(t.type); break;
+			case BuildCategory::Road: if (t.type >= 0) _last_built_roadtype = static_cast<RoadType>(t.type); break;
+			case BuildCategory::Tram: if (t.type >= 0) _last_built_tramtype = static_cast<RoadType>(t.type); break;
+			default: break;
+		}
+		OpenBuildCategory(t.category);
+		if (t.tool == INVALID_WIDGET) return;
+		if (Window *toolbar = GetMobileConstructionToolbar(); toolbar != nullptr) toolbar->OnClick({}, t.tool, 1);
+	}
+
+	const IntervalTimer<TimerWindow> refresh = {std::chrono::seconds(2), [this](auto) {
+		/* New types become available as the years go by. */
+		size_t before = this->tiles.size();
+		this->BuildTiles();
+		if (this->tiles.size() != before) this->vscroll->SetCount(this->GetContentHeight());
+		this->SetDirty();
+	}};
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_build_sheet_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MBS_TITLE), SetMinimalSize(0, 44), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MBS_CLOSE), SetMinimalSize(44, 44), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MBS_LIST), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MBS_SCROLL), EndContainer(),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MBS_SCROLL),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_build_sheet_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::MobileBuildSheet, WindowClass::None,
+	{},
+	_nested_mobile_build_sheet_widgets
+);
+
+/** Open the Build sheet: full height in portrait, in the side panel in landscape (round 8 design, 1.1). */
+void ShowMobileBuildSheet()
+{
+	CloseMobileFlyouts();
+	CloseMobileSheet();
+	CloseConstructionToolbars();
+	_sheet.full = true;
+	MobileShowInSheet(new MobileBuildSheetWindow(_mobile_build_sheet_desc));
+	SetWindowDirty(WindowClass::MobileDock, 0);
+}
+
 /* --- Menu flyout --- */
 
 /** Entries of the Map tools dropdown. */
@@ -1249,16 +1490,20 @@ static void OnMobileBuildClick()
 		CloseMobileFlyouts();
 		return;
 	}
+	if (FindWindowById(WindowClass::MobileBuildSheet, 0) != nullptr) {
+		CloseMobileSheet();
+		RelocateMobileWindows();
+		return;
+	}
 	if (IsConstructionToolbarOpen()) {
 		CloseConstructionToolbars();
 		return;
 	}
 
+	/* The user kept round 1's behaviour (round 8 log): Build reopens the last toolbar; the Build sheet opens when
+	 * there's none yet, it can't be built now, or "always open the picker" is on. */
 	if (_last_build_category == BuildCategory::End || _settings_client.gui.mobile_build_picker || !IsBuildCategoryAvailable(_last_build_category)) {
-		CloseMobileFlyouts();
-		CloseMobileSheet();
-		new MobileBuildMenuWindow(_mobile_build_menu_desc);
-		RelocateMobileWindows();
+		ShowMobileBuildSheet();
 		return;
 	}
 	OpenBuildCategory(_last_build_category);
@@ -1353,7 +1598,7 @@ struct MobileDockWindow : Window {
 		set_lowered(WID_MD_WORLD, hub != nullptr && hub->hub == MobileHub::World);
 		set_lowered(WID_MD_VEHICLES, hub != nullptr && hub->hub == MobileHub::Vehicles);
 		set_lowered(WID_MD_COMPANY, hub != nullptr && hub->hub == MobileHub::Company);
-		set_lowered(WID_MD_BUILD, FindWindowById(WindowClass::MobileBuildMenu, 0) != nullptr || IsConstructionToolbarOpen());
+		set_lowered(WID_MD_BUILD, FindWindowById(WindowClass::MobileBuildMenu, 0) != nullptr || FindWindowById(WindowClass::MobileBuildSheet, 0) != nullptr || IsConstructionToolbarOpen());
 
 		/* The floating Cancel follows the selected tool. */
 		Window *cancel = FindWindowById(WindowClass::MobileToolCancel, 0);

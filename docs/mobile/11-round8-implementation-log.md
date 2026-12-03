@@ -11,7 +11,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | # | Item | State |
 |---|---|---|
 | 1 | Vehicle window: list, page, card, orders drag (§3) | Built (parts B–E), verified on the phone (part F) |
-| 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Not started |
+| 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | 2a Build sheet built (part G); 2b toolbar next |
 | 3 | Second-tap laying (§1.3) | Not started |
 | 4 | "Tap the map to close panels" (§2) | Not started |
 | 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Not started |
@@ -151,3 +151,24 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 - **Device pass item 9, "Dragging in build mode moves the map":** with the track tool selected, a one-finger drag pans and lays nothing; the hint reads "Tap to start · drag the end to stretch" (`phone-build-drag-pans.png`).
 - Not yet with the user's own finger: the long-press drag of an order row (adb can't hold still then move in one gesture).
 - Seen: during a drag the mouse pointer is drawn at the finger (the touch layer moves the cursor into the window). Small; left as is.
+
+---
+
+## Part G: the Build sheet (§1.1, batch 2a)
+
+- **New window** `MobileBuildSheetWindow` (`mobile_gui.cpp`):
+  - class `WindowClass::MobileBuildSheet`, appended at the end of the enum;
+  - widgets `WID_MBS_TITLE/CLOSE/LIST/SCROLL` (a new prefix, no collision).
+- **Placement:** in the sheet slot (`MobileShowInSheet`), full height in portrait (`_sheet.full`), the side panel in landscape.
+- **Title:** "What do you want to build?" with ✕.
+- **Sections and tiles:**
+  - **Rail:** one tile per rail type the desktop's dropdown lists (`GetRailTypes(true)` without hidden types), named with the type's name and its toolbar icon (NewGRF types too); types the company can't build yet are greyed and can't be tapped.
+  - **Road and tram:** the road types, then the tram types (only listed when they exist).
+  - **Water:** Canals, Locks, Docks.
+  - **Air:** Airports.
+  - **Land:** Landscaping, Trees, Signs.
+- **Tiles:** 4 per row in portrait, 3 in landscape, 56 tall (the width follows from the columns), icon then name (up to 2 lines). The last tile used is drawn lowered (`_last_build_sheet_tile`). The sheet refreshes every 2 s, so new types appear as years pass.
+- **A tap** sets the type (`_last_built_railtype` / `roadtype` / `tramtype`), opens that category's toolbar (`OpenBuildCategory`, which closes the sheet), and selects the tile's tool when it has one (`toolbar->OnClick(tool)`: canal, lock, dock, trees, sign).
+- **When it opens:** Build opens the sheet when there's no last toolbar yet, the last one can't be built, or "Build button always opens the category picker" is on. Otherwise Build reopens the last toolbar, as the user decided (top of this log). A second tap on Build closes the sheet. The dock's Build button is lowered while it shows.
+- The old category flyout (`MobileBuildMenuWindow`) is still opened by the toolbars' category button. 2b replaces that with the type chip and "Something else…".
+- Screenshots: `screenshots/round8/P-build-sheet.png`, `P-build-sheet-canal-tool.png` (water toolbar opened with the canal tool selected).
