@@ -10,7 +10,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 
 | # | Item | State |
 |---|---|---|
-| 1 | Vehicle window: list, page, card, orders drag (§3) | Built (parts B–E); drags and the card's swipe to verify on the phone |
+| 1 | Vehicle window: list, page, card, orders drag (§3) | Built (parts B–E), verified on the phone (part F) |
 | 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Not started |
 | 3 | Second-tap laying (§1.3) | Not started |
 | 4 | "Tap the map to close panels" (§2) | Not started |
@@ -137,3 +137,17 @@ The order is changed on purpose: the vehicle page (grip, rename), the labelled t
 ### Tips
 
 - `run_headless.sh` loses stderr (its log stays empty, even for Critical debug lines). For a quick value, append to a file in the scratchpad from the code under test (`fopen` needs `#undef fopen` after `safeguards.h`), and remove it before committing.
+
+---
+
+## Part F: on the phone (3 Dec)
+
+Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; wireless debugging had moved again):
+- **Vehicle list:** "Trains 2", the rows with sprites, status ("Heading to Lufield Valley · 58 km/h") and profit, and the footer (`phone-vehicle-list.png`).
+- **Vehicle page:** header, summary with Stop and Follow, Overview rows. A tap on the Vehicles row opens the cells (`phone-vehicle-page-overview.png`).
+- **Orders:** grips, badges, NOW and the current-order bar (`phone-vehicle-orders.png`).
+- **Grip drag, one finger** (`adb shell input swipe` is a real single touch): the order lifts at once under the finger with its shadow, the other row moves up and the empty slot shows. Lifting moved the order. It was moved back afterwards, so the user's orders are unchanged (`phone-order-drag-mid-and-after.png`).
+- **Card:** opened with `mobile_vehicle_card` (the train sprite is too small to hit reliably with a scripted tap at that zoom). It shows the three summaries, Follow on, and the map centred on the train (`phone-vehicle-card.png`). **Swiping up** from the grabber opens the full page on Overview.
+- **Device pass item 9, "Dragging in build mode moves the map":** with the track tool selected, a one-finger drag pans and lays nothing; the hint reads "Tap to start · drag the end to stretch" (`phone-build-drag-pans.png`).
+- Not yet with the user's own finger: the long-press drag of an order row (adb can't hold still then move in one gesture).
+- Seen: during a drag the mouse pointer is drawn at the finger (the touch layer moves the cursor into the window). Small; left as is.
