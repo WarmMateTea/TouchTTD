@@ -472,3 +472,20 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Screenshots: `screenshots/round9/L-night-mono-symbols.png`, `L-flat-finances-header-arrows.png`.
+
+## Part S: Frosted Glass on the phone (6 Dec)
+
+- **First measurement on the phone** (`cbb9801269`, portrait, World sheet open, about 12 s of the game running):
+  - 14,243 blurs, **0.235 ms average** for 56 kpixels, 5.4 ms worst;
+  - 2,325 cache draws, 0.009 ms each.
+  
+  So a blur on the phone is cheap, but there were far too many: over 1,000 a second, about a quarter of a CPU core.
+- **Cause:** once a panel's cache expired, the screen repainted it in small dirty blocks, and each block was blurred on its own.
+- **Fix (`1782f543ef`):**
+  - a part of a panel copies the cache even when it's due for a refresh; only a whole-panel paint blurs, which the 100 ms refresh timer asks for;
+  - the cache holds 16 panels, because a portrait screen in Glass has about 12;
+  - `mobile_frosted_stats` breaks the blurs down by reason: new panel, map moved, refresh, part.
+- **Headless after the fix:** 301 blurs in 10 s (7 for new panels, 294 timed refreshes, 0 parts) and 453 cache draws.
+- **Phone estimate from those counts:** about 30 blurs a second of about 105 kpixels each, at the phone's measured speed of roughly 0.45 ms each. That is about 14 ms of blur per second, **about 0.45 ms per frame at 30 fps**, within the design's 2 ms.
+- **Not measured yet:** the second phone measurement with the fixed build. The phone's screen locked during it.
+- **Still open:** while the map scrolls, every panel blurs every frame. At the phone's speed, a portrait half-sheet (1.5 Mpixels) would take about 6 ms.
