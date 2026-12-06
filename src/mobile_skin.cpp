@@ -268,6 +268,10 @@ static struct {
 	uint64_t copies = 0; ///< Panels (or parts) drawn from the cache.
 	uint64_t pixels = 0; ///< Pixels blurred.
 	std::chrono::steady_clock::duration worst{}; ///< The slowest single blur.
+	uint64_t new_panel = 0; ///< Whole-panel blurs of a panel not in the cache.
+	uint64_t map_moved = 0; ///< Whole-panel blurs because the map scrolled or zoomed.
+	uint64_t refresh = 0; ///< Whole-panel blurs for the timed refresh.
+	uint64_t parts = 0; ///< Blurs of a part, with nothing cached.
 } _frosted;
 
 /** A blurred and tinted panel, reused while the map under it hasn't scrolled or zoomed (round 9 design, 4.3 e). */
@@ -344,11 +348,15 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint)
 	auto [vp_left, vp_top, zoom] = GetMainViewportState();
 	auto now = std::chrono::steady_clock::now();
 	auto it = std::ranges::find_if(_frosted_cache, [&screen](const FrostedCache &c) { return c.screen.left == screen.left && c.screen.top == screen.top && c.screen.right == screen.right && c.screen.bottom == screen.bottom; });
-	bool same_map = it != _frosted_cache.end() && it->vp_left == vp_left && it->vp_top == vp_top && it->zoom == zoom && it->made != std::chrono::steady_clock::time_point{};
+	bool same_map = it != _frosted_cache.end() && it->vp_left == vp_left && it->vp_top == vp_top && it->zoom == zoom;
+	bool fresh = same_map && it->made != std::chrono::steady_clock::time_point{};
 	bool whole = clip.left == r.left && clip.top == r.top && clip.right == r.right && clip.bottom == r.bottom;
+	/* A part of a panel copies the cache even when it's due for a refresh: only a whole-panel paint blurs (the
+	 * refresh timer asks for one), else every small dirty block would blur again (seen on the phone, 6 Dec). */
+	bool use_cache = same_map && (fresh || !whole);
 
 	auto start = std::chrono::steady_clock::now();
-	if (same_map) {
+	if (use_cache) {
 		/* From the cache: the part being painted. */
 		blitter->WriteRGBA(video, it->pixels.data() + static_cast<size_t>(clip.top - r.top) * r.Width() + (clip.left - r.left), cw, ch, r.Width());
 		if (now - it->made > FROSTED_REFRESH) it->stale_used = true;
@@ -357,7 +365,14 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint)
 	} else if (whole) {
 		/* The whole panel is being painted: blur it and remember the result. */
 		if (it == _frosted_cache.end()) {
-			if (_frosted_cache.size() >= 8) _frosted_cache.erase(_frosted_cache.begin());
+			_frosted.new_panel++;
+		} else if (!same_map) {
+			_frosted.map_moved++;
+		} else {
+			_frosted.refresh++;
+		}
+		if (it == _frosted_cache.end()) {
+			if (_frosted_cache.size() >= 16) _frosted_cache.erase(_frosted_cache.begin());
 			it = _frosted_cache.insert(_frosted_cache.end(), FrostedCache{});
 		}
 		it->screen = screen;
@@ -375,6 +390,7 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint)
 		_frosted.pixels += static_cast<uint64_t>(cw) * ch;
 	} else {
 		/* A part, with nothing usable cached: blur the part, and repaint the whole panel next to fill the cache. */
+		_frosted.parts++;
 		blitter->BlurRect(video, cw, ch, tint, nullptr);
 		auto time = std::chrono::steady_clock::now() - start;
 		_frosted.blur_time += time;
@@ -400,6 +416,7 @@ void MobileSkinPrintFrostedStats()
 	}
 	if (_frosted.blurs > 0) IConsolePrint(CC_INFO, "Frosted Glass: {} blurs, {:.3f} ms average, {:.3f} ms worst, {:.0f} kpixels average", _frosted.blurs, ms(_frosted.blur_time).count() / _frosted.blurs, ms(_frosted.worst).count(), _frosted.pixels / 1000.0 / _frosted.blurs);
 	if (_frosted.copies > 0) IConsolePrint(CC_INFO, "Frosted Glass: {} drawn from the cache, {:.3f} ms average", _frosted.copies, ms(_frosted.copy_time).count() / _frosted.copies);
+	IConsolePrint(CC_INFO, "Frosted Glass: blurs for a new panel {}, the map moved {}, refresh {}, parts {}; {} panels cached", _frosted.new_panel, _frosted.map_moved, _frosted.refresh, _frosted.parts, _frosted_cache.size());
 	_frosted = {};
 }
 
