@@ -48,7 +48,7 @@ enum RailToolbarWidgets : WidgetID {
 /** Widgets of the mobile layout's More flyout of the rail toolbar. */
 enum MobileRailMoreWidgets : WidgetID {
 	WID_RMORE_FIRST, ///< First tool button; the others follow.
-	WID_RMORE_LAST = WID_RMORE_FIRST + 7, ///< Last possible tool button.
+	WID_RMORE_LAST = WID_RMORE_FIRST + 11, ///< Last possible tool button.
 	WID_RMORE_SEL_EXTRA, ///< Selection hiding the last two buttons when there are only six tools.
 	WID_RMORE_SEL_ROW2, ///< Road toolbar's flyout: selection hiding the second row when there are only four tools.
 };

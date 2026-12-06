@@ -49,6 +49,7 @@
 
 #include "mobile_build.h"
 #include "mobile_gui.h"
+#include "mobile_toolbar.h"
 
 #include "widgets/rail_widget.h"
 
@@ -574,8 +575,8 @@ struct BuildRailToolbarWindow : Window {
 	bool tools_hidden = false; ///< For the mobile layout: a sheet hides the tools and nothing is in progress.
 
 	/** The tools that the mobile layout keeps in its More flyout, in that flyout's order. */
-	static inline const WidgetID more_tools_landscape[] = {WID_RAT_BUILD_WAYPOINT, WID_RAT_CONVERT_RAIL, WID_RAT_BUILD_NS, WID_RAT_BUILD_EW, WID_RAT_BUILD_X, WID_RAT_BUILD_Y};
-	static inline const WidgetID more_tools_portrait[] = {WID_RAT_BUILD_BRIDGE, WID_RAT_BUILD_TUNNEL, WID_RAT_BUILD_WAYPOINT, WID_RAT_CONVERT_RAIL, WID_RAT_BUILD_NS, WID_RAT_BUILD_X, WID_RAT_BUILD_EW, WID_RAT_BUILD_Y};
+	static inline const WidgetID more_tools_landscape[] = {WID_RAT_BUILD_WAYPOINT, WID_RAT_REMOVE, WID_RAT_CONVERT_RAIL, WID_RAT_BUILD_NS, WID_RAT_BUILD_X, WID_RAT_BUILD_EW, WID_RAT_BUILD_Y};
+	static inline const WidgetID more_tools_portrait[] = {WID_RAT_BUILD_BRIDGE, WID_RAT_BUILD_TUNNEL, WID_RAT_DEMOLISH, WID_RAT_BUILD_WAYPOINT, WID_RAT_REMOVE, WID_RAT_CONVERT_RAIL, WID_RAT_BUILD_NS, WID_RAT_BUILD_X, WID_RAT_BUILD_EW, WID_RAT_BUILD_Y};
 
 	BuildRailToolbarWindow(WindowDesc &desc, RailType railtype, bool mobile = false, bool landscape = false) : Window(desc), railtype(railtype), mobile(mobile), landscape(landscape)
 	{
@@ -631,6 +632,8 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_BUILD_TUNNEL: return rti->gui_sprites.build_tunnel;
 			case WID_RAT_BUILD_WAYPOINT: return SPR_IMG_WAYPOINT;
 			case WID_RAT_BUILD_BRIDGE: return SPR_IMG_BRIDGE;
+			case WID_RAT_REMOVE: return SPR_IMG_REMOVE;
+			case WID_RAT_DEMOLISH: return SPR_IMG_DYNAMITE;
 			default: return SPR_IMG_AUTORAIL;
 		}
 	}
@@ -664,7 +667,7 @@ struct BuildRailToolbarWindow : Window {
 				default: break;
 			}
 		}
-		MobileBuildSetToolHint(hint);
+		MobileBuildSetToolHint(hint, GetMobileToolLabel(this, this->last_user_action));
 	}
 
 	/**
@@ -792,13 +795,22 @@ struct BuildRailToolbarWindow : Window {
 		this->GetWidget<NWidgetCore>(WID_RAT_BUILD_DEPOT)->SetSprite(rti->gui_sprites.build_depot);
 		this->GetWidget<NWidgetCore>(WID_RAT_CONVERT_RAIL)->SetSprite(rti->gui_sprites.convert_rail);
 		this->GetWidget<NWidgetCore>(WID_RAT_BUILD_TUNNEL)->SetSprite(rti->gui_sprites.build_tunnel);
-		if (this->mobile) this->GetWidget<NWidgetCore>(WID_RAT_CATEGORY)->SetSprite(rti->gui_sprites.build_x_rail);
 	}
 
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget == WID_RAT_CATEGORY) OnMobileTypeChipSelect(index, false);
+	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		switch (widget) {
+			case WID_RAT_CATEGORY: {
+				const RailTypeInfo *rti = GetRailTypeInfo(this->railtype);
+				DrawMobileTypeChip(r, STR_MOBILE_CHIP_RAIL_TYPE, rti->gui_sprites.build_x_rail, GetString(rti->strings.name));
+				break;
+			}
 			case WID_RAT_STATUS: {
 				TextColour colour;
 				std::string status = GetMobileBuildStatus(colour);
@@ -818,15 +830,11 @@ struct BuildRailToolbarWindow : Window {
 			}
 
 			case WID_RAT_MORE: {
-				/* The tool chosen from the flyout, or "..." while none is. */
-				bool lowered = this->IsWidgetLowered(WID_RAT_MORE);
-				int offset = lowered ? ScaleGUITrad(1) : 0;
-				if (lowered) {
-					SpriteID sprite = this->GetToolSprite(this->last_user_action);
-					Dimension d = GetSpriteSize(sprite);
-					DrawSprite(sprite, PAL_NONE, CentreBounds(r.left, r.right, d.width) + offset, CentreBounds(r.top, r.bottom, d.height) + offset);
+				/* The tool chosen from the flyout with its name, or "..." and "More" while none is. */
+				if (this->IsWidgetLowered(widget)) {
+					DrawMobileIconButton(r, this->GetToolSprite(this->last_user_action), GetMobileToolLabel(this, this->last_user_action), true, false, FontSize::Small);
 				} else {
-					DrawString(r.left, r.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(FontSize::Normal)), STR_MOBILE_RAIL_MORE, TextColour::White, AlignmentH::Centre);
+					DrawMobileMoreButton(r);
 				}
 				break;
 			}
@@ -948,7 +956,7 @@ struct BuildRailToolbarWindow : Window {
 		if (widget < WID_RAT_BUILD_NS) return;
 
 		switch (widget) {
-			case WID_RAT_CATEGORY: ShowMobileBuildFlyoutForToolbar(this, widget); return;
+			case WID_RAT_CATEGORY: ShowMobileTypeChipDropdown(this, widget, false, RoadTramType::Road); return;
 			case WID_RAT_MORE: ShowMobileRailMoreFlyout(this); return;
 			case WID_RAT_CANCEL:
 				if (MobileBuildCanCancel()) {
@@ -1307,7 +1315,7 @@ static WindowDesc _build_rail_desc(
 
 
 /** One tool button of the mobile rail toolbar. */
-#define MOBILE_RAIL_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(40, 40), SetSpriteTip(sprite, tip)
+#define MOBILE_RAIL_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(46, 56), SetSpriteTip(sprite, tip)
 
 /** The tools of the rail toolbar that the mobile layout keeps in its More flyout; never shown in the toolbar itself. */
 #define MOBILE_RAIL_HIDDEN_TOOLS \
@@ -1316,7 +1324,8 @@ static WindowDesc _build_rail_desc(
 	MOBILE_RAIL_TOOL(WID_RAT_BUILD_EW, SPR_IMG_RAIL_EW, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_TRACK), \
 	MOBILE_RAIL_TOOL(WID_RAT_BUILD_Y, SPR_IMG_RAIL_NW, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_TRACK), \
 	MOBILE_RAIL_TOOL(WID_RAT_BUILD_WAYPOINT, SPR_IMG_WAYPOINT, STR_RAIL_TOOLBAR_TOOLTIP_CONVERT_RAIL_TO_WAYPOINT), \
-	MOBILE_RAIL_TOOL(WID_RAT_CONVERT_RAIL, SPR_IMG_CONVERT_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_CONVERT_RAIL)
+	MOBILE_RAIL_TOOL(WID_RAT_CONVERT_RAIL, SPR_IMG_CONVERT_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_CONVERT_RAIL), \
+	MOBILE_RAIL_TOOL(WID_RAT_REMOVE, SPR_IMG_REMOVE, STR_RAIL_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR)
 
 /** Rail toolbar of the mobile layout in landscape: one bar along the bottom of the map. */
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_landscape_widgets = {
@@ -1324,19 +1333,17 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_landscap
 		NWidget(NWID_HORIZONTAL), SetPadding(3, 4, 3, 4), SetPIP(0, 4, 0),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_RAT_SEL_TOOLS),
 				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
-					MOBILE_RAIL_TOOL(WID_RAT_CATEGORY, SPR_IMG_BUILDRAIL, STR_MOBILE_RAIL_CATEGORY_TOOLTIP),
+					/* Round 8 design, 1.2: the rail type chip, then Track · Station · Signals · Depot · Bridge · Tunnel · Demolish · More. */
+					NWidget(WWT_PANEL, Colours::Brown, WID_RAT_CATEGORY), SetMinimalSize(100, 56), SetFill(0, 1), SetToolTip(STR_MOBILE_RAIL_CATEGORY_TOOLTIP), EndContainer(),
 					NWidget(NWID_SPACER), SetMinimalSize(0, 0),
 					MOBILE_RAIL_TOOL(WID_RAT_AUTORAIL, SPR_IMG_AUTORAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_AUTORAIL),
-					MOBILE_RAIL_TOOL(WID_RAT_REMOVE, SPR_IMG_REMOVE, STR_RAIL_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR),
-					MOBILE_RAIL_TOOL(WID_RAT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
-					NWidget(NWID_SPACER), SetMinimalSize(0, 0),
 					MOBILE_RAIL_TOOL(WID_RAT_BUILD_STATION, SPR_IMG_RAIL_STATION, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_STATION),
-					MOBILE_RAIL_TOOL(WID_RAT_BUILD_DEPOT, SPR_IMG_DEPOT_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_TRAIN_DEPOT_FOR_BUILDING),
 					MOBILE_RAIL_TOOL(WID_RAT_BUILD_SIGNALS, SPR_IMG_RAIL_SIGNALS, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_SIGNALS),
+					MOBILE_RAIL_TOOL(WID_RAT_BUILD_DEPOT, SPR_IMG_DEPOT_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_TRAIN_DEPOT_FOR_BUILDING),
 					MOBILE_RAIL_TOOL(WID_RAT_BUILD_BRIDGE, SPR_IMG_BRIDGE, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_BRIDGE),
 					MOBILE_RAIL_TOOL(WID_RAT_BUILD_TUNNEL, SPR_IMG_TUNNEL_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_TUNNEL),
-					NWidget(NWID_SPACER), SetMinimalSize(0, 0),
-					NWidget(WWT_PANEL, Colours::Grey, WID_RAT_MORE), SetMinimalSize(40, 40), SetToolTip(STR_MOBILE_RAIL_MORE_TOOLTIP), EndContainer(),
+					MOBILE_RAIL_TOOL(WID_RAT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
+					NWidget(WWT_PANEL, Colours::Grey, WID_RAT_MORE), SetMinimalSize(46, 56), SetToolTip(STR_MOBILE_RAIL_MORE_TOOLTIP), EndContainer(),
 				EndContainer(),
 			EndContainer(),
 			NWidget(WWT_INSET, Colours::Grey, WID_RAT_STATUS), SetMinimalSize(120, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
@@ -1388,19 +1395,22 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_portrait
 						MOBILE_RAIL_HIDDEN_TOOLS,
 						MOBILE_RAIL_TOOL(WID_RAT_BUILD_BRIDGE, SPR_IMG_BRIDGE, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_BRIDGE),
 						MOBILE_RAIL_TOOL(WID_RAT_BUILD_TUNNEL, SPR_IMG_TUNNEL_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_TUNNEL),
+						MOBILE_RAIL_TOOL(WID_RAT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
 					EndContainer(),
 				EndContainer(),
 			EndContainer(),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_RAT_SEL_TOOLS),
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+				/* The rail type chip, then the tools in equal widths (round 8 design, 1.2). */
+				NWidget(WWT_PANEL, Colours::Brown, WID_RAT_CATEGORY), SetMinimalSize(92, 56), SetFill(0, 1), SetToolTip(STR_MOBILE_RAIL_CATEGORY_TOOLTIP), EndContainer(),
 				NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
-					MOBILE_RAIL_TOOL(WID_RAT_CATEGORY, SPR_IMG_BUILDRAIL, STR_MOBILE_RAIL_CATEGORY_TOOLTIP), SetFill(1, 0), SetResize(1, 0),
+					/* Round 8 design, 1.2: Track · Station · Signals · Depot, the rest behind More. */
 					MOBILE_RAIL_TOOL(WID_RAT_AUTORAIL, SPR_IMG_AUTORAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_AUTORAIL), SetFill(1, 0), SetResize(1, 0),
-					MOBILE_RAIL_TOOL(WID_RAT_REMOVE, SPR_IMG_REMOVE, STR_RAIL_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR), SetFill(1, 0), SetResize(1, 0),
-					MOBILE_RAIL_TOOL(WID_RAT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC), SetFill(1, 0), SetResize(1, 0),
 					MOBILE_RAIL_TOOL(WID_RAT_BUILD_STATION, SPR_IMG_RAIL_STATION, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_STATION), SetFill(1, 0), SetResize(1, 0),
-					MOBILE_RAIL_TOOL(WID_RAT_BUILD_DEPOT, SPR_IMG_DEPOT_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_TRAIN_DEPOT_FOR_BUILDING), SetFill(1, 0), SetResize(1, 0),
 					MOBILE_RAIL_TOOL(WID_RAT_BUILD_SIGNALS, SPR_IMG_RAIL_SIGNALS, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_SIGNALS), SetFill(1, 0), SetResize(1, 0),
-					NWidget(WWT_PANEL, Colours::Grey, WID_RAT_MORE), SetMinimalSize(40, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_RAIL_MORE_TOOLTIP), EndContainer(),
+					MOBILE_RAIL_TOOL(WID_RAT_BUILD_DEPOT, SPR_IMG_DEPOT_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_TRAIN_DEPOT_FOR_BUILDING), SetFill(1, 0), SetResize(1, 0),
+					NWidget(WWT_PANEL, Colours::Grey, WID_RAT_MORE), SetMinimalSize(46, 56), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_RAIL_MORE_TOOLTIP), EndContainer(),
+				EndContainer(),
 				EndContainer(),
 			EndContainer(),
 		EndContainer(),
@@ -1435,7 +1445,9 @@ struct MobileRailMoreWindow : Window {
 	MobileRailMoreWindow(WindowDesc &desc, BuildRailToolbarWindow *toolbar) : Window(desc), toolbar(toolbar)
 	{
 		this->CreateNestedTree();
-		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_EXTRA)->SetDisplayedPlane(toolbar->GetMoreTools().size() > 6 ? 0 : SZSP_NONE);
+		size_t tools = toolbar->GetMoreTools().size();
+		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_ROW2)->SetDisplayedPlane(tools > 4 ? 0 : SZSP_HORIZONTAL);
+		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_EXTRA)->SetDisplayedPlane(tools > 8 ? 0 : SZSP_HORIZONTAL);
 		this->FinishInitNested(0);
 		this->flags.Reset(WindowFlag::WhiteBorder);
 	}
@@ -1465,19 +1477,9 @@ struct MobileRailMoreWindow : Window {
 		WidgetID tool = this->GetTool(widget);
 		if (tool == INVALID_WIDGET) return;
 
-		StringID label;
-		switch (tool) {
-			case WID_RAT_BUILD_WAYPOINT: label = STR_MOBILE_RAIL_WAYPOINT; break;
-			case WID_RAT_CONVERT_RAIL: label = STR_MOBILE_RAIL_CONVERT; break;
-			case WID_RAT_BUILD_NS: label = STR_MOBILE_RAIL_NS; break;
-			case WID_RAT_BUILD_EW: label = STR_MOBILE_RAIL_EW; break;
-			case WID_RAT_BUILD_X: label = STR_MOBILE_RAIL_X; break;
-			case WID_RAT_BUILD_Y: label = STR_MOBILE_RAIL_Y; break;
-			case WID_RAT_BUILD_BRIDGE: label = STR_MOBILE_RAIL_BRIDGE; break;
-			case WID_RAT_BUILD_TUNNEL: label = STR_MOBILE_RAIL_TUNNEL; break;
-			default: NOT_REACHED();
-		}
+		StringID label = GetMobileToolLabel(this->toolbar, tool);
 		bool active = this->toolbar->last_user_action == tool && this->toolbar->IsWidgetLowered(tool);
+		DrawFrameRect(r, Colours::Grey, active ? FrameFlag::Lowered : FrameFlags{});
 		DrawMobileIconButton(r, this->toolbar->GetToolSprite(tool), label, active, this->toolbar->IsWidgetDisabled(tool));
 	}
 
@@ -1500,30 +1502,7 @@ struct MobileRailMoreWindow : Window {
 	}
 };
 
-/** One button of the More flyout. */
-/* Every cell the same 56x48, left-aligned: panels fill by default, which stretched the cells of the shorter row. */
-#define MOBILE_RAIL_MORE_BUTTON(index) NWidget(WWT_PANEL, Colours::Grey, WID_RMORE_FIRST + (index)), SetMinimalSize(56, 48), SetFill(0, 0), EndContainer()
-
-static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_more_widgets = {
-	NWidget(WWT_PANEL, Colours::Grey),
-		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0),
-			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
-				MOBILE_RAIL_MORE_BUTTON(0), MOBILE_RAIL_MORE_BUTTON(1), MOBILE_RAIL_MORE_BUTTON(2), MOBILE_RAIL_MORE_BUTTON(3),
-			EndContainer(),
-			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
-				MOBILE_RAIL_MORE_BUTTON(4), MOBILE_RAIL_MORE_BUTTON(5),
-				NWidget(NWID_SELECTION, Colours::Invalid, WID_RMORE_SEL_EXTRA),
-					NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
-						MOBILE_RAIL_MORE_BUTTON(6), MOBILE_RAIL_MORE_BUTTON(7),
-					EndContainer(),
-				EndContainer(),
-				NWidget(NWID_SPACER), SetFill(1, 0),
-			EndContainer(),
-		EndContainer(),
-	EndContainer(),
-};
-
-#undef MOBILE_RAIL_MORE_BUTTON
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_more_widgets = { MOBILE_MORE_GRID_WIDGETS };
 
 static WindowDesc _mobile_rail_more_desc(
 	WindowPosition::Manual, {}, 0, 0,

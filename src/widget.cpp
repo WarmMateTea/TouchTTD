@@ -3081,9 +3081,25 @@ void NWidgetLeaf::Draw(const Window *w)
 
 		case WWT_IMGBTN:
 		case WWT_PUSHIMGBTN:
-		case WWT_IMGBTN_2:
-			DrawImageButtons(r, this->type, this->colour, clicked, this->widget_data.sprite, this->align);
+		case WWT_IMGBTN_2: {
+			/* Mobile layout: a construction tool shows its name under its icon (round 8 design, 1.2). */
+			StringID label = IsMobileLayout() && r.Height() >= ScaleGUITrad(44) ? GetMobileToolLabel(w, this->index) : STR_NULL;
+			if (label == STR_NULL) {
+				DrawImageButtons(r, this->type, this->colour, clicked, this->widget_data.sprite, this->align);
+				break;
+			}
+			DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+			SpriteID sprite = this->widget_data.sprite;
+			if (this->type == WWT_IMGBTN_2 && clicked) sprite++;
+			Dimension d = GetSpriteSize(sprite);
+			int small = GetCharacterHeight(FontSize::Small);
+			int gap = ScaleGUITrad(3);
+			int offset = clicked ? ScaleGUITrad(1) : 0;
+			int top = CentreBounds(r.top, r.bottom + 1, d.height + gap + small) + offset;
+			DrawSprite(sprite, this->IsDisabled() ? PALETTE_TO_GREY : PAL_NONE, CentreBounds(r.left, r.right + 1, d.width) + offset, top);
+			DrawString(r.left + ScaleGUITrad(1), r.right - ScaleGUITrad(1), top + d.height + gap, label, this->IsDisabled() ? TextColour::Grey : TextColour::Black, AlignmentH::Centre, false, FontSize::Small);
 			break;
+		}
 
 		case WWT_TEXTBTN:
 		case WWT_PUSHTXTBTN:

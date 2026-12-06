@@ -11,7 +11,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | # | Item | State |
 |---|---|---|
 | 1 | Vehicle window: list, page, card, orders drag (§3) | Built (parts B–E), verified on the phone (part F) |
-| 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | 2a Build sheet built (part G); 2b toolbar next |
+| 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Built: 2a Build sheet (part G), 2b chip, labels, More grid, status line (part H) |
 | 3 | Second-tap laying (§1.3) | Not started |
 | 4 | "Tap the map to close panels" (§2) | Not started |
 | 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Not started |
@@ -172,3 +172,58 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 - **When it opens:** Build opens the sheet when there's no last toolbar yet, the last one can't be built, or "Build button always opens the category picker" is on. Otherwise Build reopens the last toolbar, as the user decided (top of this log). A second tap on Build closes the sheet. The dock's Build button is lowered while it shows.
 - The old category flyout (`MobileBuildMenuWindow`) is still opened by the toolbars' category button. 2b replaces that with the type chip and "Something else…".
 - Screenshots: `screenshots/round8/P-build-sheet.png`, `P-build-sheet-canal-tool.png` (water toolbar opened with the canal tool selected).
+
+## Part H: the labelled toolbar (§1.2, batch 2b)
+
+### Steps
+
+1. **The type chip** (2b-i). `WID_RAT_CATEGORY` / `WID_ROT_CATEGORY` became a `WWT_PANEL` in Brown:
+   - Size: 100×56 in landscape, 92×56 in portrait.
+   - Drawing: `DrawMobileTypeChip(r, heading, sprite, name)` (`mobile_gui.cpp`) draws a small heading ("RAIL TYPE", "ROAD TYPE", "TRAM TYPE"), the type's icon and name, and ▾.
+   - A tap opens `ShowMobileTypeChipDropdown(toolbar, widget, road, rtt)`. Each row is "Name · what runs on it", and the last row is "Something else…" (`MOBILE_TYPE_CHIP_ELSE`), which opens the Build sheet. `OnMobileTypeChipSelect` applies the choice.
+   - The generic toolbars' category button (`WID_MTB_CATEGORY`) opens the Build sheet too.
+2. **Labels under the icons** (2b-ii). `GetMobileToolLabel(w, widget)` (`mobile_gui.cpp`) gives a tool's short name:
+   - Keyed on the toolbar: `WindowClass::BuildToolbar` with window number Rail / Road / Water / Air, and `ScenarioGenerateLandscape`.
+   - Road and tram names differ ("Road" / "Tram track", "Bus stop" / "Tram stop"). `IsMobileTramToolbar()` (`road_gui.cpp`) reads the static `_cur_roadtype`.
+   - `NWidgetLeaf::Draw` (`widget.cpp`, the `WWT_IMGBTN` case) draws the icon and the label below it when the mobile layout is on, the tool has a label, and the button is at least 44 tall. Desktop and every other image button are unchanged.
+3. **Cells 46×56.** `MOBILE_RAIL_TOOL`, `MOBILE_ROAD_TOOL` and `MOBILE_TOOLBAR_TOOL` all use 46×56.
+4. **The design's order:**
+   - Rail, landscape: Track · Station · Signals · Depot · Bridge · Tunnel · Demolish · More.
+   - Rail, portrait: Track · Station · Signals · Depot · More.
+   - Road: Road · Bus stop · Lorry stop · Depot (+ Bridge · Tunnel · Demolish in landscape) · More.
+   - Remove moved into More. Its widget sits in the hidden tools macros (`MOBILE_RAIL_HIDDEN_TOOLS` / `MOBILE_ROAD_HIDDEN_TOOLS`) so the toolbar code still finds it. In portrait, Demolish is hidden too.
+   - The More lists (`more_tools_*`, `more_road_*`, `more_tram_*`) follow the design.
+5. **The More grid.** One shared layout, `MOBILE_MORE_GRID_WIDGETS` (`mobile_toolbar.h`):
+   - 4 columns of 68×68 cells, up to 12 (`WID_RMORE_LAST` = FIRST+11).
+   - Rows 2 and 3 sit in `WID_RMORE_SEL_ROW2` / `WID_RMORE_SEL_EXTRA` and are shown only when there are more than 4 or 8 tools.
+   - The cells are `WWT_EMPTY`. The window draws a frame only for cells that hold a tool, so the unused cells of the last row show nothing.
+6. **The More button** shows "…" with "More" under it (`DrawMobileMoreButton`). While a More tool is active, it shows that tool's icon and name.
+7. **The status line names the tool** (2b-iii):
+   - `MobileBuildSetToolHint(hint, tool_name)` remembers the name, and `GetMobileBuildStatus` prefixes it: `STR_MOBILE_BUILD_STATUS_TOOL` "{STRING}: {RAW_STRING}", e.g. "Track: Tap to start · drag the end to stretch".
+   - Errors (red) and "Pick a tool" get no prefix.
+
+### Findings
+
+- An `NWidgetLeaf` knows its window (`Draw(const Window *w)`). That made it possible to label the tools from one place in `widget.cpp`, without touching every toolbar's `DrawWidget`.
+- `_cur_roadtype` is file-static in `road_gui.cpp`. Code elsewhere needs an accessor.
+- A `WindowNumber` can't be switched on directly (its conversion operator is a template). Use `static_cast<TransportType>(w->window_number)`.
+- `rail_widget.h` must be included after `window_gui.h`: its enums use types declared there.
+
+### Tips
+
+- The More grid macro lives in `mobile_toolbar.h`. `rail_gui.cpp` and `road_gui.cpp` include that header for it.
+- Headless, keep the pointer off the toolbar before a screenshot: xdotool leaves it where it clicked, and the tooltip covers the cells.
+- Screenshots: `screenshots/round8/L-toolbar-labelled-track.png` (status "Track: …"), `L-more-grid.png`, `L-more-tool-active.png` (More shows "Track NW-SE"), `P-toolbar-labelled.png`, `P-more-grid.png` (10 tools, 3 rows), `P-type-chip-dropdown.png`.
+
+### Open points
+
+- Remove (now in More) is greyed until a track, signal or stop tool is picked, as on desktop. The design doesn't say whether it should switch on a tool by itself.
+- Road and tram were checked only by building; they use the same code as rail.
+
+## Part I: the track-laying crash (open)
+
+- **Report:** the user says the app "crashes frequently while I place track", probably during a drag or a second tap. It happens on the build with the Build sheet.
+- **Step:** `OpenTTDActivity.exportCrashLogs()` runs at start-up and copies every file named `crash*` from the app's files dir to `getExternalFilesDir("crash")` (`/sdcard/Android/data/<package>/files/crash`). The release APK isn't debuggable, so `run-as` can't read the files dir; the external dir is readable over adb.
+- **Finding:** after a reported crash the export found no `crash*` file. The game's own crash handler therefore didn't run. The likely causes are a Java-side exception or a signal the handler doesn't catch.
+- **Finding:** a pid-filtered logcat capture (`logcat --pid=<pid>`) ran for one session, but the phone dropped off Tailscale before a crash happened.
+- **Next:** see backlog, "Track-laying crash on the phone".

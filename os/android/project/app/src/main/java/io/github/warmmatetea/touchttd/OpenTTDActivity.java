@@ -53,6 +53,7 @@ public class OpenTTDActivity extends SDLActivity {
         } catch (IOException e) {
             Log.e(TAG, "Could not prepare game data", e);
         }
+        exportCrashLogs();
         super.onCreate(savedInstanceState);
     }
 
@@ -222,6 +223,28 @@ public class OpenTTDActivity extends SDLActivity {
             return new String[] {"-c", config.getAbsolutePath(), "-g", resume};
         }
         return new String[] {"-c", config.getAbsolutePath()};
+    }
+
+    /**
+     * Copy the game's crash reports (crash*.json.log, .sav, .png, written to the app's private folder) to the app's
+     * external folder, Android/data/<package>/files/crash, where adb and a file manager can read them.
+     */
+    private void exportCrashLogs() {
+        File[] crashes = getFilesDir().listFiles((dir, name) -> name.startsWith("crash"));
+        File target = getExternalFilesDir("crash");
+        if (crashes == null || crashes.length == 0 || target == null) return;
+        for (File crash : crashes) {
+            File copy = new File(target, crash.getName());
+            if (copy.exists()) continue;
+            try (InputStream in = new java.io.FileInputStream(crash); OutputStream out = new FileOutputStream(copy)) {
+                byte[] buffer = new byte[65536];
+                int n;
+                while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+                Log.i(TAG, "Crash report exported: " + copy.getAbsolutePath());
+            } catch (IOException e) {
+                Log.e(TAG, "Could not export " + crash, e);
+            }
+        }
     }
 
     /** Copy the bundled data when the app was installed or updated since the last extraction. */

@@ -16,6 +16,7 @@
 #include "window_gui.h"
 #include "mobile_build.h"
 #include "widgets/mobile_widget.h"
+#include "widgets/rail_widget.h"
 
 /**
  * A construction toolbar of the mobile layout: in landscape one bar along the bottom of the map, in portrait two rows
@@ -56,7 +57,30 @@ struct MobileToolbarWindow : Window {
 Window *GetMobileToolbar();
 
 /** One tool button of a mobile toolbar. */
-#define MOBILE_TOOLBAR_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(40, 40), SetSpriteTip(sprite, tip)
+/** One cell of the More grid (round 8 design, 1.2): 68x68, icon and label. Empty: the window draws the frame of the used cells only. */
+#define MOBILE_MORE_GRID_CELL(index) NWidget(WWT_EMPTY, Colours::Invalid, WID_RMORE_FIRST + (index)), SetMinimalSize(68, 68), SetFill(0, 0)
+
+/** The More grid of the rail and road toolbars: 4 columns, the second and third rows shown when needed. */
+#define MOBILE_MORE_GRID_WIDGETS \
+	NWidget(WWT_PANEL, Colours::Grey), \
+		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0), \
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0), \
+				MOBILE_MORE_GRID_CELL(0), MOBILE_MORE_GRID_CELL(1), MOBILE_MORE_GRID_CELL(2), MOBILE_MORE_GRID_CELL(3), \
+			EndContainer(), \
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_RMORE_SEL_ROW2), \
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0), \
+					MOBILE_MORE_GRID_CELL(4), MOBILE_MORE_GRID_CELL(5), MOBILE_MORE_GRID_CELL(6), MOBILE_MORE_GRID_CELL(7), \
+				EndContainer(), \
+			EndContainer(), \
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_RMORE_SEL_EXTRA), \
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0), \
+					MOBILE_MORE_GRID_CELL(8), MOBILE_MORE_GRID_CELL(9), MOBILE_MORE_GRID_CELL(10), MOBILE_MORE_GRID_CELL(11), \
+				EndContainer(), \
+			EndContainer(), \
+		EndContainer(), \
+	EndContainer()
+
+#define MOBILE_TOOLBAR_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(46, 56), SetSpriteTip(sprite, tip)
 
 /** The status line, Turn, Cancel and Build (or Undo, or Show tools) of a mobile toolbar. */
 #define MOBILE_TOOLBAR_CONFIRM_PARTS \

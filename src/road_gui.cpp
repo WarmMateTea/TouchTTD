@@ -48,6 +48,7 @@
 #include "widgets/road_widget.h"
 #include "widgets/rail_widget.h"
 #include "mobile_gui.h"
+#include "mobile_toolbar.h"
 #include "mobile_build.h"
 
 #include "table/strings.h"
@@ -67,6 +68,15 @@ static bool _place_road_start_half_y;
 static bool _place_road_end_half;
 
 static RoadType _cur_roadtype;
+
+/**
+ * Whether the road construction toolbar currently builds tram track (for the mobile tool labels).
+ * @return \c true for tram.
+ */
+bool IsMobileTramToolbar()
+{
+	return RoadTypeIsTram(_cur_roadtype);
+}
 
 static DiagDirection _road_depot_orientation;
 
@@ -477,10 +487,10 @@ struct BuildRoadToolbarWindow : Window {
 	bool tools_hidden = false; ///< For the mobile layout: a sheet hides the tools and nothing is in progress.
 
 	/** The tools that the mobile layout keeps in its More flyout, in that flyout's order (round 5 design, 6.1). */
-	static inline const WidgetID more_road_landscape[] = {WID_ROT_ONE_WAY, WID_ROT_CONVERT_ROAD, WID_ROT_ROAD_X, WID_ROT_ROAD_Y};
-	static inline const WidgetID more_road_portrait[] = {WID_ROT_BUILD_BRIDGE, WID_ROT_BUILD_TUNNEL, WID_ROT_ONE_WAY, WID_ROT_CONVERT_ROAD, WID_ROT_ROAD_X, WID_ROT_ROAD_Y};
-	static inline const WidgetID more_tram_landscape[] = {WID_ROT_CONVERT_ROAD, WID_ROT_ROAD_X, WID_ROT_ROAD_Y};
-	static inline const WidgetID more_tram_portrait[] = {WID_ROT_BUILD_BRIDGE, WID_ROT_BUILD_TUNNEL, WID_ROT_CONVERT_ROAD, WID_ROT_ROAD_X, WID_ROT_ROAD_Y};
+	static inline const WidgetID more_road_landscape[] = {WID_ROT_ONE_WAY, WID_ROT_REMOVE, WID_ROT_CONVERT_ROAD, WID_ROT_ROAD_X, WID_ROT_ROAD_Y};
+	static inline const WidgetID more_road_portrait[] = {WID_ROT_BUILD_BRIDGE, WID_ROT_BUILD_TUNNEL, WID_ROT_DEMOLISH, WID_ROT_ONE_WAY, WID_ROT_REMOVE, WID_ROT_CONVERT_ROAD, WID_ROT_ROAD_X, WID_ROT_ROAD_Y};
+	static inline const WidgetID more_tram_landscape[] = {WID_ROT_REMOVE, WID_ROT_CONVERT_ROAD, WID_ROT_ROAD_X, WID_ROT_ROAD_Y};
+	static inline const WidgetID more_tram_portrait[] = {WID_ROT_BUILD_BRIDGE, WID_ROT_BUILD_TUNNEL, WID_ROT_DEMOLISH, WID_ROT_REMOVE, WID_ROT_CONVERT_ROAD, WID_ROT_ROAD_X, WID_ROT_ROAD_Y};
 
 	BuildRoadToolbarWindow(WindowDesc &desc, WindowNumber window_number, bool mobile = false, bool landscape = false) : Window(desc), roadtype(_cur_roadtype), mobile(mobile), landscape(landscape)
 	{
@@ -542,26 +552,9 @@ struct BuildRoadToolbarWindow : Window {
 			case WID_ROT_BUILD_TUNNEL: return rti->gui_sprites.build_tunnel;
 			case WID_ROT_ONE_WAY: return SPR_IMG_ROAD_ONE_WAY;
 			case WID_ROT_BUILD_BRIDGE: return SPR_IMG_BRIDGE;
+			case WID_ROT_REMOVE: return SPR_IMG_REMOVE;
+			case WID_ROT_DEMOLISH: return SPR_IMG_DYNAMITE;
 			default: return rti->gui_sprites.auto_road;
-		}
-	}
-
-	/**
-	 * The label of a tool in the More flyout.
-	 * @param tool The tool.
-	 * @return Its label.
-	 */
-	StringID GetToolLabel(WidgetID tool) const
-	{
-		bool road = RoadTypeIsRoad(this->roadtype);
-		switch (tool) {
-			case WID_ROT_ONE_WAY: return STR_MOBILE_ROAD_ONE_WAY;
-			case WID_ROT_CONVERT_ROAD: return STR_MOBILE_RAIL_CONVERT;
-			case WID_ROT_ROAD_X: return road ? STR_MOBILE_ROAD_X : STR_MOBILE_RAIL_X;
-			case WID_ROT_ROAD_Y: return road ? STR_MOBILE_ROAD_Y : STR_MOBILE_RAIL_Y;
-			case WID_ROT_BUILD_BRIDGE: return STR_MOBILE_RAIL_BRIDGE;
-			case WID_ROT_BUILD_TUNNEL: return STR_MOBILE_RAIL_TUNNEL;
-			default: NOT_REACHED();
 		}
 	}
 
@@ -599,7 +592,7 @@ struct BuildRoadToolbarWindow : Window {
 				default: break;
 			}
 		}
-		MobileBuildSetToolHint(hint);
+		MobileBuildSetToolHint(hint, GetMobileToolLabel(this, this->last_started_action));
 	}
 
 	/**
@@ -671,9 +664,19 @@ struct BuildRoadToolbarWindow : Window {
 		this->SetDirty();
 	}
 
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget == WID_ROT_CATEGORY) OnMobileTypeChipSelect(index, true);
+	}
+
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		switch (widget) {
+			case WID_ROT_CATEGORY: {
+				const RoadTypeInfo *rti = GetRoadTypeInfo(this->roadtype);
+				DrawMobileTypeChip(r, RoadTypeIsRoad(this->roadtype) ? STR_MOBILE_CHIP_ROAD_TYPE : STR_MOBILE_CHIP_TRAM_TYPE, rti->gui_sprites.build_x_road, GetString(rti->strings.name));
+				break;
+			}
 			case WID_ROT_STATUS: {
 				TextColour colour;
 				std::string status = GetMobileBuildStatus(colour);
@@ -693,15 +696,11 @@ struct BuildRoadToolbarWindow : Window {
 			}
 
 			case WID_ROT_MORE: {
-				/* The tool chosen from the flyout, or "..." while none is. */
-				bool lowered = this->IsWidgetLowered(WID_ROT_MORE);
-				int offset = lowered ? ScaleGUITrad(1) : 0;
-				if (lowered) {
-					SpriteID sprite = this->GetToolSprite(this->last_started_action);
-					Dimension d = GetSpriteSize(sprite);
-					DrawSprite(sprite, PAL_NONE, CentreBounds(r.left, r.right, d.width) + offset, CentreBounds(r.top, r.bottom, d.height) + offset);
+				/* The tool chosen from the flyout with its name, or "..." and "More" while none is. */
+				if (this->IsWidgetLowered(widget)) {
+					DrawMobileIconButton(r, this->GetToolSprite(this->last_started_action), GetMobileToolLabel(this, this->last_started_action), true, false, FontSize::Small);
 				} else {
-					DrawString(r.left, r.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(FontSize::Normal)), STR_MOBILE_RAIL_MORE, TextColour::White, AlignmentH::Centre);
+					DrawMobileMoreButton(r);
 				}
 				break;
 			}
@@ -786,7 +785,6 @@ struct BuildRoadToolbarWindow : Window {
 		if (this->mobile) {
 			/* One layout serves road and tram: the category shows the type, the tooltips say which. */
 			bool road = RoadTypeIsRoad(this->roadtype);
-			this->GetWidget<NWidgetCore>(WID_ROT_CATEGORY)->SetSprite(rti->gui_sprites.build_x_road);
 			this->GetWidget<NWidgetCore>(WID_ROT_AUTOROAD)->SetToolTip(road ? STR_ROAD_TOOLBAR_TOOLTIP_BUILD_AUTOROAD : STR_ROAD_TOOLBAR_TOOLTIP_BUILD_AUTOTRAM);
 			this->GetWidget<NWidgetCore>(WID_ROT_REMOVE)->SetToolTip(road ? STR_ROAD_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR_ROAD : STR_ROAD_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR_TRAMWAYS);
 			this->GetWidget<NWidgetCore>(WID_ROT_BUILD_BRIDGE)->SetToolTip(road ? STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_BRIDGE : STR_ROAD_TOOLBAR_TOOLTIP_BUILD_TRAMWAY_BRIDGE);
@@ -940,7 +938,7 @@ struct BuildRoadToolbarWindow : Window {
 	bool OnMobileClick(WidgetID widget)
 	{
 		switch (widget) {
-			case WID_ROT_CATEGORY: ShowMobileBuildFlyoutForToolbar(this, widget); return true;
+			case WID_ROT_CATEGORY: ShowMobileTypeChipDropdown(this, widget, true, GetRoadTramType(this->roadtype)); return true;
 			case WID_ROT_MORE: ShowMobileRoadMoreFlyout(this); return true;
 			case WID_ROT_CANCEL:
 				if (MobileBuildCanCancel()) {
@@ -1395,7 +1393,7 @@ struct BuildRoadToolbarWindow : Window {
 };
 
 /** One tool button of the mobile road toolbar. */
-#define MOBILE_ROAD_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(40, 40), SetSpriteTip(sprite, tip)
+#define MOBILE_ROAD_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(46, 56), SetSpriteTip(sprite, tip)
 
 /** The tools that the mobile layout keeps in its More flyout; never shown in the toolbar itself. */
 #define MOBILE_ROAD_HIDDEN_TOOLS \
@@ -1403,7 +1401,8 @@ struct BuildRoadToolbarWindow : Window {
 	MOBILE_ROAD_TOOL(WID_ROT_ROAD_Y, SPR_IMG_ROAD_Y_DIR, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_SECTION), \
 	MOBILE_ROAD_TOOL(WID_ROT_ONE_WAY, SPR_IMG_ROAD_ONE_WAY, STR_ROAD_TOOLBAR_TOOLTIP_TOGGLE_ONE_WAY_ROAD), \
 	MOBILE_ROAD_TOOL(WID_ROT_BUILD_WAYPOINT, SPR_IMG_WAYPOINT, STR_ROAD_TOOLBAR_TOOLTIP_CONVERT_ROAD_TO_WAYPOINT), \
-	MOBILE_ROAD_TOOL(WID_ROT_CONVERT_ROAD, SPR_IMG_CONVERT_ROAD, STR_ROAD_TOOLBAR_TOOLTIP_CONVERT_ROAD)
+	MOBILE_ROAD_TOOL(WID_ROT_CONVERT_ROAD, SPR_IMG_CONVERT_ROAD, STR_ROAD_TOOLBAR_TOOLTIP_CONVERT_ROAD), \
+	MOBILE_ROAD_TOOL(WID_ROT_REMOVE, SPR_IMG_REMOVE, STR_ROAD_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR_ROAD)
 
 /** The status line, Rotate, Cancel and Build of the mobile road toolbar. */
 #define MOBILE_ROAD_CONFIRM_PARTS \
@@ -1426,19 +1425,17 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_landscap
 		NWidget(NWID_HORIZONTAL), SetPadding(3, 4, 3, 4), SetPIP(0, 4, 0),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_ROT_SEL_TOOLS),
 				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
-					MOBILE_ROAD_TOOL(WID_ROT_CATEGORY, SPR_IMG_BUILDROAD, STR_MOBILE_ROAD_CATEGORY_TOOLTIP),
+					/* Round 8 design, 1.2: the type chip, then Road · Bus stop · Lorry stop · Depot · Bridge · Tunnel · Demolish · More. */
+					NWidget(WWT_PANEL, Colours::Brown, WID_ROT_CATEGORY), SetMinimalSize(100, 56), SetFill(0, 1), SetToolTip(STR_MOBILE_ROAD_CATEGORY_TOOLTIP), EndContainer(),
 					NWidget(NWID_SPACER), SetMinimalSize(0, 0),
 					MOBILE_ROAD_TOOL(WID_ROT_AUTOROAD, SPR_IMG_AUTOROAD, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_AUTOROAD),
-					MOBILE_ROAD_TOOL(WID_ROT_REMOVE, SPR_IMG_REMOVE, STR_ROAD_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR_ROAD),
-					MOBILE_ROAD_TOOL(WID_ROT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
-					NWidget(NWID_SPACER), SetMinimalSize(0, 0),
 					MOBILE_ROAD_TOOL(WID_ROT_BUS_STATION, SPR_IMG_BUS_STATION, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_BUS_STATION),
 					MOBILE_ROAD_TOOL(WID_ROT_TRUCK_STATION, SPR_IMG_TRUCK_BAY, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_TRUCK_LOADING_BAY),
 					MOBILE_ROAD_TOOL(WID_ROT_DEPOT, SPR_IMG_ROAD_DEPOT, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_VEHICLE_DEPOT),
 					MOBILE_ROAD_TOOL(WID_ROT_BUILD_BRIDGE, SPR_IMG_BRIDGE, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_BRIDGE),
 					MOBILE_ROAD_TOOL(WID_ROT_BUILD_TUNNEL, SPR_IMG_ROAD_TUNNEL, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_TUNNEL),
-					NWidget(NWID_SPACER), SetMinimalSize(0, 0),
-					NWidget(WWT_PANEL, Colours::Grey, WID_ROT_MORE), SetMinimalSize(40, 40), SetToolTip(STR_MOBILE_ROAD_MORE_TOOLTIP), EndContainer(),
+					MOBILE_ROAD_TOOL(WID_ROT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
+					NWidget(WWT_PANEL, Colours::Grey, WID_ROT_MORE), SetMinimalSize(46, 56), SetToolTip(STR_MOBILE_ROAD_MORE_TOOLTIP), EndContainer(),
 				EndContainer(),
 			EndContainer(),
 			MOBILE_ROAD_CONFIRM_PARTS,
@@ -1468,19 +1465,22 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_portrait
 						MOBILE_ROAD_HIDDEN_TOOLS,
 						MOBILE_ROAD_TOOL(WID_ROT_BUILD_BRIDGE, SPR_IMG_BRIDGE, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_BRIDGE),
 						MOBILE_ROAD_TOOL(WID_ROT_BUILD_TUNNEL, SPR_IMG_ROAD_TUNNEL, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_TUNNEL),
+						MOBILE_ROAD_TOOL(WID_ROT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
 					EndContainer(),
 				EndContainer(),
 			EndContainer(),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_ROT_SEL_TOOLS),
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+				/* The road or tram type chip, then the tools in equal widths (round 8 design, 1.2). */
+				NWidget(WWT_PANEL, Colours::Brown, WID_ROT_CATEGORY), SetMinimalSize(92, 56), SetFill(0, 1), SetToolTip(STR_MOBILE_ROAD_CATEGORY_TOOLTIP), EndContainer(),
 				NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
-					MOBILE_ROAD_TOOL(WID_ROT_CATEGORY, SPR_IMG_BUILDROAD, STR_MOBILE_ROAD_CATEGORY_TOOLTIP), SetFill(1, 0), SetResize(1, 0),
+					/* Round 8 design, 1.2: Road · Bus stop · Lorry stop · Depot, the rest behind More. */
 					MOBILE_ROAD_TOOL(WID_ROT_AUTOROAD, SPR_IMG_AUTOROAD, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_AUTOROAD), SetFill(1, 0), SetResize(1, 0),
-					MOBILE_ROAD_TOOL(WID_ROT_REMOVE, SPR_IMG_REMOVE, STR_ROAD_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR_ROAD), SetFill(1, 0), SetResize(1, 0),
-					MOBILE_ROAD_TOOL(WID_ROT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC), SetFill(1, 0), SetResize(1, 0),
 					MOBILE_ROAD_TOOL(WID_ROT_BUS_STATION, SPR_IMG_BUS_STATION, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_BUS_STATION), SetFill(1, 0), SetResize(1, 0),
 					MOBILE_ROAD_TOOL(WID_ROT_TRUCK_STATION, SPR_IMG_TRUCK_BAY, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_TRUCK_LOADING_BAY), SetFill(1, 0), SetResize(1, 0),
 					MOBILE_ROAD_TOOL(WID_ROT_DEPOT, SPR_IMG_ROAD_DEPOT, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_VEHICLE_DEPOT), SetFill(1, 0), SetResize(1, 0),
-					NWidget(WWT_PANEL, Colours::Grey, WID_ROT_MORE), SetMinimalSize(40, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_ROAD_MORE_TOOLTIP), EndContainer(),
+					NWidget(WWT_PANEL, Colours::Grey, WID_ROT_MORE), SetMinimalSize(46, 56), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_ROAD_MORE_TOOLTIP), EndContainer(),
+				EndContainer(),
 				EndContainer(),
 			EndContainer(),
 		EndContainer(),
@@ -1518,7 +1518,7 @@ struct MobileRoadMoreWindow : Window {
 		this->CreateNestedTree();
 		size_t tools = toolbar->GetMoreTools().size();
 		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_ROW2)->SetDisplayedPlane(tools > 4 ? 0 : SZSP_HORIZONTAL);
-		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_EXTRA)->SetDisplayedPlane(tools > 6 ? 0 : SZSP_NONE);
+		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_EXTRA)->SetDisplayedPlane(tools > 8 ? 0 : SZSP_HORIZONTAL);
 		this->FinishInitNested(0);
 		this->flags.Reset(WindowFlag::WhiteBorder);
 	}
@@ -1548,7 +1548,8 @@ struct MobileRoadMoreWindow : Window {
 		WidgetID tool = this->GetTool(widget);
 		if (tool == INVALID_WIDGET) return;
 		bool active = this->toolbar->last_started_action == tool && this->toolbar->IsWidgetLowered(tool);
-		DrawMobileIconButton(r, this->toolbar->GetToolSprite(tool), this->toolbar->GetToolLabel(tool), active, this->toolbar->IsWidgetDisabled(tool));
+		DrawFrameRect(r, Colours::Grey, active ? FrameFlag::Lowered : FrameFlags{});
+		DrawMobileIconButton(r, this->toolbar->GetToolSprite(tool), GetMobileToolLabel(this->toolbar, tool), active, this->toolbar->IsWidgetDisabled(tool));
 	}
 
 	void OnPaint() override
@@ -1570,31 +1571,7 @@ struct MobileRoadMoreWindow : Window {
 	}
 };
 
-/** One button of the More flyout: every cell the same 56x48, left-aligned. */
-#define MOBILE_ROAD_MORE_BUTTON(index) NWidget(WWT_PANEL, Colours::Grey, WID_RMORE_FIRST + (index)), SetMinimalSize(56, 48), SetFill(0, 0), EndContainer()
-
-static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_more_widgets = {
-	NWidget(WWT_PANEL, Colours::Grey),
-		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0),
-			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
-				MOBILE_ROAD_MORE_BUTTON(0), MOBILE_ROAD_MORE_BUTTON(1), MOBILE_ROAD_MORE_BUTTON(2), MOBILE_ROAD_MORE_BUTTON(3),
-			EndContainer(),
-			NWidget(NWID_SELECTION, Colours::Invalid, WID_RMORE_SEL_ROW2),
-				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
-					MOBILE_ROAD_MORE_BUTTON(4), MOBILE_ROAD_MORE_BUTTON(5),
-					NWidget(NWID_SELECTION, Colours::Invalid, WID_RMORE_SEL_EXTRA),
-						NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
-							MOBILE_ROAD_MORE_BUTTON(6), MOBILE_ROAD_MORE_BUTTON(7),
-						EndContainer(),
-					EndContainer(),
-					NWidget(NWID_SPACER), SetFill(1, 0),
-				EndContainer(),
-			EndContainer(),
-		EndContainer(),
-	EndContainer(),
-};
-
-#undef MOBILE_ROAD_MORE_BUTTON
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_more_widgets = { MOBILE_MORE_GRID_WIDGETS };
 
 static WindowDesc _mobile_road_more_desc(
 	WindowPosition::Manual, {}, 0, 0,

@@ -78,7 +78,7 @@ void MobileBuildConfirm();
 void MobileBuildCancel();
 void MobileBuildUndo();
 bool MobileBuildBack();
-void MobileBuildSetToolHint(StringID hint);
+void MobileBuildSetToolHint(StringID hint, StringID tool_name = INVALID_STRING_ID);
 void MobileBuildReestimate();
 
 MobileBuildState GetMobileBuildState();
