@@ -1480,6 +1480,7 @@ STR_MOBILE_SKIN_CLASSIC                                         :Classic
 STR_MOBILE_SKIN_SLATE                                           :Slate
 STR_MOBILE_SKIN_FLAT                                            :Flat
 STR_MOBILE_SKIN_GLASS                                           :Glass (preview)
+STR_MOBILE_SKIN_NIGHT                                           :Night
 STR_MOBILE_INFRASTRUCTURE_VALUE                                 :{COMMA} · {RAW_STRING}
 STR_MOBILE_INFRASTRUCTURE_TOTAL                                 :Total maintenance
 STR_MOBILE_INFRASTRUCTURE_NO_MAINTENANCE                        :No maintenance costs in this game

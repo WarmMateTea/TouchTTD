@@ -71,18 +71,33 @@ static const MobileSkinDesc _mobile_skins[] = {
 	},
 	{
 		MobileSkinId::Glass, STR_MOBILE_SKIN_GLASS, {
-			/* Round 7 design, 2.3: one darkening level for every panel, about 65 %. */
-			.panel_bg = Rgb(0x0E1218, 65), .panel_bar_bg = Rgb(0x0E1218, 65), .panel_edge = Rgb(0xFFFFFF, 14), .panel_highlight = Rgb(0x0E1218, 0),
-			.title_bg = Rgb(0x0E1218, 0), .title_text = Rgb(0xEEF2F7), // Titles sit on the panel: no second darkening.
-			.button_bg = Rgb(0xFFFFFF, 8), .button_bg_pressed = Rgb(0xFFFFFF, 18), .button_text = Rgb(0xEEF2F7), .button_text_disabled = Rgb(0x8C98A8),
-			.select_bg = Rgb(0x3D8BFF), .select_text = Rgb(0xFFFFFF),
-			.go_bg = Rgb(0x1A7A46), .go_text = Rgb(0xFFFFFF), .stop_bg = Rgb(0xE5484D), .stop_text = Rgb(0xFFFFFF),
-			.text_primary = Rgb(0xEEF2F7), .text_secondary = Rgb(0xA9B4C2), .text_money = Rgb(0xFFD34D), .text_negative = Rgb(0xFF7B7B), .text_warning = Rgb(0xFF9F43),
-			.inset_bg = Rgb(0x000000, 30), .inset_text = Rgb(0xEEF2F7),
-			.news_bg = Rgb(0xFFD34D), .news_text = Rgb(0x17130A), .error_bg = Rgb(0xE5484D), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x3D8BFF), .tip_text = Rgb(0xFFFFFF),
+			/* Round 8 design, 4.2: the Frosted target's tokens, through the palette rules until 32 bpp lands. */
+			.panel_bg = Rgb(0x121820, 62), .panel_bar_bg = Rgb(0x121820, 62), .panel_edge = Rgb(0xFFFFFF, 18), .panel_highlight = Rgb(0x121820, 0),
+			.title_bg = Rgb(0x121820, 0), .title_text = Rgb(0xF1F4F8), // Titles sit on the panel: no separate band.
+			.button_bg = Rgb(0xFFFFFF, 10), .button_bg_pressed = Rgb(0xFFFFFF, 18), .button_text = Rgb(0xF1F4F8), .button_text_disabled = Rgb(0x8C98A8),
+			.select_bg = Rgb(0x2F6FE0), .select_text = Rgb(0xFFFFFF), // 4.7:1; the pilot's #3D8BFF was 3.3:1.
+			.go_bg = Rgb(0x2FB36B), .go_text = Rgb(0x06210F), .stop_bg = Rgb(0xC93C3C), .stop_text = Rgb(0xFFFFFF), // Dark text on the bright green: 7:1.
+			.text_primary = Rgb(0xF1F4F8), .text_secondary = Rgb(0xB4BFCC), .text_money = Rgb(0xFFD34D), .text_negative = Rgb(0xFF8A80), .text_warning = Rgb(0xFFB020),
+			.inset_bg = Rgb(0x000000, 25), .inset_text = Rgb(0xF1F4F8),
+			.news_bg = Rgb(0xFFD34D), .news_text = Rgb(0x17130A), .error_bg = Rgb(0xC93C3C), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x2F6FE0), .tip_text = Rgb(0xFFFFFF),
 			.row_line = Rgb(0xFFFFFF, 8), .row_highlight = Rgb(0xFFFFFF, 12), .row_total_line = Rgb(0xFFFFFF, 35),
 		},
-		MobileFrameStyle::FlatBorder, 8, 7, 6, "Manrope-Variable.ttf", true, true,
+		MobileFrameStyle::FlatBorder, 12, 7, 6, "Manrope-Variable.ttf", true, true,
+	},
+	{
+		MobileSkinId::Night, STR_MOBILE_SKIN_NIGHT, {
+			/* Round 8 design, 4.2: Glass's shapes with opaque panels. */
+			.panel_bg = Rgb(0x141A21), .panel_bar_bg = Rgb(0x141A21), .panel_edge = Rgb(0x2C3644), .panel_highlight = Rgb(0x141A21, 0),
+			.title_bg = Rgb(0x10151B), .title_text = Rgb(0xEEF2F7),
+			.button_bg = Rgb(0x222A35), .button_bg_pressed = Rgb(0x2C3644), .button_text = Rgb(0xEEF2F7), .button_text_disabled = Rgb(0x6B778A),
+			.select_bg = Rgb(0x2F6FE0), .select_text = Rgb(0xFFFFFF),
+			.go_bg = Rgb(0x2FB36B), .go_text = Rgb(0x06210F), .stop_bg = Rgb(0xC93C3C), .stop_text = Rgb(0xFFFFFF),
+			.text_primary = Rgb(0xEEF2F7), .text_secondary = Rgb(0x9AA6B5), .text_money = Rgb(0xFFD34D), .text_negative = Rgb(0xFF8A80), .text_warning = Rgb(0xFFB020),
+			.inset_bg = Rgb(0x10151B), .inset_text = Rgb(0xEEF2F7),
+			.news_bg = Rgb(0xFFD34D), .news_text = Rgb(0x17130A), .error_bg = Rgb(0xC93C3C), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x2F6FE0), .tip_text = Rgb(0xFFFFFF),
+			.row_line = Rgb(0x222A35), .row_highlight = Rgb(0x1C2A40), .row_total_line = Rgb(0x3A4658),
+		},
+		MobileFrameStyle::FlatBorder, 12, 7, 6, "Manrope-Variable.ttf", true, true,
 	},
 };
 static_assert(std::size(_mobile_skins) == to_underlying(MobileSkinId::End));

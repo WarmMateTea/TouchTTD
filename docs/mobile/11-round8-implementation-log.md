@@ -16,7 +16,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | 4 | "Tap the map to close panels" (§2) | Built (part K); chat keyboard rule not done |
 | 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Built (parts L, N): overlay thumb, row tokens, total rows; thumb fade and header rows not yet |
 | 6 | Icon integration (§6) | Built (part O) for Flat and Glass: tools, dock, More, Build sheet, pill buttons; the type chip and rows still use sprites |
-| 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Not started |
+| 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Night skin built (part P); the floating shell next |
 | 8 | Glass: no map text under panels, tokens, shell (§4.3 c, §4.4) | Not started |
 | 9 | Smaller fixes (§7) | Not started |
 | 10 | Frosted estimate (§4.3), report only | Not started |
@@ -419,3 +419,26 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 ### Tips
 
 - Screenshots: `screenshots/round8/L-flat-mono-build-sheet.png`, `L-flat-mono-toolbar.png`.
+
+## Part P: the Night skin (§4.2) and Glass's new tokens
+
+### Steps
+
+1. **New skin:** `MobileSkinId::Night` with the design's token table, radius 12/7, chrome margin 6, Manrope, mono icons and borderless buttons, the same shapes as Glass.
+   - It is setting value **4**, after Glass, because `gui.mobile_skin` stores the number and the dropdown's labels are consecutive strings (`strval`). So the dropdown reads "Classic · Slate · Flat · Glass (preview) · Night", not the design's order. Changing the values would turn existing Glass configs into Night.
+2. **Glass** gets the Frosted target's tokens from the same table, through the palette rules:
+   - panel #121820 at 62 %, edge white 18 %;
+   - select #2F6FE0 (4.7:1 with white);
+   - go #2FB36B with dark text #06210F (7:1), stop #C93C3C;
+   - radius 12 instead of 8.
+3. **Row tokens** for Night: #222A35 / #1C2A40 / #3A4658.
+
+### Not yet
+
+- The §4.1 floating shell.
+- The pixel-font ▸ ▾ arrows in Manrope skins (§4.4).
+- The Night palette table for the designer: they asked for it again (nearest palette entry per token).
+
+### Tips
+
+- Headless: `setting mobile_skin 4`. Screenshots: `screenshots/round8/L-night-toolbar.png`, `L-night-finances.png`.
