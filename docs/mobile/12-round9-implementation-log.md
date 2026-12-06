@@ -26,7 +26,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 7 | Bridges while laying track (§6) | Bridge tool by two taps (K); bridges offered over water, built and undone with the line (L); chips, picker per span, optional crossings and red spans not yet |
 | 8 | Queue while paused (§7) | Built (part M): queue, Queue button, status tap resumes, pill count, run on resume with a banner; map outlines, queue sheet, save prompt not yet |
 | 9 | Frosted prototype (c)+(d) | Built (part P): blur + tint + cache on every Glass panel; headless numbers, phone number to take |
-| 10 | Rest of §8 | Not started |
+| 10 | Rest of §8 | Haptics, thumb fade, chat and keyboard rule (part Q); header rows, bold totals, mono ▸ ▾, weight 600 next |
 | + | Tree toggle button (user, above) | Built (part N) |
 
 ## Part A: exact colours (§1 a)
@@ -86,7 +86,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 ### Findings
 
-- Only the town list had an "i" column. The industry and station lists already open their window with a tap on the row.
+- **Correction (6 Dec, part Q):** this was wrong. The industry list had an "i" column too; it's removed in part Q.
 
 ### Tips
 
@@ -428,3 +428,23 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 - Headless: `setting mobile_skin 3`, open a sheet, `mobile_frosted_stats` twice (the first call resets the counters).
 - Screenshot: `screenshots/round9/P-glass-frosted-prototype.png`. The town under the list is blurred, not just darkened.
+
+## Part Q: the rest of round 8 §8, first part (local commits)
+
+### Steps
+
+1. **Haptics bridge:**
+   - `OpenTTDActivity.hapticTick()` calls `performHapticFeedback(CLOCK_TICK)` on the decor view, on the UI thread. It follows the system's touch feedback setting.
+   - `AndroidHapticTick()` (`android_bridge.cpp`, JNI) calls it, and `MobileHapticTick()` (`mobile_touch.cpp`) wraps it; it does nothing off Android.
+   - **Called on:** a long press that showed something (tooltip, land info, a picked-up item), an order picked up by its grip, and a second tap that moves the first end of a line.
+2. **Scroll thumb fade:**
+   - `Scrollbar` records when its position last changed (`last_scrolled`, set in `SetPosition`; `GetLastScrolled()`).
+   - `MobileSkinDrawScrollbar` draws the overlay thumb only while dragged or within 1 s of a scroll.
+   - `_thumb_fade` (a 250 ms timer) repaints once a shown thumb is due to hide.
+3. **Keyboard first:** in "Tap the map to close panels", a map tap while an edit box has the focus (the chat, a search box) only drops the focus, which hides the keyboard. The next tap closes the panel. The chat sheet (`WindowClass::MobileChat`) is in the closable list.
+   - **Finding:** map clicks go to `HandleViewportClicked` before `DispatchLeftClickEvent` moves the focus, so the edit box still has the focus when the check runs.
+4. **Industry rows without the "i" column** (§3.2): a tap opens the industry, a long press shows it on the map (`OnLongPress`). Its brown separators became `DrawMobileRowLine`.
+
+### Tips
+
+- Screenshots: `screenshots/round9/L-scroll-thumb-fade.png` (hidden, scrolling, hidden again), `L-industry-rows-without-info.png`.

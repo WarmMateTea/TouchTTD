@@ -44,6 +44,8 @@
 
 #include "mobile_build.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 static constexpr int INDUSTRY_ROW = 48; ///< Height of a directory or type row, in GUI pixels at 1x.
@@ -354,16 +356,6 @@ struct MobileIndustryDirectoryWindow : Window {
 		}
 	}
 
-	/**
-	 * The (i) button of a row.
-	 * @param row The row.
-	 * @return The button.
-	 */
-	static Rect GetInfoButton(const Rect &row)
-	{
-		return row.WithWidth(ScaleGUITrad(40), _current_text_dir != TD_RTL).Shrink(0, ScaleGUITrad(4));
-	}
-
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		if (widget != WID_MIND_LIST) return;
@@ -378,14 +370,12 @@ struct MobileIndustryDirectoryWindow : Window {
 		for (auto it = first; it != last; ++it) {
 			const Industry *i = *it;
 			Rect rr = tr.WithHeight(row);
-			Rect info = GetInfoButton(rr);
-			DrawFrameRect(info, Colours::Brown, {});
-			DrawString(info.left, info.right, CentreBounds(info.top, info.bottom, line), STR_MOBILE_INDUSTRY_INFO, TextColour::White, AlignmentH::Centre);
-			Rect text = DrawSwatch(rr.Indent(info.Width() + WidgetDimensions::scaled.hsep_wide, _current_text_dir != TD_RTL), GetIndustrySpec(i->type)->map_colour);
+			/* No info button: the whole row opens the industry, a long press shows it on the map (round 9 design, 3.2). */
+			Rect text = DrawSwatch(rr, GetIndustrySpec(i->type)->map_colour);
 			int y = CentreBounds(rr.top, rr.bottom, 2 * line);
 			DrawString(text.left, text.right, y, GetString(STR_INDUSTRY_NAME, i->index), TextColour::Black);
 			DrawString(text.left, text.right, y + line, GetIndustryProductionSummary(i), TextColour::Black);
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Brown, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 			tr.top += row;
 		}
 	}
@@ -425,16 +415,20 @@ struct MobileIndustryDirectoryWindow : Window {
 			case WID_MIND_LIST: {
 				auto it = this->vscroll->GetScrolledItemFromWidget(this->industries, pt.y, this, WID_MIND_LIST, WidgetDimensions::scaled.framerect.top, ScaleGUITrad(INDUSTRY_ROW));
 				if (it == this->industries.end()) break;
-				/* The (i) button opens the industry; the rest of the row shows it on the map. */
-				Rect rr = this->GetWidget<NWidgetBase>(WID_MIND_LIST)->GetCurrentRect().Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
-				if (GetInfoButton(rr).WithY(0, INT32_MAX / 2).Contains({pt.x, 1})) {
-					ShowMobileIndustryWindow((*it)->index);
-				} else {
-					ScrollMainWindowToTile((*it)->location.GetCentreTile());
-				}
+				/* A tap opens the industry; a long press shows it on the map (OnLongPress). */
+				ShowMobileIndustryWindow((*it)->index);
 				break;
 			}
 		}
+	}
+
+	bool OnLongPress(Point pt, WidgetID widget) override
+	{
+		if (widget != WID_MIND_LIST) return false;
+		auto it = this->vscroll->GetScrolledItemFromWidget(this->industries, pt.y, this, WID_MIND_LIST, WidgetDimensions::scaled.framerect.top, ScaleGUITrad(INDUSTRY_ROW));
+		if (it == this->industries.end()) return false;
+		ScrollMainWindowToTile((*it)->location.GetCentreTile());
+		return true;
 	}
 
 	void OnDropdownSelect(WidgetID widget, int index, int) override
@@ -690,7 +684,7 @@ struct MobileBuildIndustryWindow : Window {
 						StringID label = !available ? STR_MOBILE_INDUSTRY_NOT_NOW : (IsProspected(type) ? STR_MOBILE_INDUSTRY_PROSPECT : STR_MOBILE_INDUSTRY_PLACE);
 						DrawString(button.left, button.right, CentreBounds(button.top, button.bottom, line), GetString(label, indsp->GetConstructionCost()), available ? TextColour::White : TextColour::Black, AlignmentH::Centre);
 					}
-					GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Brown, Shade::Dark));
+					DrawMobileRowLine(r.left, r.right, rr.bottom);
 					tr.top += rr.Height();
 				}
 				break;

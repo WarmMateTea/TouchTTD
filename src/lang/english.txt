@@ -1263,7 +1263,6 @@ STR_MOBILE_INDUSTRY_HINT                                        :Nobody serves t
 STR_MOBILE_INDUSTRY_CHAIN                                       :Cargo chain
 STR_MOBILE_INDUSTRY_GRAPH                                       :Production
 STR_MOBILE_INDUSTRY_NONE                                        :No industries match
-STR_MOBILE_INDUSTRY_INFO                                        :i
 STR_MOBILE_INDUSTRY_PRODUCES_ANY                                :Produces: any
 STR_MOBILE_INDUSTRY_PRODUCES_CARGO                              :Produces: {STRING}
 STR_MOBILE_INDUSTRY_ACCEPTS_ANY                                 :Accepts: any
