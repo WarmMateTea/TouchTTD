@@ -51,6 +51,8 @@
 
 #include "mobile_build.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 static constexpr int GROUP_ROW = 32; ///< Height of a group row (and the profit row), in GUI pixels at 1x.
@@ -268,7 +270,7 @@ struct MobileFinancesWindow : Window {
 					int ty = CentreBounds(y, y + h, line);
 					if (row.item == -2) {
 						/* Profit: shaded, with the totals. */
-						GfxFillRect(r.left, y, r.right, y + h - 1, GetColourGradient(Colours::Grey, Shade::Lighter));
+						DrawMobileTotalRow({r.left, y, r.right, y + h - 1});
 						Money now = 0;
 						Money then = 0;
 						for (int g = 0; g < static_cast<int>(std::size(_finances_groups)); g++) {
@@ -288,7 +290,7 @@ struct MobileFinancesWindow : Window {
 						DrawString(name.left, name.right, ty, group.name, TextColour::Black);
 						DrawValue(first.left, first.right, ty, this->GetGroupValue(0, row.group), false);
 						if (compare) DrawValue(second.left, second.right, ty, this->GetGroupValue(this->compare, row.group), false);
-						GfxFillRect(r.left, y + h - 1, r.right, y + h - 1, GetColourGradient(Colours::Grey, Shade::Dark));
+						DrawMobileRowLine(r.left, r.right, y + h - 1);
 					} else {
 						ExpensesType type = *(_finances_groups[row.group].items.begin() + row.item);
 						Rect name = names.Indent(ScaleGUITrad(24), rtl);
@@ -567,7 +569,7 @@ struct MobileCompaniesWindow : Window {
 			DrawString(text.left, text.right, y, GetString(c->index == _local_company ? STR_MOBILE_COMPANIES_YOU : STR_COMPANY_NAME, c->index), TextColour::Black);
 			DrawString(text.left, text.right, y + line, GetString(STR_MOBILE_COMPANIES_VALUE, CalculateCompanyValue(c)), TextColour::Black);
 			DrawString(rr.left, rr.right, CentreBounds(rr.top, rr.bottom, line), STR_JUST_RIGHT_ARROW, TextColour::Black, AlignmentH::End);
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 			tr.top += row;
 		}
 	}
@@ -1273,7 +1275,7 @@ struct MobileLeagueWindow : Window {
 			int score = c->old_economy[0].performance_history;
 			DrawString(text.left, text.right, y, GetString(c->index == _local_company ? STR_MOBILE_COMPANIES_YOU : STR_COMPANY_NAME, c->index), TextColour::Black);
 			DrawString(text.left, text.right, y + line, GetString(STR_MOBILE_LEAGUE_TITLE, EndGameGetPerformanceTitleFromValue(score), score), TextColour::Black);
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 			tr.top += row;
 		}
 	}

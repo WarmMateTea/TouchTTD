@@ -35,6 +35,8 @@
 #include "table/strings.h"
 #include "table/sprites.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 static constexpr int CHOICE_ROW = 48; ///< Height of a company row, in GUI pixels at 1x.
@@ -214,7 +216,7 @@ struct MobileCompanyChoiceWindow : Window {
 			} else {
 				DrawString(text.left, text.right, CentreBounds(rr.top, rr.bottom, line), rw.new_company ? STR_MOBILE_MP_NEW_COMPANY : STR_MOBILE_MP_SPECTATE, TextColour::Black);
 			}
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 			tr.top += row;
 		}
 	}

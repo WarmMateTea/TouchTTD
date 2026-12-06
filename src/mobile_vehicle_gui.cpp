@@ -1800,7 +1800,7 @@ struct MobileTrainWindow : Window {
 					break;
 				}
 			}
-			if (row != OV_VEHICLES || !this->cells_open) GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			if (row != OV_VEHICLES || !this->cells_open) DrawMobileRowLine(r.left, r.right, rr.bottom);
 		}
 	}
 
@@ -2124,7 +2124,7 @@ struct MobileTrainWindow : Window {
 			for (StationID st : this->chips) {
 				Rect rr = tr.WithHeight(row);
 				DrawString(rr.left, rr.right, CentreBounds(rr.top, rr.bottom, line), GetString(STR_MOBILE_ORDERS_CHIP, st), TextColour::Black);
-				GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+				DrawMobileRowLine(r.left, r.right, rr.bottom);
 				tr.top += row;
 			}
 			return;
@@ -2241,7 +2241,7 @@ struct MobileTrainWindow : Window {
 						DrawTimetableChip(chips.WithWidth(half_width, rtl), travel_text);
 						DrawTimetableChip(chips.WithWidth(half_width, !rtl), wait_text);
 					}
-					GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+					DrawMobileRowLine(r.left, r.right, rr.bottom);
 					tr.top += row;
 				}
 				break;
@@ -2393,7 +2393,7 @@ struct MobileTrainWindow : Window {
 			}
 			bool current = index == v->cur_implicit_order_index || index == v->cur_real_order_index;
 			this->DrawOrderRow(rr, *orders[index], index, current);
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 		}
 
 		if (dragging) {
@@ -3152,7 +3152,7 @@ struct MobileGroupsWindow : Window {
 			int y = CentreBounds(rr.top, rr.bottom, 2 * line);
 			DrawString(text.left, text.right, y, GetString(STR_GROUP_NAME, g->index), TextColour::Black);
 			DrawString(text.left, text.right, y + line, GetString(STR_MOBILE_GROUP_VEHICLES, g->statistics.num_vehicle), TextColour::Black);
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 			tr.top += row;
 		}
 	}
@@ -3304,7 +3304,7 @@ struct MobileAutoreplaceWindow : Window {
 			std::string text = with == EngineID::Invalid() ? GetString(STR_MOBILE_REPLACE_NOT_REPLACED) : GetString(STR_MOBILE_REPLACE_WITH, with);
 			DrawString(rr.left, rr.right, y + line, text, with == EngineID::Invalid() ? TextColour::Black : TextColour::DarkGreen);
 			DrawString(rr.left, rr.right, CentreBounds(rr.top, rr.bottom, line), STR_JUST_RIGHT_ARROW, TextColour::Black, AlignmentH::End);
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 			tr.top += row;
 		}
 	}
@@ -3597,7 +3597,7 @@ struct MobileTrainListWindow : Window {
 			bool bad;
 			std::string state = GetMobileVehicleStatusLine(t, bad);
 			DrawString(text.left, text.right, y + line, state, bad ? MobileSkinTextColour(MobileSkinText::Negative, TextColour::Red) : ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 			tr.top += row;
 		}
 	}

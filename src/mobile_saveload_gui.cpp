@@ -42,6 +42,8 @@
 #include "table/strings.h"
 #include "table/sprites.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 static constexpr int SAVE_ROW = 56; ///< Height of a save row, in GUI pixels at 1x.
@@ -305,7 +307,7 @@ struct MobileSaveLoadWindow : Window {
 				DrawFrameRect(del, Colours::Red, {});
 				DrawString(del.left, del.right, CentreBounds(del.top, del.bottom, line), STR_MOBILE_SAVE_DELETE, TextColour::White, AlignmentH::Centre);
 			}
-			GfxFillRect(tr.left, tr.top + h - 1, tr.right, tr.top + h - 1, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(tr.left, tr.right, tr.top + h - 1);
 			tr.top += h;
 		}
 	}

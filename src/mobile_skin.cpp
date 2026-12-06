@@ -50,6 +50,7 @@ static const MobileSkinDesc _mobile_skins[] = {
 			.text_primary = Rgb(0xE6EBF2), .text_secondary = Rgb(0xAEB8C6), .text_money = Rgb(0xF2C230), .text_negative = Rgb(0xFF7A6B), .text_warning = Rgb(0xFFB020),
 			.inset_bg = Rgb(0x141A22), .inset_text = Rgb(0xE6EBF2),
 			.news_bg = Rgb(0xF2C230), .news_text = Rgb(0x17130A), .error_bg = Rgb(0xC0392B), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x2F6FD0), .tip_text = Rgb(0xFFFFFF),
+			.row_line = Rgb(0x2B3442), .row_highlight = Rgb(0x2B3442), .row_total_line = Rgb(0x4A5568),
 		},
 		MobileFrameStyle::FlatBorder, 0, 0, 0, nullptr, false,
 	},
@@ -63,6 +64,7 @@ static const MobileSkinDesc _mobile_skins[] = {
 			.text_primary = Rgb(0x1B2230), .text_secondary = Rgb(0x4A5566), .text_money = Rgb(0x1F6B3A), .text_negative = Rgb(0xB42318), .text_warning = Rgb(0xB54708),
 			.inset_bg = Rgb(0xFFFFFF), .inset_text = Rgb(0x1B2230),
 			.news_bg = Rgb(0xFFE58A), .news_text = Rgb(0x1B2230), .error_bg = Rgb(0xB42318), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x1F5FBF), .tip_text = Rgb(0xFFFFFF),
+			.row_line = Rgb(0xE1E5EA), .row_highlight = Rgb(0xEAF2FF), .row_total_line = Rgb(0x9AA3AF),
 		},
 		MobileFrameStyle::FlatBorder, 5, 5, 0, "Inter-Medium.ttf", true,
 	},
@@ -77,6 +79,7 @@ static const MobileSkinDesc _mobile_skins[] = {
 			.text_primary = Rgb(0xEEF2F7), .text_secondary = Rgb(0xA9B4C2), .text_money = Rgb(0xFFD34D), .text_negative = Rgb(0xFF7B7B), .text_warning = Rgb(0xFF9F43),
 			.inset_bg = Rgb(0x000000, 30), .inset_text = Rgb(0xEEF2F7),
 			.news_bg = Rgb(0xFFD34D), .news_text = Rgb(0x17130A), .error_bg = Rgb(0xE5484D), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x3D8BFF), .tip_text = Rgb(0xFFFFFF),
+			.row_line = Rgb(0xFFFFFF, 8), .row_highlight = Rgb(0xFFFFFF, 12), .row_total_line = Rgb(0xFFFFFF, 35),
 		},
 		MobileFrameStyle::FlatBorder, 8, 7, 6, "Manrope-Variable.ttf", true, true,
 	},
@@ -795,4 +798,55 @@ bool MobileSkinSeeThrough()
 int MobileSkinChromeMargin()
 {
 	return IsMobileSkinned() ? GetMobileSkin().chrome_margin : 0;
+}
+
+/**
+ * Draw the 1 px line between two list rows: `row.line` in the skins (round 8 design, 5), the classic dark grey otherwise.
+ * @param left Left edge.
+ * @param right Right edge.
+ * @param y The line.
+ */
+void DrawMobileRowLine(int left, int right, int y)
+{
+	if (!IsMobileSkinned() || _mobile_skin_viewport) {
+		GfxFillRect(left, y, right, y, GetColourGradient(Colours::Grey, Shade::Dark));
+		return;
+	}
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	int passes;
+	PixelColour colour = ResolveToken(t.row_line, t.inset_bg, passes);
+	FillToken({left, y, right, y}, colour, passes);
+}
+
+/**
+ * Draw the background of a total row (Profit and the like). Classic: a band in `button.bg.pressed`. The skins: no
+ * band, a 1 px `row.total.line` above it (round 8 design, 5).
+ * @param r The row.
+ */
+void DrawMobileTotalRow(const Rect &r)
+{
+	if (!IsMobileSkinned() || _mobile_skin_viewport) {
+		GfxFillRect(r, GetColourGradient(Colours::Grey, Shade::Lighter));
+		return;
+	}
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	int passes;
+	PixelColour colour = ResolveToken(t.row_total_line, t.inset_bg, passes);
+	FillToken(r.WithHeight(1), colour, passes);
+}
+
+/**
+ * Draw the background of the current or selected row: `row.highlight` in the skins, `button.bg.pressed` in Classic.
+ * @param r The row.
+ */
+void DrawMobileRowHighlight(const Rect &r)
+{
+	if (!IsMobileSkinned() || _mobile_skin_viewport) {
+		GfxFillRect(r, GetColourGradient(Colours::Grey, Shade::Lighter));
+		return;
+	}
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	int passes;
+	PixelColour colour = ResolveToken(t.row_highlight, t.inset_bg, passes);
+	FillToken(r, colour, passes);
 }

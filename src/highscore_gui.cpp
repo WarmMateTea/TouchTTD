@@ -32,6 +32,8 @@
 #include "mobile_gui.h"
 #include "zoom_func.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 struct EndGameHighScoreBaseWindow : Window {
@@ -328,7 +330,7 @@ struct MobileHighscoresWindow : Window {
 			int y = CentreBounds(rr.top, rr.bottom, 2 * line);
 			DrawString(text.left, text.right, y, hs[i].name, TextColour::Black);
 			DrawString(text.left, text.right, y + line, GetString(STR_MOBILE_HIGHSCORES_SCORE, hs[i].score, hs[i].title), TextColour::Black);
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 			tr.top += row;
 		}
 		if (!any) DrawString(tr, STR_MOBILE_HIGHSCORES_NONE, TextColour::Black);

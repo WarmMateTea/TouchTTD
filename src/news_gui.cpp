@@ -48,6 +48,8 @@
 #include "table/control_codes.h"
 #include "core/utf8.hpp"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 static const uint MIN_NEWS_AMOUNT = 30; ///< preferred minimum amount of news messages.
@@ -1602,7 +1604,7 @@ struct MobileMessageHistoryWindow : Window {
 			DrawString(rr.left, rr.right, y, GetString(STR_JUST_DATE_LONG, ni->date), TextColour::Black);
 			std::string headline = StrMakeValid(ni->headline.GetDecodedString(), StringValidationSetting::ReplaceTabCrNlWithSpace);
 			DrawString(rr.left, rr.right, y + line, headline, ExtendedTextColour{TextColour::Black, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}});
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 			tr.top += row;
 		}
 	}
