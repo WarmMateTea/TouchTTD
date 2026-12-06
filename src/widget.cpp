@@ -383,7 +383,9 @@ static inline void DrawImageButtons(const Rect &r, WidgetType type, Colours colo
 	/* Skins with the mono icon sheet draw its icon instead (round 8 design, 6). */
 	if (std::string_view mono = MobileMonoIcon(img); !mono.empty()) {
 		int offset = clicked ? ScaleGUITrad(1) : 0;
-		if (MobileSkinDrawMonoIcon(mono, r.Translate(offset, offset), 18, clicked, false)) return;
+		/* Arrows are smaller than tool icons; a dropdown's button is narrow. */
+		bool arrow = img == SPR_ARROW_DOWN || img == SPR_ARROW_LEFT || img == SPR_ARROW_RIGHT;
+		if (MobileSkinDrawMonoIcon(mono, r.Translate(offset, offset), arrow ? 12 : 18, clicked, false)) return;
 	}
 	DrawSpriteIgnorePadding(img, PAL_NONE, r, align);
 }
@@ -3137,6 +3139,12 @@ void NWidgetLeaf::Draw(const Window *w)
 				Rect text_rect = Rect{left, r.top, left + width - 1, r.bottom}.Indent(icon + gap, rtl);
 				DrawString(text_rect.left, text_rect.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(this->text_size)), text, this->text_colour, AlignmentH::Centre, false, this->text_size);
 				break;
+			}
+			/* Skins with mono icons: the ✕ and ‹ buttons are icons, not pixel-font symbols (round 9 design, 2.4.5). */
+			if (IsMobileSkinned() && GetMobileSkin().mono_icons) {
+				std::string_view icon = this->GetString() == STR_MOBILE_CROSS ? "close" : (this->GetString() == STR_MOBILE_BACK ? "back" : std::string_view{});
+				int offset = clicked ? ScaleGUITrad(1) : 0;
+				if (!icon.empty() && MobileSkinDrawMonoIcon(icon, r.Translate(offset, offset), 16, clicked, this->IsDisabled())) break;
 			}
 			/* Mobile layout: text at the start or end of a button (menu items) keeps the inset of list rows. */
 			Rect label = r;
