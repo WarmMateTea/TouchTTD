@@ -8,6 +8,8 @@
 package io.github.warmmatetea.touchttd;
 
 import android.Manifest;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -54,6 +56,7 @@ public class OpenTTDActivity extends SDLActivity {
             Log.e(TAG, "Could not prepare game data", e);
         }
         exportCrashLogs();
+        exportExitReasons();
         super.onCreate(savedInstanceState);
     }
 
@@ -229,6 +232,43 @@ public class OpenTTDActivity extends SDLActivity {
      * Copy the game's crash reports (crash*.json.log, .sav, .png, written to the app's private folder) to the app's
      * external folder, Android/data/<package>/files/crash, where adb and a file manager can read them.
      */
+    /**
+     * Write why the game's last runs ended (Android 11+: low memory, not responding, a signal, ...) to the log and to
+     * crash/exit-reasons.txt in the external files dir. Android kills the game without a trace in its own log, so this
+     * is the only record of such an end. The trace of a "not responding" end is copied next to it.
+     */
+    private void exportExitReasons() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        ActivityManager am = (ActivityManager)getSystemService(Context.ACTIVITY_SERVICE);
+        File target = getExternalFilesDir("crash");
+        if (am == null || target == null) return;
+        java.util.List<ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(getPackageName(), 0, 10);
+        StringBuilder text = new StringBuilder();
+        for (ApplicationExitInfo exit : exits) {
+            String line = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date(exit.getTimestamp()))
+                    + " pid " + exit.getPid() + " reason " + exit.getReason() + " status " + exit.getStatus()
+                    + " importance " + exit.getImportance() + " pss " + exit.getPss() + "kB rss " + exit.getRss() + "kB: " + exit.getDescription();
+            Log.i(TAG, "Exit: " + line);
+            text.append(line).append('\n');
+            if (exit.getReason() != ApplicationExitInfo.REASON_ANR) continue;
+            File trace = new File(target, "anr-" + exit.getTimestamp() + ".txt");
+            if (trace.exists()) continue;
+            try (InputStream in = exit.getTraceInputStream(); OutputStream out = new FileOutputStream(trace)) {
+                if (in == null) continue;
+                byte[] buffer = new byte[65536];
+                int n;
+                while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            } catch (IOException e) {
+                Log.e(TAG, "Could not export the ANR trace", e);
+            }
+        }
+        try (OutputStream out = new FileOutputStream(new File(target, "exit-reasons.txt"))) {
+            out.write(text.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            Log.e(TAG, "Could not write the exit reasons", e);
+        }
+    }
+
     private void exportCrashLogs() {
         File[] crashes = getFilesDir().listFiles((dir, name) -> name.startsWith("crash"));
         File target = getExternalFilesDir("crash");
