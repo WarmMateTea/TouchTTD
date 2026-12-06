@@ -115,3 +115,16 @@ To start:
 5. **The cursor shows** on the phone (the mouse pointer sprite is drawn at the last touch). Hide the game's cursor in the mobile layout on touch devices (`_cursor.visible`, or skip `DrawMouseCursor` when the last input was touch).
 6. **Queue building while paused:** with the game paused, Build in review says "Paused · tap ▸ to build". Instead, let the player confirm and queue the construction, run it on unpause (a queue of `PendingSelection`s posted in order; show them as ghosts), with a way to cancel queued items.
 7. **Tapping the red "can't … while paused" status line unpauses** the game (`WID_RAT_STATUS` / `WID_ROT_STATUS` / the generic toolbar's status: when the message is the paused one, a tap posts `Commands::Pause` off, as the ▸ in the status pill does).
+
+## Moved into round 9 (6 Dec)
+
+The design answered the 6 Dec items in `handoffs/18-design-to-impl-round9.md`. Each is now planned in `12-round9-implementation-log.md`:
+- cycling the track piece (§5);
+- autobridge (§6);
+- the queue while paused (§7);
+- the paused status line that resumes (§7);
+- the Build sheet review (§4, v2);
+- the pointer shown (§3.8);
+- the bridge tool with second-tap (§6).
+
+The user also added a tree visibility toggle button to the plan.
