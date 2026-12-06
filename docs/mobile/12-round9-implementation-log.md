@@ -18,7 +18,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | # | Item | State |
 |---|---|---|
 | 1 | Exact colours (a) for every skin (§1) | Built (part A) |
-| 2 | Every-skin fixes (§3) | Not started |
+| 2 | Every-skin fixes (§3) | One-line pill, pointer, footer strip (part B); type sizes, rows without "i", search row, title row, sheet heights next |
 | 3 | Skin fixes: Classic, Classic dark (replaces Slate), Flat rework, Night (§2) | Not started |
 | 4 | Rounded corners and capsules (b), open shell items (§8) | Not started |
 | 5 | Build sheet v2 (§4) | Not started |
@@ -57,3 +57,19 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 - `mobile_skin_tokens` in 32 bpp now lists the lent entries (214–225) rather than snapped colours.
 - Screenshots: `screenshots/round9/L-exact-colours-night-glass.png`, `L-exact-colours-flat.png`.
+
+## Part B: every-skin fixes, first part (§3.6–3.8)
+
+### Steps
+
+1. **One-line pill in every skin** (§3.7): `MobileStatusWindow` always draws the date (`text.secondary`, or "Paused" in yellow) and the money side by side. The two-line branch is gone.
+2. **Pointer** (§3.8): `DrawMouseCursor` (`gfx.cpp`) in the mobile layout hides the game-drawn pointer once it has rested 1.5 s, and shows it again when it moves.
+   - On the phone, touch never shows it: `sdl3_v.cpp` already keeps `_cursor.in_window` false for touch events.
+   - The pointer in the designer's screenshots came from xdotool in the headless runs.
+3. **Footer strip** (§3.6):
+   - **The cause:** the list widgets resize in whole rows, so `FitWindowTo` leaves up to one row of the sheet slot empty, and `PlaceSheetFiller` filled it with a separate panel, the "strip".
+   - **The fix:** the footer panels of the town directory, the industry directory and Finances get `SetResize(0, 1)`. A 1 px step takes the leftover pixels inside the window's own frame. The filler still exists for windows without such a footer.
+
+### Tips
+
+- Screenshot: `screenshots/round9/L-footers-and-pill-night-classic.png`.

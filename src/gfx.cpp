@@ -30,6 +30,7 @@
 #include "table/sprites.h"
 
 #include "mobile_skin.h"
+#include "mobile_gui.h"
 
 #include "safeguards.h"
 
@@ -1402,6 +1403,20 @@ void DrawMouseCursor()
 
 	/* Redraw mouse cursor but only when it's inside the window */
 	if (!_cursor.in_window) return;
+
+	/* Mobile layout: a pointer is for a real mouse; once it rests it goes away (round 9 design, 3.8). */
+	if (IsMobileLayout()) {
+		static Point last_pos{INT_MIN, INT_MIN};
+		static std::chrono::steady_clock::time_point last_move{};
+		auto now = std::chrono::steady_clock::now();
+		if (_cursor.pos.x != last_pos.x || _cursor.pos.y != last_pos.y) {
+			last_pos = _cursor.pos;
+			last_move = now;
+		} else if (now - last_move > std::chrono::milliseconds(1500)) {
+			if (_cursor.visible) UndrawMouseCursor();
+			return;
+		}
+	}
 
 	/* Don't draw the mouse cursor if it's already drawn */
 	if (_cursor.visible) {
