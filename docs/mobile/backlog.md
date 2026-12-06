@@ -78,7 +78,7 @@ Item 2 of the device pass "works a little weirdly when no track has been pre-lai
 
 The user will send screenshots of screens that still feel desktop-like. File them here and pass them to the design session.
 
-## Track laying with a second tap (user decision, 30 Nov; wait for the round 8 design handoff)
+## Track laying with a second tap: DONE (round 8, 11-round8 log part J)
 
 The user's rule, to build after the design handoff arrives:
 - **First tap**: places the first indicator (a one-tile pending selection with its handle, as now).
@@ -96,3 +96,12 @@ To start:
 2. Start the app and run `adb logcat --pid=$(adb shell pidof io.github.warmmatetea.touchttd) -v time > crash.log` in the background.
 3. Ask the user to reproduce the crash, then read the last lines of `crash.log`: look for a Java `FATAL EXCEPTION`, or a `DEBUG` tombstone if the crash was native.
 4. If logcat shows nothing, add a Java `Thread.setDefaultUncaughtExceptionHandler` that writes to the external crash dir.
+
+## Haptic tick (round 8 §1.3, device check 3)
+
+The design wants a light haptic tick for a long-press and for a second tap that moves the first end. Nothing calls haptics today.
+
+To start:
+1. Add a JNI call from C++ to a static Java method in `OpenTTDActivity`, which calls `View.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)` on the SDL surface.
+2. Call it from `mobile_touch.cpp` when the long-press fires, and from `MobileBuildOnViewportClick` when `IsValidSecondTap` is false.
+3. Desktop builds: a no-op.

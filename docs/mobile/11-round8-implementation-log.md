@@ -12,7 +12,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 |---|---|---|
 | 1 | Vehicle window: list, page, card, orders drag (§3) | Built (parts B–E), verified on the phone (part F) |
 | 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Built: 2a Build sheet (part G), 2b chip, labels, More grid, status line (part H) |
-| 3 | Second-tap laying (§1.3) | Not started |
+| 3 | Second-tap laying (§1.3) | Built (part J), haptic tick not yet (no haptics bridge) |
 | 4 | "Tap the map to close panels" (§2) | Not started |
 | 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Not started |
 | 6 | Icon integration (§6) | Loader and ⚠ built (part A); the other icons go in with items 2 and 7 |
@@ -227,3 +227,38 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 - **Finding:** after a reported crash the export found no `crash*` file. The game's own crash handler therefore didn't run. The likely causes are a Java-side exception or a signal the handler doesn't catch.
 - **Finding:** a pid-filtered logcat capture (`logcat --pid=<pid>`) ran for one session, but the phone dropped off Tailscale before a crash happened.
 - **Next:** see backlog, "Track-laying crash on the phone".
+
+## Part J: second-tap laying (§1.3, the user's rule)
+
+### Steps
+
+1. **`WaitsForSecondTap(sel)`** (`mobile_build.cpp`): a pending selection waits for its other end when both of these hold:
+   - Its two ends are on one tile, i.e. it came from a tap. Compare `StartTile()` with `EndTile()`, not `IsSingleTile()`: autorail keeps half-tile offsets.
+   - Its tool lays a line or an area: track, road and tram (`DDSP_PLACE_RAIL`, `DDSP_PLACE_ROAD_*`, `DDSP_PLACE_AUTOROAD`), demolish, convert, raise, lower and level, trees, or canal.
+   
+   Stations, depots, tunnels, one-way and tapped things are excluded.
+2. **`IsValidSecondTap(sel, from, to)`**: can the two tiles make a selection with the tool?
+   - Area methods (`VPM_X_AND_Y*`): any rectangle.
+   - `VPM_FIX_X` / `VPM_FIX_Y`: the matching axis only.
+   - Lines: straight; rail (`VPM_RAILDIRS`) may also be diagonal (dx == dy).
+3. **In `MobileBuildOnViewportClick`**, Pending state: a tap on a handle still grabs it. Otherwise, while the selection waits, the tap starts a sizing like a handle drag:
+   - from the first end when the line is valid (the tap becomes the other end);
+   - from the tapped tile when it isn't (the first end moves).
+   
+   `VpSelectTilesWithMethod` puts the end under the tap at once, because a tap is often lifted before a frame has dragged the end there. The release then runs the usual `MobileBuildOnRelease`, which leaves the selection pending.
+4. **Once the selection is longer than one tile**, a tap elsewhere pans or does nothing, as before. It never starts a new selection.
+5. **Status:**
+   - While the selection waits: "Track: 1 tile · £90. Tap the other end" (`STR_MOBILE_BUILD_STATUS_TAP_OTHER_END`).
+   - Hint with "drag moves the map" on: "Tap to start, then tap the other end".
+   - The tool-name prefix is skipped when the text already starts with it ("Demolish 16 tiles").
+6. **Dragging** is unchanged. With the pan setting off, a drag still lays; a drag from a handle still stretches.
+
+### Findings
+
+- The press of a tap reaches `HandleViewportClicked`; the release ends the sizing in `VpHandlePlaceSizingDrag`. Nothing in between moves `_thd.selend` unless a frame runs with the button down.
+- There is no haptics bridge in the code. The long-press "vibration" from device check 3 was never wired up, so the design's tick when the first end moves waits for one (backlog).
+
+### Tips
+
+- Headless test: Track, then tap (1900,500), tap (2412,756) (a straight line, 9 tiles), then ✕, tap (1900,500), tap (2100,300) (off-axis: the end moves).
+- Screenshots: `screenshots/round8/L-second-tap-track.png`, `L-second-tap-moved.png`, `L-second-tap-demolish-area.png`.
