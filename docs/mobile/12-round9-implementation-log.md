@@ -27,7 +27,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 8 | Queue while paused (§7) | Built (part M): queue, Queue button, status tap resumes, pill count, run on resume with a banner; map outlines, queue sheet, save prompt not yet |
 | 9 | Frosted prototype (c)+(d) | Not started |
 | 10 | Rest of §8 | Not started |
-| + | Tree toggle button (user, above) | Not started |
+| + | Tree toggle button (user, above) | Built (part N) |
 
 ## Part A: exact colours (§1 a)
 
@@ -341,3 +341,29 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 - Headless: console `pause`, then lay track and press Queue; tap the status line to resume.
 - Screenshot: `screenshots/round9/L-queue-while-paused.png`.
+
+## Part N: the tree button (the user's addition)
+
+### Steps
+
+1. **New window** `MobileTreeButtonWindow` (`mobile_gui.cpp`):
+   - `WindowClass::MobileTreeButton`, appended at the end of the enum; widget `WID_MTRE_BUTTON` (new prefix, no collision).
+   - A 40×40 image button with the trees sprite (mono `trees` in Flat, Night, Glass), round in the floating skins, lowered while trees are hidden.
+   - It is a shell window (`IsMobileShellWindow`).
+2. **Settings** (Settings › Phone, and the desktop tree):
+   - `gui.mobile_tree_button`: Never / **In build mode** (default) / Always.
+   - `gui.mobile_tree_hide_style`: **Invisible** (default) / See-through.
+3. **Hiding uses OpenTTD's own tree transparency** (`_transparency_opt` / `_invisibility_opt` for `TransparencyOption::Trees`):
+   - see-through is the game's transparent trees;
+   - invisible adds invisibility, which leaves only the ground.
+   
+   The desktop's transparency toolbar shows the same state.
+4. **`UpdateMobileTreeButton()`** runs in `RelocateMobileWindows`. It creates or closes the button for the current mode and places it under the minimap button. When the button goes away (leaving build mode) while it was hiding the trees, the trees come back, so they can't stay hidden with no button to show them.
+
+### Findings
+
+- A configurable "low %" opacity isn't possible with the game's tree drawing: transparency is one fixed recolour. So the option is invisible or see-through. A real percentage would need a new blend for tree sprites in the 32 bpp blitter.
+
+### Tips
+
+- Screenshot: `screenshots/round9/L-tree-button-hidden-see-through.png` (in build mode; invisible; see-through).

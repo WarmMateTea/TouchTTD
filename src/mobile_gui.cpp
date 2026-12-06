@@ -26,6 +26,7 @@
 #include "mobile_vehicle_gui.h"
 #include "group.h"
 #include "mobile_icons.h"
+#include "transparency.h"
 #include "gui.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -220,6 +221,7 @@ bool IsMobileShellWindow(WindowClass cls)
 		case WindowClass::MobileStatus:
 		case WindowClass::MobileDock:
 		case WindowClass::MobileMinimap:
+		case WindowClass::MobileTreeButton:
 		case WindowClass::MobileNews:
 		case WindowClass::MobileBuildMenu:
 		case WindowClass::MobileMenu:
@@ -2341,6 +2343,83 @@ static WindowDesc _mobile_minimap_desc(
 	_nested_mobile_minimap_widgets
 );
 
+/* --- Tree button --- */
+
+static bool _mobile_trees_hidden_by_button = false; ///< The tree button hid the trees (they come back when it goes).
+
+/** @return Whether the trees are hidden now: see-through or invisible. */
+static bool AreTreesHidden()
+{
+	return IsTransparencySet(TransparencyOption::Trees);
+}
+
+/**
+ * Hide or show the trees, the way the tree button does it.
+ * @param hide Hide them.
+ */
+static void SetTreesHidden(bool hide)
+{
+	_transparency_opt.Set(TransparencyOption::Trees, hide);
+	/* Invisible, or faintly visible: the game's see-through trees (Settings › Phone). */
+	_invisibility_opt.Set(TransparencyOption::Trees, hide && _settings_client.gui.mobile_tree_hide_style == 0);
+	_mobile_trees_hidden_by_button = hide;
+	SetWindowDirty(WindowClass::MobileTreeButton, 0);
+	SetWindowDirty(WindowClass::TransparencyToolbar, 0);
+	MarkWholeScreenDirty();
+}
+
+/** The map button that hides and shows the trees (the user's request, round 9). */
+struct MobileTreeButtonWindow : Window {
+	MobileTreeButtonWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->InitNested(0);
+		this->flags.Reset(WindowFlag::WhiteBorder);
+	}
+
+	void OnPaint() override
+	{
+		this->SetWidgetLoweredState(WID_MTRE_BUTTON, AreTreesHidden());
+		AutoRestoreBackup capsule(_mobile_skin_capsule, MobileSkinFloatingShell());
+		this->DrawWidgets();
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget != WID_MTRE_BUTTON) return;
+		SetTreesHidden(!AreTreesHidden());
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_tree_button_widgets = {
+	NWidget(WWT_IMGBTN, Colours::Grey, WID_MTRE_BUTTON), SetMinimalSize(40, 40), SetSpriteTip(SPR_IMG_PLANTTREES, STR_MOBILE_TREE_BUTTON_TOOLTIP),
+};
+
+static WindowDesc _mobile_tree_button_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::MobileTreeButton, WindowClass::None,
+	{WindowDefaultFlag::NoFocus, WindowDefaultFlag::NoClose},
+	_nested_mobile_tree_button_widgets
+);
+
+/**
+ * Show or remove the tree button for the current mode (Settings › Phone › tree button). When it goes away with the
+ * trees it hid, they come back, so they can't stay hidden without a way to show them.
+ * @return The button, or \c nullptr.
+ */
+static Window *UpdateMobileTreeButton()
+{
+	uint8_t when = _settings_client.gui.mobile_tree_button;
+	bool show = _game_mode == GameMode::Normal && (when == 2 || (when == 1 && GetMobileConstructionToolbar() != nullptr));
+	Window *w = FindWindowById(WindowClass::MobileTreeButton, 0);
+	if (show && w == nullptr) w = new MobileTreeButtonWindow(_mobile_tree_button_desc);
+	if (!show && w != nullptr) {
+		w->Close();
+		w = nullptr;
+		if (_mobile_trees_hidden_by_button) SetTreesHidden(false);
+	}
+	return w;
+}
+
 /* --- News banner --- */
 
 /** The news banner: the headline of the desktop status bar's ticker in its own window, shown for as long as the ticker runs. */
@@ -2732,6 +2811,8 @@ void RelocateMobileWindows()
 	if (Window *minimap = FindWindowById(WindowClass::MobileMinimap, 0); minimap != nullptr) {
 		int x = landscape ? map_right - minimap->width - margin : std::min(map_right - minimap->width - margin, _screen.width - corner - minimap->width);
 		MoveWindowTo(minimap, x, GetTopChromeY(x, x + minimap->width - 1, safe));
+		/* The tree button sits under it. */
+		if (Window *trees = UpdateMobileTreeButton(); trees != nullptr) MoveWindowTo(trees, minimap->left + (minimap->width - trees->width) / 2, minimap->top + minimap->height + margin);
 	}
 
 	/* The banners stack in that place: news, an error, then a tip. Always below the pill, never over it (round 8 design, 7). */
