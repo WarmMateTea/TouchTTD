@@ -155,5 +155,6 @@ int MobileSkinShellGap();
 bool MobileSkinDrawMonoIcon(std::string_view id, const Rect &r, int size, bool selected, bool disabled);
 void DrawMobileTotalRow(const Rect &r);
 void DrawMobileRowHighlight(const Rect &r);
+void DrawMobileGrabber(const Rect &r);
 
 #endif /* MOBILE_SKIN_H */

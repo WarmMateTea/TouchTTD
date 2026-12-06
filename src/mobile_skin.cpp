@@ -1089,3 +1089,19 @@ void MobileSkinPrintTokens()
 		IConsolePrint(CC_DEFAULT, "{} = #{:06X} ({}%) -> {} = #{:02X}{:02X}{:02X}", name, c->rgb, c->alpha * 100 / 255, index, drawn.r, drawn.g, drawn.b);
 	}
 }
+
+/**
+ * Draw a sheet's grabber bar (round 9 design, 3.4): `text.secondary` at 60 % in the skins, dark grey in Classic.
+ * @param r The bar.
+ */
+void DrawMobileGrabber(const Rect &r)
+{
+	if (!IsMobileSkinned() || _mobile_skin_viewport) {
+		GfxFillRect(r, GetColourGradient(Colours::Grey, Shade::Darker));
+		return;
+	}
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	int passes;
+	PixelColour colour = ResolveToken({t.text_secondary.rgb, 153}, t.title_bg, passes);
+	FillRoundedRect(r, r.Height() / 2, colour, passes);
+}
