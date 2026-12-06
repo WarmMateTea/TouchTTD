@@ -295,6 +295,16 @@ static bool ConMobileSkinTokens(std::span<std::string_view> argv)
 	return true;
 }
 
+static bool ConMobileFrostedStats(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Mobile layout: time spent blurring the map under Glass panels since the last call.");
+		return true;
+	}
+	MobileSkinPrintFrostedStats();
+	return true;
+}
+
 static bool ConMobileResumeBanner(std::span<std::string_view> argv)
 {
 	if (argv.empty() || !IsMobileLayout() || !_pause_mode.Test(PauseMode::Normal)) {
@@ -3030,6 +3040,7 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("mobile_vehicle_card",     ConMobileVehicleCard);
 	IConsole::CmdRegister("mobile_resume_banner",    ConMobileResumeBanner);
 	IConsole::CmdRegister("mobile_skin_tokens",      ConMobileSkinTokens);
+	IConsole::CmdRegister("mobile_frosted_stats",    ConMobileFrostedStats);
 	IConsole::CmdRegister("script",                  ConScript);
 	IConsole::CmdRegister("zoomto",                  ConZoomToLevel);
 	IConsole::CmdRegister("scrollto",                ConScrollToTile);

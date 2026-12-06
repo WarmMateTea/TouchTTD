@@ -25,6 +25,8 @@
 
 #include "table/strings.h"
 #include "debug.h"
+#include "timer/timer_window.h"
+#include "timer/timer.h"
 #include "blitter/factory.hpp"
 #include "console_func.h"
 #include <cmath>
@@ -256,6 +258,149 @@ static uint8_t ExactSlot(uint32_t rgb)
 	_cur_palette.palette[EXACT_SLOT_FIRST + i] = want;
 	BlitterFactory::GetCurrentBlitter()->SetPaletteEntry(EXACT_SLOT_FIRST + i, want);
 	return EXACT_SLOT_FIRST + i;
+}
+
+/** Frame-time statistics of the Frosted Glass panels, for the prototype's number (console `mobile_frosted_stats`). */
+static struct {
+	std::chrono::steady_clock::duration blur_time{}; ///< Time spent blurring.
+	std::chrono::steady_clock::duration copy_time{}; ///< Time spent copying cached panels.
+	uint64_t blurs = 0; ///< Panels (or parts) blurred.
+	uint64_t copies = 0; ///< Panels (or parts) drawn from the cache.
+	uint64_t pixels = 0; ///< Pixels blurred.
+	std::chrono::steady_clock::duration worst{}; ///< The slowest single blur.
+} _frosted;
+
+/** A blurred and tinted panel, reused while the map under it hasn't scrolled or zoomed (round 9 design, 4.3 e). */
+struct FrostedCache {
+	Rect screen; ///< The panel, in screen coordinates.
+	int vp_left; ///< The main viewport's position and zoom when it was made.
+	int vp_top;
+	ZoomLevel zoom;
+	std::chrono::steady_clock::time_point made; ///< When.
+	std::vector<uint32_t> pixels; ///< The result, screen.Width() per row.
+	bool stale_used = false; ///< Drawn from while older than the refresh time: refresh it.
+};
+static std::vector<FrostedCache> _frosted_cache;
+static constexpr auto FROSTED_REFRESH = std::chrono::milliseconds(100); ///< While the map only animates, refresh this often.
+
+/** @return The main viewport's position and zoom, which the cache depends on. */
+static std::tuple<int, int, ZoomLevel> GetMainViewportState()
+{
+	const Window *w = GetMainWindow();
+	if (w == nullptr || w->viewport == nullptr) return {0, 0, ZoomLevel::Normal};
+	return {w->viewport->virtual_left, w->viewport->virtual_top, w->viewport->zoom};
+}
+
+/** Refresh cached panels that were drawn stale: blurred content hides a short lag (round 9 design, 4.3 e). */
+static const IntervalTimer<TimerWindow> _frosted_refresh = {FROSTED_REFRESH, [](auto) {
+	for (FrostedCache &c : _frosted_cache) {
+		if (!c.stale_used) continue;
+		c.stale_used = false;
+		c.made = {}; // Expired: the next paint blurs again.
+		AddDirtyBlock(c.screen.left, c.screen.top, c.screen.right + 1, c.screen.bottom + 1);
+	}
+}};
+
+/**
+ * Draw a Frosted Glass panel: the map under it blurred and tinted, from the cache when it's still good. The pixels
+ * outside its rounded corners keep the map as it is.
+ * @param r The panel, in the current DrawPixelInfo's coordinates.
+ * @param radius Its corner radius.
+ * @param tint Its tint, with the alpha.
+ * @return \\c false when the screen can't do it (not 32 bpp): draw the usual fill.
+ */
+static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint)
+{
+	const DrawPixelInfo *dpi = _cur_dpi;
+	if (dpi == nullptr || dpi->zoom != ZoomLevel::Min || !UseExactColours()) return false;
+	Blitter *blitter = BlitterFactory::GetCurrentBlitter();
+	Rect clip{std::max(r.left, dpi->left), std::max(r.top, dpi->top), std::min(r.right, dpi->left + dpi->width - 1), std::min(r.bottom, dpi->top + dpi->height - 1)};
+	if (clip.left > clip.right || clip.top > clip.bottom) return true;
+	int cw = clip.Width();
+	int ch = clip.Height();
+	Colour *video = (Colour *)blitter->MoveTo(dpi->dst_ptr, clip.left - dpi->left, clip.top - dpi->top);
+
+	/* The map outside the rounded corners: keep it as it is. */
+	std::vector<std::pair<Point, uint32_t>> corners;
+	for (int y = 0; y < radius; y++) {
+		double dy = radius - y - 0.5;
+		int inset = static_cast<int>(std::ceil(radius - std::sqrt(std::max(0.0, static_cast<double>(radius) * radius - dy * dy))));
+		for (int row : {r.top + y, r.bottom - y}) {
+			if (row < clip.top || row > clip.bottom) continue;
+			for (int i = 0; i < inset; i++) {
+				for (int col : {r.left + i, r.right - i}) {
+					if (col < clip.left || col > clip.right) continue;
+					corners.push_back({{col - clip.left, row - clip.top}, video[static_cast<size_t>(row - clip.top) * _screen.pitch + (col - clip.left)].data});
+				}
+			}
+		}
+	}
+
+	/* Screen position: where the paint's DrawPixelInfo writes in the screen buffer is (dpi->left, dpi->top). */
+	ptrdiff_t offset = static_cast<const uint32_t *>(dpi->dst_ptr) - static_cast<const uint32_t *>(_screen.dst_ptr);
+	int sx = static_cast<int>(offset % _screen.pitch) - dpi->left;
+	int sy = static_cast<int>(offset / _screen.pitch) - dpi->top;
+	Rect screen{r.left + sx, r.top + sy, r.right + sx, r.bottom + sy};
+	auto [vp_left, vp_top, zoom] = GetMainViewportState();
+	auto now = std::chrono::steady_clock::now();
+	auto it = std::ranges::find_if(_frosted_cache, [&screen](const FrostedCache &c) { return c.screen.left == screen.left && c.screen.top == screen.top && c.screen.right == screen.right && c.screen.bottom == screen.bottom; });
+	bool same_map = it != _frosted_cache.end() && it->vp_left == vp_left && it->vp_top == vp_top && it->zoom == zoom && it->made != std::chrono::steady_clock::time_point{};
+	bool whole = clip.left == r.left && clip.top == r.top && clip.right == r.right && clip.bottom == r.bottom;
+
+	auto start = std::chrono::steady_clock::now();
+	if (same_map) {
+		/* From the cache: the part being painted. */
+		blitter->WriteRGBA(video, it->pixels.data() + static_cast<size_t>(clip.top - r.top) * r.Width() + (clip.left - r.left), cw, ch, r.Width());
+		if (now - it->made > FROSTED_REFRESH) it->stale_used = true;
+		_frosted.copy_time += std::chrono::steady_clock::now() - start;
+		_frosted.copies++;
+	} else if (whole) {
+		/* The whole panel is being painted: blur it and remember the result. */
+		if (it == _frosted_cache.end()) {
+			if (_frosted_cache.size() >= 8) _frosted_cache.erase(_frosted_cache.begin());
+			it = _frosted_cache.insert(_frosted_cache.end(), FrostedCache{});
+		}
+		it->screen = screen;
+		it->vp_left = vp_left;
+		it->vp_top = vp_top;
+		it->zoom = zoom;
+		it->made = now;
+		it->stale_used = false;
+		it->pixels.resize(static_cast<size_t>(cw) * ch);
+		blitter->BlurRect(video, cw, ch, tint, it->pixels.data());
+		auto time = std::chrono::steady_clock::now() - start;
+		_frosted.blur_time += time;
+		_frosted.worst = std::max(_frosted.worst, time);
+		_frosted.blurs++;
+		_frosted.pixels += static_cast<uint64_t>(cw) * ch;
+	} else {
+		/* A part, with nothing usable cached: blur the part, and repaint the whole panel next to fill the cache. */
+		blitter->BlurRect(video, cw, ch, tint, nullptr);
+		auto time = std::chrono::steady_clock::now() - start;
+		_frosted.blur_time += time;
+		_frosted.worst = std::max(_frosted.worst, time);
+		_frosted.blurs++;
+		_frosted.pixels += static_cast<uint64_t>(cw) * ch;
+		AddDirtyBlock(screen.left, screen.top, screen.right + 1, screen.bottom + 1);
+	}
+
+	for (const auto &[pt, data] : corners) {
+		blitter->WriteRGBA(blitter->MoveTo(video, pt.x, pt.y), &data, 1, 1, 1);
+	}
+	return true;
+}
+
+/** Print the Frosted Glass statistics since the last call, and reset them. */
+void MobileSkinPrintFrostedStats()
+{
+	using ms = std::chrono::duration<double, std::milli>;
+	if (_frosted.blurs + _frosted.copies == 0) {
+		IConsolePrint(CC_INFO, "Frosted Glass: nothing drawn yet (it runs in the Glass skin on a 32 bpp screen).");
+		return;
+	}
+	if (_frosted.blurs > 0) IConsolePrint(CC_INFO, "Frosted Glass: {} blurs, {:.3f} ms average, {:.3f} ms worst, {:.0f} kpixels average", _frosted.blurs, ms(_frosted.blur_time).count() / _frosted.blurs, ms(_frosted.worst).count(), _frosted.pixels / 1000.0 / _frosted.blurs);
+	if (_frosted.copies > 0) IConsolePrint(CC_INFO, "Frosted Glass: {} drawn from the cache, {:.3f} ms average", _frosted.copies, ms(_frosted.copy_time).count() / _frosted.copies);
+	_frosted = {};
 }
 
 /** Give the lent palette entries their own colours back (after a window's paint). */
@@ -584,6 +729,7 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	int radius = std::min({ScaleGUITrad(panel ? skin.radius : skin.button_radius), r.Width() / 2, r.Height() / 2});
 	/* Capsules and round buttons: Build, the minimap button, the pill (round 8 design, 4.1). */
 	if (_mobile_skin_capsule) radius = std::min(r.Width(), r.Height()) / 2;
+	bool frosted = false; ///< The panel's map is blurred and tinted already: no fill.
 	/* A translucent panel inside one already darkened in this window (a title panel in a sheet): darken only once. */
 	if (bg_passes != 0 && _cur_dpi != nullptr) {
 		Rect screen{left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
@@ -594,6 +740,11 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 			return true;
 		}
 		_mobile_skin_darkened.push_back(screen);
+		/* Frosted Glass (round 9 design, 4.3 d): the map under the outermost panel is blurred and tinted. */
+		if (skin.id == MobileSkinId::Glass && bg_passes < 0 && !flags.Test(FrameFlag::BorderOnly)) {
+			const MobileSkinColour &bg_token = GetSurfaceBackground(t, s);
+			frosted = DrawFrostedPanel(r, radius, Colour(static_cast<uint8_t>(bg_token.rgb >> 16), static_cast<uint8_t>(bg_token.rgb >> 8), static_cast<uint8_t>(bg_token.rgb), bg_token.alpha));
+		}
 	}
 	/* Glass buttons are tints over the panel, without an outline. */
 	bool button = s == MobileSkinSurface::Button || s == MobileSkinSurface::Select || s == MobileSkinSurface::Go || s == MobileSkinSurface::Stop;
@@ -601,7 +752,7 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	if (radius > 0) {
 		if (border && bg_passes != 0) {
 			/* Translucent: darken once, then draw the edge as a line and darken the inside further. */
-			if (!flags.Test(FrameFlag::BorderOnly)) FillRoundedRect(r.Shrink(px), std::max(0, radius - px), bg, bg_passes);
+			if (!flags.Test(FrameFlag::BorderOnly) && !frosted) FillRoundedRect(r.Shrink(px), std::max(0, radius - px), bg, bg_passes);
 			DrawRoundedOutline(r, radius, edge, px, edge_passes);
 			return true;
 		}
