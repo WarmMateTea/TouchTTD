@@ -48,6 +48,8 @@
 
 #include "table/strings.h"
 
+#include "core/backup_type.hpp"
+
 #include "safeguards.h"
 
 static Point _drag_delta; ///< delta between mouse cursor and upper left corner of dragged window
@@ -953,12 +955,14 @@ static void DrawOverlappedWindow(Window *w, int left, int top, int right, int bo
 	/* A skin with translucent panels (Glass): the map is drawn under every window, which then darkens it. Other
 	 * windows stay hidden under the ones above them. */
 	bool see_through = w->window_class == WindowClass::MainWindow && MobileSkinSeeThrough();
+	/* The part of the map under a translucent window is drawn without signs and names: their text would show through
+	 * behind the window's own (round 8 design, 4.3 c). */
+	bool under_window = false;
 
 	Window::IteratorToFront it(w);
 	++it;
 	for (; !it.IsEnd(); ++it) {
 		const Window *v = *it;
-		if (see_through) continue;
 		if (MayBeShown(v) &&
 				right > v->left &&
 				bottom > v->top &&
@@ -991,7 +995,9 @@ static void DrawOverlappedWindow(Window *w, int left, int top, int right, int bo
 				return;
 			}
 
-			return;
+			if (!see_through) return;
+			under_window = true;
+			break;
 		}
 	}
 
@@ -1005,6 +1011,7 @@ static void DrawOverlappedWindow(Window *w, int left, int top, int right, int bo
 	dp->dst_ptr = BlitterFactory::GetCurrentBlitter()->MoveTo(_screen.dst_ptr, left, top);
 	dp->zoom = ZoomLevel::Min;
 	MobileSkinBeginWindowPaint();
+	AutoRestoreBackup hide_signs(_viewport_hide_strings, under_window);
 	w->OnPaint();
 }
 

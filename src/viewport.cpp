@@ -1944,7 +1944,7 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 		}
 	}
 
-	if (!_vd.string_sprites_to_draw.empty()) {
+	if (!_vd.string_sprites_to_draw.empty() && !_viewport_hide_strings) {
 		/* translate to world coordinates */
 		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
 		dp.top = UnScaleByZoom(_vd.dpi.top, zoom);
@@ -2598,6 +2598,8 @@ static void PlaceObject()
 	if (w != nullptr) w->OnPlaceObject(pt, TileVirtXY(pt.x, pt.y));
 }
 
+
+bool _viewport_hide_strings = false; ///< Draw the viewport without signs and names (the map under a Glass window).
 
 bool HandleViewportClicked(const Viewport &vp, int x, int y)
 {
