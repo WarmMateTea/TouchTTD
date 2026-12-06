@@ -129,7 +129,7 @@ The design answered the 6 Dec items in `handoffs/18-design-to-impl-round9.md`. E
 
 The user also added a tree visibility toggle button to the plan.
 
-## Paused track piece status (round 9, small): DONE (local commit): "Piece 2/6" and "Paused · Queue adds it"
+## Paused track piece status (round 9, small): DONE: "Piece 2/6" and "Paused · Queue adds it"
 
 While paused, a pending single track piece shows "Paused · Queue adds it" instead of "n of 6 · tap again for the next" (`GetMobileBuildStatusText`, `mobile_build.cpp`: the failed or paused branch runs first). Show both lines: the piece line, then the queue hint.
 
