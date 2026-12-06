@@ -38,6 +38,15 @@ static _Unwind_Reason_Code BacktraceStep(struct _Unwind_Context *context, void *
 }
 
 /**
+ * Write a line to the app's own log (tag TouchTTD): Android drops stdout and stderr.
+ * @param text The line.
+ */
+void AndroidLogInfo(const std::string &text)
+{
+	__android_log_print(ANDROID_LOG_INFO, "TouchTTD", "%s", text.c_str());
+}
+
+/**
  * Write the current call stack to the app's log as library and offset ("libmain.so+0x1234"), for a fatal error:
  * Android drops stderr and the crash handler writes nothing there. Turn the offsets into functions with
  * llvm-addr2line and the unstripped libmain.so of the same build.

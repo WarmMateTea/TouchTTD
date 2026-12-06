@@ -14,6 +14,7 @@ void AndroidApplySystemBars(bool show_navigation_bar, bool light_bars);
 void AndroidSetGameRunning(bool running);
 void AndroidSetResumeSave(const std::string &path);
 void AndroidLogBacktrace();
+void AndroidLogInfo(const std::string &text);
 int AndroidGetTopChromeY(int left, int right, int gap);
 int AndroidGetKeyboardHeight();
 

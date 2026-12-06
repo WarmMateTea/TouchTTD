@@ -56,6 +56,8 @@
 #include "mobile_vehicle_gui.h"
 #include "vehicle_base.h"
 #include "mobile_gui.h"
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 /* scriptfile handling */
@@ -280,6 +282,16 @@ static bool ConMobileVehicleCard(std::span<std::string_view> argv)
 		return true;
 	}
 	ShowMobileVehicleFromMap(v);
+	return true;
+}
+
+static bool ConMobileSkinTokens(std::span<std::string_view> argv)
+{
+	if (argv.empty() || !IsMobileLayout()) {
+		IConsolePrint(CC_HELP, "Mobile layout: list the skin's colour tokens and the palette entries they are drawn with.");
+		return true;
+	}
+	MobileSkinPrintTokens();
 	return true;
 }
 
@@ -3017,6 +3029,7 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("screenshot",              ConScreenShot);
 	IConsole::CmdRegister("mobile_vehicle_card",     ConMobileVehicleCard);
 	IConsole::CmdRegister("mobile_resume_banner",    ConMobileResumeBanner);
+	IConsole::CmdRegister("mobile_skin_tokens",      ConMobileSkinTokens);
 	IConsole::CmdRegister("script",                  ConScript);
 	IConsole::CmdRegister("zoomto",                  ConZoomToLevel);
 	IConsole::CmdRegister("scrollto",                ConScrollToTile);

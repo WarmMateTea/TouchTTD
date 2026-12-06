@@ -19,7 +19,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Night skin (part P); floating shell, unfilled hub buttons, one-line pill (parts Q, R); capsule Build, round minimap, round handles, AA corners not yet |
 | 8 | Glass: no map text under panels, tokens, shell (§4.3 c, §4.4) | Built (parts P–S): map text hidden under panels, tokens, floating shell; pixel-font symbols and weight 600 labels not yet |
 | 9 | Smaller fixes (§7) | Resume banner and the menu exit pair built (part T); selected-tab tokens in Classic and Classic text.secondary not yet |
-| 10 | Frosted estimate (§4.3), report only | Not started |
+| 10 | Frosted estimate (§4.3), report only | Written: `handoffs/17-impl-to-design-round9.md` §3; the Android blitter to confirm on the phone |
 
 ---
 

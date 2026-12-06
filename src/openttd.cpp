@@ -758,6 +758,10 @@ int openttd_main(std::span<std::string_view> arguments)
 
 	if (videodriver.empty() && !_ini_videodriver.empty()) videodriver = _ini_videodriver;
 	DriverFactoryBase::SelectDriver(videodriver, Driver::Type::Video);
+#ifdef __ANDROID__
+	/* Which blitter runs on the phone (round 8 design, 4.3: the Frosted estimate). */
+	AndroidLogInfo(fmt::format("Blitter: {}, video driver: {}", BlitterFactory::GetCurrentBlitter()->GetName(), VideoDriver::GetInstance()->GetName()));
+#endif
 
 	InitializeSpriteSorter();
 
