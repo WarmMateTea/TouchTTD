@@ -908,6 +908,7 @@ STR_MOBILE_MENU_SCRIPTS                                         :AI / game scrip
 STR_MOBILE_MENU_MAP_TOOLS                                       :Map tools {RIGHT_ARROW}
 STR_MOBILE_MENU_MUSIC                                           :Music and sound
 STR_MOBILE_MENU_QUIT                                            :Exit to main menu
+STR_MOBILE_MENU_QUIT_STOP                                       :{RED}Exit to main menu
 STR_MOBILE_MENU_QUIT_GAME                                       :Quit game
 STR_MOBILE_TOWN_SORT_NAME_ASC                                   :Name (A-Z)
 STR_MOBILE_TOWN_SORT_NAME_DESC                                  :Name (Z-A)

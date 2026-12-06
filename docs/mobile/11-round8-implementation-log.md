@@ -18,7 +18,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | 6 | Icon integration (§6) | Built (part O) for Flat and Glass: tools, dock, More, Build sheet, pill buttons; the type chip and rows still use sprites |
 | 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Night skin (part P); floating shell, unfilled hub buttons, one-line pill (parts Q, R); capsule Build, round minimap, round handles, AA corners not yet |
 | 8 | Glass: no map text under panels, tokens, shell (§4.3 c, §4.4) | Built (parts P–S): map text hidden under panels, tokens, floating shell; pixel-font symbols and weight 600 labels not yet |
-| 9 | Smaller fixes (§7) | Not started |
+| 9 | Smaller fixes (§7) | Resume banner and the menu exit pair built (part T); selected-tab tokens in Classic and Classic text.secondary not yet |
 | 10 | Frosted estimate (§4.3), report only | Not started |
 
 ---
@@ -494,3 +494,28 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 ### Tips
 
 - Screenshot: `screenshots/round8/P-glass-no-map-text-under-sheet.png`. A town lies under the list, and its name doesn't show through.
+
+## Part T: smaller fixes (§7)
+
+### Steps
+
+1. **"Paused while you were away"** (`MobileErrorWindow` with `resume`):
+   - One line, 32 tall, the text vertically centred. Errors may still take two lines.
+   - In portrait the banners stack **below the pill** (`RelocateMobileWindows`); before, they covered it.
+   - **A full-height sheet stops below any banner** (`GetSheetSlot`): the user's phone showed the Build sheet's title and ✕ under the banner.
+   - `MobileErrorWindow::Close` re-lays the windows in a game, so the sheet grows back.
+2. **The menu's exit pair** (`MOBILE_MENU_EXIT_PAIR`):
+   - A `row.line` separator (`WID_MM_SEPARATOR`, new at the end of the `WID_MM_` enum, no collision) with 12 below it.
+   - "Exit to main menu" is a normal grey button with red text (`STR_MOBILE_MENU_QUIT_STOP`, `{RED}`, which the skins remap to their red).
+   - "Quit game" stays red. There is 8 between the two.
+3. **Console command** `mobile_resume_banner` (after `pause`) shows the banner, for testing. The banner normally appears only when coming back to the app.
+
+### Not yet
+
+- Selected tabs with `select` tokens in Classic.
+- Classic `text.secondary` #3A3A3A.
+- The inline ▶ icon in TTF skins.
+
+### Tips
+
+- Screenshots: `screenshots/round8/P-resume-banner-below-pill.png` (pill, banner and the Build sheet's title all visible), `P-menu-exit-pair-classic-night.png`.

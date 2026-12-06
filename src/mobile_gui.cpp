@@ -565,7 +565,12 @@ static Rect GetSheetSlot()
 	/* Above the dock, or above the rail toolbar that replaces it in portrait. */
 	const Window *toolbar = GetMobileBottomBar();
 	int bottom = toolbar != nullptr ? toolbar->top : (dock != nullptr ? dock->top : safe.bottom + 1);
-	int full_height = bottom - safe.top - ScaleGUITrad(MOBILE_MAP_STRIP);
+	/* A full sheet stops below the map strip and below any banner, so its title is never covered. */
+	int sheet_top = safe.top + ScaleGUITrad(MOBILE_MAP_STRIP);
+	for (WindowClass cls : {WindowClass::MobileNews, WindowClass::MobileError, WindowClass::MobileTips}) {
+		if (const Window *banner = FindWindowById(cls, 0); banner != nullptr) sheet_top = std::max(sheet_top, banner->top + banner->height);
+	}
+	int full_height = bottom - sheet_top;
 	int height = _sheet.full ? full_height : std::min(ScaleGUITrad(MOBILE_HALF_SHEET_HEIGHT), full_height);
 	/* A construction picker gets a sheet only as tall as its controls, so more map stays visible
 	 * (round 6 design §1.7). Lists keep the half sheet: their smallest height is a few rows. */
@@ -1668,6 +1673,11 @@ struct MobileMenuWindow : Window {
 		this->SetWidgetDisabledState(WID_MM_SCRIPTS, _networking && !_network_server);
 	}
 
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget == WID_MM_SEPARATOR) DrawMobileRowLine(r.left, r.right, r.top);
+	}
+
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		if (widget == WID_MM_MAP_TOOLS) {
@@ -1719,6 +1729,17 @@ struct MobileMenuWindow : Window {
 #define MOBILE_MENU_ROW(widget, string, colour) \
 	NWidget(WWT_PUSHTXTBTN, colour, widget), SetMinimalSize(180, 40), SetFill(1, 0), SetStringTip(string), SetAlignment({AlignmentH::Start, AlignmentV::Middle})
 
+/**
+ * Exit to the main menu and Quit, apart from the rest (round 8 design, 7): a line with 12 above them, Exit a normal
+ * button with red text, Quit red, 8 between them.
+ */
+#define MOBILE_MENU_EXIT_PAIR \
+	NWidget(WWT_EMPTY, Colours::Invalid, WID_MM_SEPARATOR), SetMinimalSize(0, 13), SetFill(1, 0), \
+	NWidget(NWID_VERTICAL), SetPIP(0, 8, 0), \
+		MOBILE_MENU_ROW(WID_MM_QUIT, STR_MOBILE_MENU_QUIT_STOP, Colours::Grey), \
+		MOBILE_MENU_ROW(WID_MM_QUIT_GAME, STR_MOBILE_MENU_QUIT_GAME, Colours::Red), \
+	EndContainer()
+
 /* The round 4 design, section 7: game options, AI/game scripts and NewGRFs moved into Settings; pause and speed stay in the pill. */
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_menu_one_column_widgets = {
 	NWidget(WWT_PANEL, Colours::Grey),
@@ -1730,8 +1751,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_menu_one_colu
 			MOBILE_MENU_ROW(WID_MM_MAP_TOOLS, STR_MOBILE_MENU_MAP_TOOLS, Colours::Grey),
 			MOBILE_MENU_ROW(WID_MM_TRANSPARENCY, STR_SETTINGS_MENU_TRANSPARENCY_OPTIONS, Colours::Grey),
 			MOBILE_MENU_ROW(WID_MM_HELP, STR_ABOUT_MENU_HELP, Colours::Grey),
-			MOBILE_MENU_ROW(WID_MM_QUIT, STR_MOBILE_MENU_QUIT, Colours::Red),
-			MOBILE_MENU_ROW(WID_MM_QUIT_GAME, STR_MOBILE_MENU_QUIT_GAME, Colours::Red),
+			MOBILE_MENU_EXIT_PAIR,
 		EndContainer(),
 	EndContainer(),
 };
@@ -1750,13 +1770,13 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_menu_two_colu
 				MOBILE_MENU_ROW(WID_MM_SETTINGS, STR_MOBILE_MENU_SETTINGS, Colours::Grey),
 				MOBILE_MENU_ROW(WID_MM_MESSAGES, STR_MOBILE_MENU_MESSAGES, Colours::Grey),
 				MOBILE_MENU_ROW(WID_MM_HELP, STR_ABOUT_MENU_HELP, Colours::Grey),
-				MOBILE_MENU_ROW(WID_MM_QUIT, STR_MOBILE_MENU_QUIT, Colours::Red),
-				MOBILE_MENU_ROW(WID_MM_QUIT_GAME, STR_MOBILE_MENU_QUIT_GAME, Colours::Red),
+				MOBILE_MENU_EXIT_PAIR,
 			EndContainer(),
 		EndContainer(),
 	EndContainer(),
 };
 
+#undef MOBILE_MENU_EXIT_PAIR
 #undef MOBILE_MENU_ROW
 
 /** Menu flyout for portrait: one column, short enough to fit below the status pill. */
@@ -2440,8 +2460,9 @@ void RelocateMobileWindows()
 		MoveWindowTo(minimap, x, GetTopChromeY(x, x + minimap->width - 1, safe));
 	}
 
-	/* The banners stack in that place: news, an error, then a tip. */
+	/* The banners stack in that place: news, an error, then a tip. Always below the pill, never over it (round 8 design, 7). */
 	int banner_top = landscape ? safe.top + margin : safe.top + ScaleGUITrad(MOBILE_NEWS_TOP_PORTRAIT);
+	if (const Window *status = FindWindowById(WindowClass::MobileStatus, 0); status != nullptr && !landscape) banner_top = std::max(banner_top, status->top + status->height + margin);
 	for (WindowClass cls : {WindowClass::MobileNews, WindowClass::MobileError, WindowClass::MobileTips}) {
 		Window *banner = FindWindowById(cls, 0);
 		if (banner == nullptr) continue;
@@ -2628,13 +2649,18 @@ struct MobileErrorWindow : Window {
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
 	{
-		if (widget == WID_MERR_TEXT) size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal) * 2 + padding.height);
+		/* The "paused while you were away" banner is one line, 32 tall (round 8 design, 7); errors may take two. */
+		if (widget == WID_MERR_TEXT && !this->resume) size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal) * 2 + padding.height);
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		if (widget != WID_MERR_TEXT) return;
 		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
+		if (this->resume) {
+			DrawString(tr.left, tr.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(FontSize::Normal)), this->text, TextColour::Black, AlignmentH::Centre);
+			return;
+		}
 		DrawStringMultiLineWithClipping(tr, this->text, this->resume ? TextColour::Black : TextColour::White, AlignmentH::Centre);
 	}
 
@@ -2647,8 +2673,12 @@ struct MobileErrorWindow : Window {
 	void Close([[maybe_unused]] int data = 0) override
 	{
 		this->Window::Close();
-		/* At the main menu in portrait the panel sat below the banner. */
-		if (_game_mode == GameMode::Menu) RelocateMobileMainMenu();
+		/* At the main menu in portrait the panel sat below the banner; in a game a full sheet stopped below it. */
+		if (_game_mode == GameMode::Menu) {
+			RelocateMobileMainMenu();
+		} else {
+			RelocateMobileWindows();
+		}
 	}
 
 	/**

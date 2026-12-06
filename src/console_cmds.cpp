@@ -283,6 +283,16 @@ static bool ConMobileVehicleCard(std::span<std::string_view> argv)
 	return true;
 }
 
+static bool ConMobileResumeBanner(std::span<std::string_view> argv)
+{
+	if (argv.empty() || !IsMobileLayout() || !_pause_mode.Test(PauseMode::Normal)) {
+		IConsolePrint(CC_HELP, "Mobile layout: show the 'paused while you were away' banner, as coming back to the app does. Pause the game first ('pause').");
+		return true;
+	}
+	ShowMobileResumeBanner();
+	return true;
+}
+
 /**
  * Reset status of the engine pool.
  * @note Resetting the pool only succeeds when there are no vehicles ingame.
@@ -3006,6 +3016,7 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("return",                  ConReturn);
 	IConsole::CmdRegister("screenshot",              ConScreenShot);
 	IConsole::CmdRegister("mobile_vehicle_card",     ConMobileVehicleCard);
+	IConsole::CmdRegister("mobile_resume_banner",    ConMobileResumeBanner);
 	IConsole::CmdRegister("script",                  ConScript);
 	IConsole::CmdRegister("zoomto",                  ConZoomToLevel);
 	IConsole::CmdRegister("scrollto",                ConScrollToTile);
