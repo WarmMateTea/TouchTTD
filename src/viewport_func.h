@@ -127,4 +127,6 @@ inline void SetViewportCatchmentSpecializedStation(const Waypoint *st, bool sel)
 	SetViewportCatchmentWaypoint(st, sel);
 }
 
+extern bool _viewport_hide_strings;
+
 #endif /* VIEWPORT_FUNC_H */
