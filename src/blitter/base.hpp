@@ -11,6 +11,7 @@
 #define BLITTER_BASE_HPP
 
 #include "../spriteloader/spriteloader.hpp"
+#include "../palette_func.h"
 
 /** The modes of blitting we can do. */
 enum class BlitterMode : uint8_t {
@@ -110,6 +111,28 @@ public:
 	 * @param colour A pixel colour.
 	 */
 	virtual void DrawRect(void *video, int width, int height, PixelColour colour) = 0;
+
+	/**
+	 * Fill a rectangle with an exact colour, blended over what is there by its alpha (the mobile skins' tokens).
+	 * Blitters without true colour draw the nearest palette colour where the alpha is at least half.
+	 * @param video The destination pointer (video-buffer).
+	 * @param width The width of the rectangle.
+	 * @param height The height of the rectangle.
+	 * @param colour The colour, with its alpha.
+	 */
+	/**
+	 * A palette entry changed outside a palette animation (the mobile skins lend unused entries to exact colours):
+	 * blitters with their own copy of the palette update it.
+	 * @param index The entry.
+	 * @param colour Its colour now.
+	 */
+	virtual void SetPaletteEntry([[maybe_unused]] uint8_t index, [[maybe_unused]] Colour colour) {}
+
+	virtual void DrawRectRGBA(void *video, int width, int height, Colour colour)
+	{
+		if (colour.a < 128) return;
+		this->DrawRect(video, width, height, PixelColour{GetNearestColourIndex(colour)});
+	}
 
 	/**
 	 * Draw a line with a given colour.

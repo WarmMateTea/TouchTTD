@@ -55,6 +55,8 @@ public:
 	void SetPixel(void *video, int x, int y, PixelColour colour) override;
 	void DrawLine(void *video, int x, int y, int x2, int y2, int screen_width, int screen_height, PixelColour colour, int width, int dash) override;
 	void DrawRect(void *video, int width, int height, PixelColour colour) override;
+	void DrawRectRGBA(void *video, int width, int height, Colour colour) override;
+	void SetPaletteEntry(uint8_t index, Colour colour) override { this->palette.palette[index] = colour; }
 	void CopyFromBuffer(void *video, const void *src, int width, int height) override;
 	void CopyToBuffer(const void *video, void *dst, int width, int height) override;
 	void ScrollBuffer(void *video, int &left, int &top, int &width, int &height, int scroll_x, int scroll_y) override;

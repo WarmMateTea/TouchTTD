@@ -376,6 +376,29 @@ void Blitter_32bppAnim::DrawRect(void *video, int width, int height, PixelColour
 	} while (--height);
 }
 
+void Blitter_32bppAnim::DrawRectRGBA(void *video, int width, int height, Colour colour)
+{
+	if (_screen_disable_anim) {
+		Blitter_32bppOptimized::DrawRectRGBA(video, width, height, colour);
+		return;
+	}
+
+	uint16_t *anim_line = this->ScreenToAnimationBuffer(video);
+	do {
+		Colour *dst = (Colour *)video;
+		uint16_t *anim = anim_line;
+		for (int i = width; i > 0; i--) {
+			*dst = ComposeColourRGBA(colour.r, colour.g, colour.b, colour.a, *dst);
+			/* An exact colour isn't a palette colour: palette animation must not repaint it. */
+			*anim = 0;
+			dst++;
+			anim++;
+		}
+		video = (uint32_t *)video + _screen.pitch;
+		anim_line += this->anim_buf_pitch;
+	} while (--height);
+}
+
 void Blitter_32bppAnim::CopyFromBuffer(void *video, const void *src, int width, int height)
 {
 	assert(!_screen_disable_anim);

@@ -1013,6 +1013,8 @@ static void DrawOverlappedWindow(Window *w, int left, int top, int right, int bo
 	MobileSkinBeginWindowPaint();
 	AutoRestoreBackup hide_signs(_viewport_hide_strings, under_window);
 	w->OnPaint();
+	/* Exact skin colours borrowed palette entries for this paint. */
+	MobileSkinRestorePalette();
 }
 
 /**

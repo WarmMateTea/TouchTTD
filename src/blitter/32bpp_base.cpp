@@ -45,6 +45,18 @@ void Blitter_32bppBase::DrawRect(void *video, int width, int height, PixelColour
 	} while (--height);
 }
 
+void Blitter_32bppBase::DrawRectRGBA(void *video, int width, int height, Colour colour)
+{
+	do {
+		Colour *dst = (Colour *)video;
+		for (int i = width; i > 0; i--) {
+			*dst = ComposeColourRGBA(colour.r, colour.g, colour.b, colour.a, *dst);
+			dst++;
+		}
+		video = (uint32_t *)video + _screen.pitch;
+	} while (--height);
+}
+
 void Blitter_32bppBase::CopyFromBuffer(void *video, const void *src, int width, int height)
 {
 	uint32_t *dst = (uint32_t *)video;
