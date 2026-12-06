@@ -13,7 +13,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | 1 | Vehicle window: list, page, card, orders drag (§3) | Built (parts B–E), verified on the phone (part F) |
 | 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Built: 2a Build sheet (part G), 2b chip, labels, More grid, status line (part H) |
 | 3 | Second-tap laying (§1.3) | Built (part J), haptic tick not yet (no haptics bridge) |
-| 4 | "Tap the map to close panels" (§2) | Not started |
+| 4 | "Tap the map to close panels" (§2) | Built (part K); chat keyboard rule not done |
 | 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Not started |
 | 6 | Icon integration (§6) | Loader and ⚠ built (part A); the other icons go in with items 2 and 7 |
 | 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Not started |
@@ -262,3 +262,32 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 
 - Headless test: Track, then tap (1900,500), tap (2412,756) (a straight line, 9 tiles), then ✕, tap (1900,500), tap (2100,300) (off-axis: the end moves).
 - Screenshots: `screenshots/round8/L-second-tap-track.png`, `L-second-tap-moved.png`, `L-second-tap-demolish-area.png`.
+
+## Part K: "Tap the map to close panels" (§2)
+
+### Steps
+
+1. **New setting** `gui.mobile_tap_closes_panels` (`settings_type.h`, `table/settings/gui_settings.ini`), on by default, not saved in games, not synced over the network. It is listed in Settings › Phone (`mobile_settings_gui.cpp`) and in the desktop settings tree next to "dragging in build mode moves the map" (`settingentry_gui.cpp`).
+2. **`MobileCloseOnMapTap()`** (`mobile_gui.cpp`) closes one level per tap:
+   - first the sheet's overlay (a town, station, industry or vehicle window opened over a list);
+   - then the sheet (hub tabs and content, the Build sheet, an info window in the slot);
+   - then the newspaper (`WindowClass::News`) or the message history.
+3. **It never closes anything:**
+   - while a construction tool is active (`_thd.place_mode` drag bits), a selection is pending, or bridges are being picked;
+   - while a dialog waits for an answer: a confirmation, text input, an error message, the relay or survey question.
+   
+   "Adding stops" in the vehicle window is a place mode too, so it is covered.
+4. **Hook in `HandleViewportClicked`** (`viewport.cpp`), after the sign and landscape checks: when no vehicle was hit and `CheckClickOnLandscape` did nothing (`ClickTile` returned false), the tap goes to `MobileCloseOnMapTap`. A tap that opens a station, industry, town (sign) or vehicle still opens it. Pans and pinches never reach this function.
+5. The "drag moves the map" help text now mentions the second tap.
+
+### Findings
+
+- `ClickTile` returns false on plain land, houses and trees, which is exactly "a tap that would do nothing else". It returns true for stations, industries, depots, objects and the like.
+
+### Not done
+
+- Chat: "if the keyboard is up, the first tap only hides it". The chat sheet isn't closed by a map tap yet.
+
+### Tips
+
+- Headless: World (71,830) → "i" on the first town (2603,420) → tap (900,900) twice. Screenshot: `screenshots/round8/L-tap-map-closes-one-level.png`.

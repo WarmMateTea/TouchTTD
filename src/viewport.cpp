@@ -2626,6 +2626,9 @@ bool HandleViewportClicked(const Viewport &vp, int x, int y)
 	if (CheckClickOnViewportSign(vp, x, y)) return true;
 	bool result = CheckClickOnLandscape(vp, x, y);
 
+	/* Mobile layout: a tap on the map that did nothing else closes the open panel. */
+	if (v == nullptr && !result && MobileCloseOnMapTap()) return true;
+
 	if (v != nullptr) {
 		Debug(Facility::Misc, Severity::Warning, "Vehicle {} (index {}) at {}", v->unitnumber, v->index, fmt::ptr(v));
 		if (IsCompanyBuildableVehicleType(v)) {

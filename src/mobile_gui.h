@@ -26,6 +26,7 @@ void ShowMobileVitalWindows();
 void RelocateMobileWindows();
 bool MobileConsumeOutsideTap(const Window *w);
 bool MobileHandleBack();
+bool MobileCloseOnMapTap();
 void MobileDockOverlayInSheet(Window *w);
 Point GetMobileToolbarAlignedWindowPosition(int window_width);
 void ApplyMobileLayoutSetting();

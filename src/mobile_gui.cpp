@@ -2656,6 +2656,41 @@ bool MobileConsumeOutsideTap(const Window *w)
 }
 
 /**
+ * A tap on the map did nothing else: close one level of the open panel (round 8 design, 2; gui.mobile_tap_closes_panels).
+ * The sheet's overlay (an information window) goes first, then the sheet; then the newspaper or the message history.
+ * Nothing closes while a construction tool is in use or a dialog waits for an answer.
+ * @return \c true when something was closed.
+ */
+bool MobileCloseOnMapTap()
+{
+	if (!IsMobileLayout() || !_settings_client.gui.mobile_tap_closes_panels) return false;
+	if ((_thd.place_mode & HT_DRAG_MASK) != HT_NONE || GetMobileBuildState() == MobileBuildState::Pending || GetMobileBuildState() == MobileBuildState::BridgePicking) return false;
+	/* Dialogs need an answer. */
+	for (WindowClass cls : {WindowClass::ConfirmPopupQuery, WindowClass::QueryString, WindowClass::ErrorMessage, WindowClass::NetworkAskRelay, WindowClass::NetworkAskSurvey}) {
+		if (FindWindowByClass(cls) != nullptr) return false;
+	}
+
+	if (Window *overlay = GetSheetOverlay(); overlay != nullptr) {
+		overlay->Close();
+		_sheet.overlay_cls = WindowClass::Invalid;
+		RelocateMobileWindows();
+		return true;
+	}
+	if (IsSheetOpen()) {
+		CloseMobileSheet();
+		SetWindowDirty(WindowClass::MobileDock, 0);
+		return true;
+	}
+	for (WindowClass cls : {WindowClass::News, WindowClass::MessageHistory}) {
+		if (Window *w = FindWindowByClass(cls); w != nullptr) {
+			w->Close();
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
  * Handle the Android back button: close the topmost flyout, then the sheet, then leave build mode.
  * @return \c true when something was closed.
  */
