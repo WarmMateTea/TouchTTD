@@ -367,3 +367,20 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Screenshot: `screenshots/round9/L-tree-button-hidden-see-through.png` (in build mode; invisible; see-through).
+
+## Part O: on the phone (6 Dec)
+
+- **Installed:** `cec16a79d2` (items 1–8 and the tree button), over port 38907.
+- **Checked on the phone, in Night:**
+  - exact colours: blue-black panels and the bright Build;
+  - the floating rail, dock and pill, the one-line pill, round buttons;
+  - Build sheet v2 as tall as its content;
+  - the labelled toolbar, and second-tap track;
+  - while paused: Queue (blue) with "Paused · Queue adds it / Tap here to resume";
+  - tapping the status line resumes;
+  - the piece cycle: "2 of 6 · tap again for the next", Build green;
+  - round handles;
+  - the tree button under the minimap.
+- **Finding:** the minimap button seemed to be missing in the phone screenshots. The game is immersive, so the button sits in the strip that the privacy crop of `shot.sh` cuts off; an uncropped check (deleted afterwards) showed it in place.
+- **Small issue:** while paused, a single track piece's status shows the paused message instead of "n of 6". The paused text takes priority. Backlog.
+- Screenshots: `screenshots/round9/PHONE-night-build-sheet-v2.png`, `PHONE-night-queue-while-paused.png`, `PHONE-night-track-piece-2-of-6.png`.
