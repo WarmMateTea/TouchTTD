@@ -347,3 +347,9 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
   - The most likely `UserError` is `SDL3: Couldn't get window surface` (`sdl3_default_v.cpp`, `AllocateBackingStore`): Android recreates the surface on its own thread, and the log had `BLASTBufferQueue: Failed to acquire a buffer` just before the death. On Android it now retries for up to 2 s before giving up.
   - Installed on the phone. If the game still vanishes, the next run's log says which error ended it.
 - **Tip:** after a "vanished" game, read `/sdcard/Android/data/io.github.warmmatetea.touchttd/files/crash/exit-reasons.txt`. Reasons: 1 exit self (status = exit code), 2 signaled, 3 low memory, 4 crash (Java), 5 native crash, 6 ANR, 13 other (MIUI's swipe-up), 16 package updated.
+- **It died again (6 Dec, 02:36), and this time it named itself.** The new error logging gave `E/TouchTTD: Error: Assertion failed at line 174 of src/core/pool_type.hpp: index < this->first_unused`.
+  - Something called `Pool::Get` with an invalid id. The window surface theory was wrong.
+  - It fired 15 s after the last touch, so a timer or the game loop triggered it, not a tap.
+  - There was no backtrace, and OpenTTD's crash handler writes no crash file on Android.
+- **Step:** `AndroidLogBacktrace()` (`os/android/android_bridge.cpp`, `_Unwind_Backtrace` + `dladdr`), called from `FatalErrorI` (`openttd.cpp`). It logs the stack as `libmain.so+0xOFFSET` lines under the tag TouchTTD.
+- **Tip:** to decode the lines, use `llvm-addr2line -f -C -e libmain.so 0xOFFSET...` from the NDK (`/opt/android-sdk/ndk/<ver>/toolchains/llvm/prebuilt/linux-x86_64/bin/`). The `libmain.so` must come from the same build: `build-android/arm64-v8a/libmain.so` is unstripped with debug info, so copy it aside before the next build.
