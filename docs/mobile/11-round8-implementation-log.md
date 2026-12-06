@@ -16,7 +16,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | 4 | "Tap the map to close panels" (§2) | Built (part K); chat keyboard rule not done |
 | 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Built (parts L, N): overlay thumb, row tokens, total rows; thumb fade and header rows not yet |
 | 6 | Icon integration (§6) | Built (part O) for Flat and Glass: tools, dock, More, Build sheet, pill buttons; the type chip and rows still use sprites |
-| 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Night skin (part P); floating placement (part Q); unfilled hub buttons, one-line pill, capsule Build, round handles not yet |
+| 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Night skin (part P); floating shell, unfilled hub buttons, one-line pill (parts Q, R); capsule Build, round minimap, round handles, AA corners not yet |
 | 8 | Glass: no map text under panels, tokens, shell (§4.3 c, §4.4) | Not started |
 | 9 | Smaller fixes (§7) | Not started |
 | 10 | Frosted estimate (§4.3), report only | Not started |
@@ -464,3 +464,21 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 ### Tips
 
 - Screenshots: `screenshots/round8/L-night-floating-shell.png`, `P-night-floating-dock-toolbar.png`.
+
+## Part R: the hub rail's buttons and the one-line pill (§4.1, second part)
+
+### Steps
+
+1. **`_mobile_skin_ghost_buttons`** (`mobile_skin.cpp`/`.h`) is set by `MobileDockWindow::OnPaint` (an `AutoRestoreBackup`) in floating skins. While it is set, `MobileSkinDrawFrame` leaves the dock's own background alone (the frame at the window origin, `left == 0 && top == 0`). For the frames inside it:
+   - a plain panel or button draws nothing;
+   - a lowered panel (the active hub, normally an Inset well) is drawn as **Select** (blue);
+   - Build stays **Go** (it is `Colours::Green`).
+2. **The pill** (`MobileStatusWindow`) in floating skins: the date in `text.secondary` and the money (`GetMoneyText`) side by side on one line, gap 7, padding 7/11. `UpdateWidgetSize` sizes the info widget for both. The docked skins keep two lines.
+
+### Findings
+
+- The dock's hub buttons are `WWT_PANEL`s, so `GetFrameSurface` sees them as Panel, or Inset when lowered, never as Button. That's why the first try (skipping Button frames) changed nothing.
+
+### Tips
+
+- Screenshots: `screenshots/round8/L-night-hub-rail.png`, `L-night-pill-one-line.png`.

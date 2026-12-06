@@ -122,6 +122,8 @@ void MobileSkinTextAt(int left, int right, int top)
 	_mobile_skin_text = {(left + right) / 2 + dpi->left, top + GetCharacterHeight(FontSize::Normal) / 2 + dpi->top};
 }
 
+bool _mobile_skin_ghost_buttons = false;
+
 MobileSkinSurfaceScope::MobileSkinSurfaceScope(MobileSkinSurface surface) : previous(_mobile_skin_scope)
 {
 	_mobile_skin_scope = surface;
@@ -466,6 +468,10 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	const MobileSkinDesc &skin = GetMobileSkin();
 	const MobileSkinTokens &t = skin.colours;
 	MobileSkinSurface s = GetFrameSurface(colour, flags);
+	/* The floating hub rail and dock (round 8 design, 4.1): the dock's own background is the frame at the window's
+	 * origin; its hub buttons are panels inside it, the active one lowered. */
+	bool ghost = _mobile_skin_ghost_buttons && (left != 0 || top != 0);
+	if (ghost && s == MobileSkinSurface::Inset) s = MobileSkinSurface::Select;
 	/* Text drawn inside this frame afterwards takes its colours. */
 	_mobile_skin_surface = s;
 	if (_cur_dpi != nullptr) _mobile_skin_frame = {left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
@@ -473,6 +479,8 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	Rect r{left, top, right, bottom};
 	/* A fully transparent surface (Glass titles) shows the panel it is on: draw nothing. */
 	if (GetSurfaceBackground(t, s).alpha == 0) return true;
+	/* The floating hub rail and dock: plain buttons have no fill, only the active hub and Build (round 8 design, 4.1). */
+	if (ghost && (s == MobileSkinSurface::Button || s == MobileSkinSurface::Panel)) return true;
 	int bg_passes, edge_passes;
 	/* Filled surfaces keep their text readable (round 7 design, 2.3). */
 	const MobileSkinColour &surface_text = GetSurfaceText(t, s);
