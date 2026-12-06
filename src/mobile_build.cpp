@@ -1315,7 +1315,10 @@ MobileViewportClick MobileBuildOnViewportClick(const Viewport &vp, int x, int y)
 				if (pt.x != -1) {
 					TileIndex tapped = TileVirtXY(pt.x, pt.y);
 					TileIndex first = _mb.sel.StartTile();
-					TileIndex fixed = IsValidSecondTap(_mb.sel, first, tapped) ? first : tapped;
+					bool valid = IsValidSecondTap(_mb.sel, first, tapped);
+					TileIndex fixed = valid ? first : tapped;
+					/* The first end moves: a tick, so it's noticed (round 8 design, 1.3). */
+					if (!valid) MobileHapticTick();
 					ReleaseHighlight();
 					SetRailRemoveMode(_mb.sel.remove);
 					VpStartPlaceSizing(fixed, _mb.sel.method, _mb.sel.proc);

@@ -542,7 +542,7 @@ static inline void DrawVerticalScrollbar(const Rect &r, Colours colour, bool up_
 
 	if (IsMobileSkinned()) {
 		auto [top, bottom] = HandleScrollbarHittest(scrollbar, r.top, r.bottom, false);
-		if (MobileSkinDrawScrollbar(r, true, height, up_clicked, down_clicked, top, bottom, bar_dragged)) return;
+		if (MobileSkinDrawScrollbar(r, true, height, up_clicked, down_clicked, top, bottom, bar_dragged, scrollbar->GetLastScrolled())) return;
 	}
 
 	/* draw up/down buttons */

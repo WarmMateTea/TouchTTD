@@ -801,7 +801,15 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
  * @param dragged The thumb is being dragged.
  * @return \c true when the skin drew it; \c false to draw the classic scrollbar.
  */
-bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first_clicked, bool second_clicked, int thumb_start, int thumb_end, bool dragged)
+/** While a thumb is showing, repaint once it's time to hide it (round 9 design, 8: the thumb fades). */
+static bool _thumb_shown = false;
+static const IntervalTimer<TimerWindow> _thumb_fade = {std::chrono::milliseconds(250), [](auto) {
+	if (!_thumb_shown) return;
+	_thumb_shown = false;
+	MarkWholeScreenDirty();
+}};
+
+bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first_clicked, bool second_clicked, int thumb_start, int thumb_end, bool dragged, std::chrono::steady_clock::time_point last_scrolled)
 {
 	if (!IsMobileSkinned() || _mobile_skin_viewport) return false;
 	const MobileSkinDesc &skin = GetMobileSkin();
@@ -812,6 +820,9 @@ bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first
 	FillToken(r, track, passes);
 
 	if (vertical && skin.frame != MobileFrameStyle::Bevel) {
+		/* The thumb shows while scrolling and for a second after (round 9 design, 8). */
+		if (!dragged && std::chrono::steady_clock::now() - last_scrolled > std::chrono::seconds(1)) return true;
+		_thumb_shown = true;
 		/* Round 8 design, 5: an overlay thumb on the right edge of the list well, no track and no arrows. The thumb
 		 * spans the whole height, so map it from the range between the (undrawn) arrows. */
 		int range = std::max(1, r.Height() - 2 * arrow);

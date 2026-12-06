@@ -37,6 +37,10 @@
 
 #include "table/strings.h"
 
+#ifdef __ANDROID__
+#	include "os/android/android_bridge.h"
+#endif
+
 #include "safeguards.h"
 
 /** Constants from the design, in GUI pixels at 1x and milliseconds. */
@@ -242,6 +246,7 @@ static void StartDrag(Point current)
 			_touch.mode = TouchMode::ItemDrag;
 			_touch.drag_cls = w->window_class;
 			_touch.drag_num = w->window_number;
+			MobileHapticTick(); // Picked up (an order by its grip).
 			w->OnLongPressMove({current.x - w->left, current.y - w->top});
 			return;
 		}
@@ -515,6 +520,14 @@ static bool ShowLongPress(Point pt)
 	return true;
 }
 
+/** A short haptic tick (Android); nothing elsewhere. */
+void MobileHapticTick()
+{
+#ifdef __ANDROID__
+	AndroidHapticTick();
+#endif
+}
+
 /** Called every input loop: detect long presses. */
 void TouchTick()
 {
@@ -524,7 +537,10 @@ void TouchTick()
 	/* With nothing to show, it stays a press: lifting still taps and moving still drags. */
 	_touch.long_press_checked = true;
 	_touch.drag_cls = WindowClass::Invalid;
-	if (ShowLongPress(_touch.start)) _touch.mode = _touch.drag_cls != WindowClass::Invalid ? TouchMode::ItemDrag : TouchMode::LongPress;
+	if (ShowLongPress(_touch.start)) {
+		_touch.mode = _touch.drag_cls != WindowClass::Invalid ? TouchMode::ItemDrag : TouchMode::LongPress;
+		MobileHapticTick();
+	}
 }
 
 /**

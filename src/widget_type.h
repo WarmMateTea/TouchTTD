@@ -11,6 +11,7 @@
 #define WIDGET_TYPE_H
 
 #include "core/math_func.hpp"
+#include <chrono>
 #include "strings_type.h"
 #include "gfx_type.h"
 #include "window_type.h"
@@ -764,6 +765,7 @@ private:
 	size_type cap = 0; ///< Number of visible elements of the scroll bar.
 	size_type pos = 0; ///< Index of first visible item of the list.
 	size_type stepsize = 1; ///< Distance to scroll, when pressing the buttons or using the wheel.
+	std::chrono::steady_clock::time_point last_scrolled{}; ///< When the position last changed (the mobile skins' thumb fades after it).
 
 public:
 	/** Stepping sizes when scrolling */
@@ -862,6 +864,9 @@ public:
 
 	void SetCapacityFromWidget(Window *w, WidgetID widget, int padding = 0);
 
+	/** @return When the position last changed. */
+	std::chrono::steady_clock::time_point GetLastScrolled() const { return this->last_scrolled; }
+
 	/**
 	 * Sets the position of the first visible element
 	 * @param position the position of the element
@@ -871,7 +876,9 @@ public:
 	{
 		size_type old_pos = this->pos;
 		this->pos = Clamp(position, 0, std::max(this->count - this->cap, 0));
-		return this->pos != old_pos;
+		if (this->pos == old_pos) return false;
+		this->last_scrolled = std::chrono::steady_clock::now();
+		return true;
 	}
 
 	/**
