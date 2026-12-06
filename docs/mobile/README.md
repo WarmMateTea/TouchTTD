@@ -16,6 +16,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 | [`09-round6-implementation-log.md`](09-round6-implementation-log.md) | Round 6: polish, the remaining windows, skins |
 | [`10-round7-implementation-log.md`](10-round7-implementation-log.md) | Round 7: the device pass, skin corrections, review fixes |
 | [`11-round8-implementation-log.md`](11-round8-implementation-log.md) | Round 8: the Build sheet and labelled toolbars, the vehicle window, Night and Glass, mono icons, tables |
+| [`12-round9-implementation-log.md`](12-round9-implementation-log.md) | Round 9: exact skin colours, every skin reviewed (Classic dark replaces Slate, Flat rework), Build sheet v2, track pieces, bridges while laying, queue while paused, tree toggle |
 | [`backlog.md`](backlog.md) | Things for later steps, with context |
 | [`teaching-resume.md`](teaching-resume.md) | Where the learning stands and how to continue it with the new code |
 | `handoffs/` | Documents passed between sessions (mentor, design, implementation), numbered in order |
@@ -48,6 +49,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 16. `15-impl-to-design-round8.md`: round 7 results (device pass findings and fixes, review fixes, skin corrections, the Glass see-through fix, palette values actually used, backlog items), questions (⚠ in errors, Classic secondary grey, ✕ in Classic, Glass top strip, mono icons)
 17. `16-design-to-impl-round8.md`: design round 8: the Build sheet and labelled toolbars with a type chip, second-tap laying, "tap the map to close panels", the vehicle window rebuilt (list, page, card, orders drag), Night skin and the Glass/Night shell, the Frosted Glass estimate, tables and scrolling tokens, the mono icon sheet (84 icons, `media/mobile_icons/`), answers and smaller fixes
 18. `17-impl-to-design-round9.md`: round 8 report to design: what was built against the ranked list, the Night and Glass palette tables (as drawn), the Frosted Glass estimate, and new requests from the user's phone session (Build sheet review, cycling track pieces, autobridge, queueing while paused)
+19. `18-design-to-impl-round9.md`: design round 9: exact RGB colours and anti-aliased corners, a ranked problem list per skin (Slate becomes Classic dark, Flat reworked), every-skin fixes (type sizes, rows without the "i" column, search row, sheet heights), Build sheet v2, track piece cycling, bridges offered while laying track, a build queue while paused. Its boards are in `handoffs/round9-boards/`
 
 ## Code map
 
