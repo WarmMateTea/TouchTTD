@@ -142,6 +142,7 @@ PixelColour MobileSkinSelectColour(PixelColour classic);
 PixelColour MobileSkinSelectTextColour(PixelColour classic);
 bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colour, FrameFlags flags);
 ExtendedTextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic);
+PixelColour MobileSkinTextPixelColour(MobileSkinText meaning);
 SpriteID MobileSkinIcon(SpriteID classic);
 int MobileSkinChromeMargin();
 bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first_clicked, bool second_clicked, int thumb_start, int thumb_end, bool dragged);

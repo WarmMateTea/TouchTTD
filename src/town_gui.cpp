@@ -55,6 +55,8 @@
 
 #include "table/strings.h"
 
+#include "mobile_icons.h"
+#include "mobile_skin.h"
 #include "safeguards.h"
 
 TownKdtree _town_local_authority_kdtree{};
@@ -1210,8 +1212,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_town_directory_widge
 static constexpr std::initializer_list<NWidgetPart> _nested_town_directory_mobile_widgets = {
 	NWidget(WWT_PANEL, Colours::Brown),
 		NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
-			NWidget(WWT_EDITBOX, Colours::Brown, WID_TD_FILTER), SetMinimalSize(120, 32), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_LIST_FILTER_OSKTITLE, STR_LIST_FILTER_TOOLTIP),
-			NWidget(WWT_DROPDOWN, Colours::Brown, WID_TD_SORT_CRITERIA), SetMinimalSize(100, 32), SetToolTip(STR_TOOLTIP_SORT_CRITERIA),
+			/* One search field with its placeholder, and sort as an icon button (round 9 design, 3.3). */
+			NWidget(WWT_EDITBOX, Colours::Brown, WID_TD_FILTER), SetMinimalSize(120, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_SEARCH_TOWNS, STR_LIST_FILTER_TOOLTIP),
+			NWidget(WWT_PUSHBTN, Colours::Brown, WID_TD_SORT_CRITERIA), SetMinimalSize(40, 40), SetToolTip(STR_TOOLTIP_SORT_CRITERIA),
 		EndContainer(),
 	EndContainer(),
 	NWidget(NWID_HORIZONTAL),
@@ -1428,6 +1431,10 @@ public:
 				this->DrawSortButton(widget, this->towns.IsDescSortOrder());
 				break;
 
+			case WID_TD_SORT_CRITERIA:
+				if (this->mobile) DrawMobileIconCentred("settings", r, ScaleGUITrad(18), IsMobileSkinned() ? MobileSkinTextPixelColour(MobileSkinText::Button) : PC_BLACK);
+				break;
+
 			case WID_TD_LIST: {
 				if (this->mobile) {
 					this->DrawMobileList(r);
@@ -1480,7 +1487,8 @@ public:
 				break;
 			}
 			case WID_TD_SORT_CRITERIA: {
-				Dimension d = this->mobile ? GetStringListBoundingBox(TownDirectoryWindow::mobile_sorter_names) : GetStringListBoundingBox(TownDirectoryWindow::sorter_names);
+				if (this->mobile) break; // An icon button.
+				Dimension d = GetStringListBoundingBox(TownDirectoryWindow::sorter_names);
 				d.width += padding.width;
 				d.height += padding.height;
 				size = maxdim(size, d);

@@ -713,23 +713,41 @@ bool MobileSkinDrawClearButton(const Rect &r, bool empty, bool lowered)
  * @param classic The colour Classic uses.
  * @return The colour to draw with.
  */
+/**
+ * The token for a text meaning.
+ * @param meaning What the text is.
+ * @return The skin's token.
+ */
+static const MobileSkinColour &GetTextToken(MobileSkinText meaning)
+{
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	switch (meaning) {
+		case MobileSkinText::Primary: return t.text_primary;
+		case MobileSkinText::Secondary: return t.text_secondary;
+		case MobileSkinText::Money: return t.text_money;
+		case MobileSkinText::Negative: return t.text_negative;
+		case MobileSkinText::Warning: return t.text_warning;
+		case MobileSkinText::Button: return t.button_text;
+		case MobileSkinText::ButtonDisabled: return t.button_text_disabled;
+		default: return t.title_text;
+	}
+}
+
 ExtendedTextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic)
 {
 	if (!IsMobileSkinned()) return classic;
-	const MobileSkinTokens &t = GetMobileSkin().colours;
-	const MobileSkinColour *token;
-	switch (meaning) {
-		case MobileSkinText::Primary: token = &t.text_primary; break;
-		case MobileSkinText::Secondary: token = &t.text_secondary; break;
-		case MobileSkinText::Money: token = &t.text_money; break;
-		case MobileSkinText::Negative: token = &t.text_negative; break;
-		case MobileSkinText::Warning: token = &t.text_warning; break;
-		case MobileSkinText::Button: token = &t.button_text; break;
-		case MobileSkinText::ButtonDisabled: token = &t.button_text_disabled; break;
-		default: token = &t.title_text; break;
-	}
 	/* A palette colour: the text hook leaves it alone. */
-	return ExtendedTextColour{PixelColour{TokenIndex(*token)}};
+	return ExtendedTextColour{PixelColour{TokenIndex(GetTextToken(meaning))}};
+}
+
+/**
+ * The colour of a text meaning, for drawing that isn't text (icons tinted like the text next to them).
+ * @param meaning What the text is.
+ * @return The colour; only call it with a skin.
+ */
+PixelColour MobileSkinTextPixelColour(MobileSkinText meaning)
+{
+	return PixelColour{TokenIndex(GetTextToken(meaning))};
 }
 
 /**
