@@ -14,6 +14,7 @@
 #include "core/geometry_type.hpp"
 #include "gfx_type.h"
 #include "strings_type.h"
+#include "road_type.h"
 
 /** Left and right inset of titles and list rows in sheets, in GUI pixels at 1x (round 3 design, section 9.1). */
 static constexpr int MOBILE_TEXT_INSET = 8;
@@ -50,6 +51,12 @@ void RelocateMobileMainMenu();
 void ShowMobileMenuBanner(std::string &&text);
 void PlaceMobileMenuBanner(Window *w);
 void ShowMobileBuildSheet();
+StringID GetMobileToolLabel(const Window *w, WidgetID widget);
+bool IsMobileTramToolbar();
+void DrawMobileMoreButton(const Rect &r);
+void DrawMobileTypeChip(const Rect &r, StringID heading, SpriteID sprite, const std::string &name);
+void ShowMobileTypeChipDropdown(Window *toolbar, WidgetID widget, bool road, RoadTramType rtt);
+void OnMobileTypeChipSelect(int index, bool road);
 void ShowMobileBuildFlyoutForToolbar(Window *toolbar, WidgetID widget);
 bool ShowMobileError(const std::string &summary, const std::string &detail);
 void DrawMobileIconButton(const Rect &r, SpriteID sprite, StringID label, bool lowered, bool disabled, FontSize font_size = FontSize::Small);

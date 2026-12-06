@@ -57,7 +57,7 @@ StringID MobileToolbarWindow::GetToolHint() const
 /** Show the hint of the selected tool in the status line. */
 void MobileToolbarWindow::UpdateMobileHint()
 {
-	MobileBuildSetToolHint(_thd.GetCallbackWnd() == this || this->IsPickerOpen() ? this->GetToolHint() : STR_MOBILE_BUILD_HINT_PICK_TOOL);
+	MobileBuildSetToolHint(_thd.GetCallbackWnd() == this || this->IsPickerOpen() ? this->GetToolHint() : STR_MOBILE_BUILD_HINT_PICK_TOOL, GetMobileToolLabel(this, this->last_tool));
 }
 
 /** Update the status line, Cancel, Build/Undo and Turn to the state of the review. */
@@ -140,7 +140,8 @@ void MobileToolbarWindow::DrawStatus(const Rect &r) const
 bool MobileToolbarWindow::OnMobileClick(WidgetID widget)
 {
 	switch (widget) {
-		case WID_MTB_CATEGORY: ShowMobileBuildFlyoutForToolbar(this, widget); return true;
+		/* Water, air and land have one type: no chip; the button opens the Build sheet to go elsewhere (round 8 design, 1.2). */
+		case WID_MTB_CATEGORY: ShowMobileBuildSheet(); return true;
 		case WID_MTB_CANCEL:
 			if (MobileBuildCanCancel()) {
 				MobileBuildCancel();

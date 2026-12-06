@@ -917,6 +917,7 @@ STR_MOBILE_TOWN_SORT_RATING_DESC                                :Best rating fir
 STR_MOBILE_TOWN_SORT_RATING_ASC                                 :Worst rating first
 STR_MOBILE_TOWN_INFO                                            :{BLACK}i
 STR_MOBILE_BUILD_HINT_PICK_TOOL                                 :Pick a tool
+STR_MOBILE_BUILD_STATUS_TOOL                                    :{STRING}: {RAW_STRING}
 STR_MOBILE_BUILD_HINT_TRACK                                     :Drag to lay track
 STR_MOBILE_BUILD_HINT_TAP_STRETCH                               :Tap to start · drag the end to stretch
 STR_MOBILE_BUILD_HINT_REMOVE_TRACK                              :Drag to remove track
@@ -1555,6 +1556,41 @@ STR_MOBILE_VEHICLE_LOADING_AT                                   :Loading at {STA
 STR_MOBILE_VEHICLE_LEAVING                                      :Leaving
 STR_MOBILE_VEHICLE_NO_ORDERS                                    :No orders
 STR_MOBILE_TAB_COUNT                                            :{STRING} {COMMA}
+STR_MOBILE_TOOL_TRACK                                           :Track
+STR_MOBILE_TOOL_STATION                                         :Station
+STR_MOBILE_TOOL_SIGNALS                                         :Signals
+STR_MOBILE_TOOL_DEPOT                                           :Depot
+STR_MOBILE_TOOL_DEMOLISH                                        :Demolish
+STR_MOBILE_TOOL_REMOVE                                          :Remove
+STR_MOBILE_TOOL_ROAD                                            :Road
+STR_MOBILE_TOOL_TRAM_TRACK                                      :Tram track
+STR_MOBILE_TOOL_BUS_STOP                                        :Bus stop
+STR_MOBILE_TOOL_TRAM_STOP                                       :Tram stop
+STR_MOBILE_TOOL_LORRY_STOP                                      :Lorry stop
+STR_MOBILE_TOOL_FREIGHT_STOP                                    :Freight stop
+STR_MOBILE_TOOL_CANAL                                           :Canal
+STR_MOBILE_TOOL_LOCK                                            :Lock
+STR_MOBILE_TOOL_DOCK                                            :Dock
+STR_MOBILE_TOOL_SHIP_DEPOT                                      :Depot
+STR_MOBILE_TOOL_BUOY                                            :Buoy
+STR_MOBILE_TOOL_AQUEDUCT                                        :Aqueduct
+STR_MOBILE_TOOL_AIRPORT                                         :Airport
+STR_MOBILE_TOOL_RAISE                                           :Raise
+STR_MOBILE_TOOL_LOWER                                           :Lower
+STR_MOBILE_TOOL_LEVEL                                           :Level
+STR_MOBILE_TOOL_BUY_LAND                                        :Buy land
+STR_MOBILE_TOOL_SIGN                                            :Sign
+STR_MOBILE_TOOL_MORE                                            :More
+STR_MOBILE_CHIP_RAIL_TYPE                                       :RAIL TYPE
+STR_MOBILE_CHIP_ARROW                                           :{DOWN_ARROW}
+STR_MOBILE_CHIP_ROAD_TYPE                                       :ROAD TYPE
+STR_MOBILE_CHIP_TRAM_TYPE                                       :TRAM TYPE
+STR_MOBILE_CHIP_TYPE_WITH_WHAT                                  :{RAW_STRING} · {STRING}
+STR_MOBILE_CHIP_RAIL_WHAT_RAIL                                  :steam and diesel trains
+STR_MOBILE_CHIP_RAIL_WHAT_ELRL                                  :every train on Railway, plus electric trains
+STR_MOBILE_CHIP_RAIL_WHAT_MONO                                  :monorail trains only
+STR_MOBILE_CHIP_RAIL_WHAT_MGLV                                  :maglev trains only
+STR_MOBILE_CHIP_SOMETHING_ELSE                                  :Something else...
 STR_MOBILE_BUILD_SHEET_TITLE                                    :What do you want to build?
 STR_MOBILE_BUILD_SHEET_RAIL                                     :Rail
 STR_MOBILE_BUILD_SHEET_ROAD                                     :Road and tram

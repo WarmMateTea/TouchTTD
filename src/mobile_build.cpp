@@ -167,6 +167,7 @@ static struct {
 	TileIndex estimated_start = INVALID_TILE; ///< Start tile the estimate was made for while dragging.
 	bool adjusting = false; ///< The drag is an adjustment of a pending selection.
 	StringID hint = STR_NULL; ///< Hint for the selected tool.
+	StringID tool_name = STR_NULL; ///< Name of the selected tool, at the start of the status line (round 8 design, 1.2).
 	std::string message; ///< Error from the last construction attempt, shown until the next action.
 
 	uint done_tiles = 0; ///< Tiles built by the last construction.
@@ -1691,10 +1692,12 @@ bool MobileBuildBack()
 /**
  * Set the hint shown while the tool waits for the first touch.
  * @param hint The hint, or \c STR_NULL for none.
+ * @param tool_name The name of the selected tool, or \c STR_NULL or \c INVALID_STRING_ID for none.
  */
-void MobileBuildSetToolHint(StringID hint)
+void MobileBuildSetToolHint(StringID hint, StringID tool_name)
 {
 	_mb.hint = hint;
+	_mb.tool_name = hint == STR_MOBILE_BUILD_HINT_PICK_TOOL || tool_name == INVALID_STRING_ID ? STR_NULL : tool_name;
 	_mb.message.clear();
 	SetMobileBuildDirty();
 }
@@ -1736,12 +1739,27 @@ MobileBuildKind GetMobileBuildKind()
 	}
 }
 
+static std::string GetMobileBuildStatusText(TextColour &colour);
+
 /**
  * The text of the toolbar's status line for the current state.
  * @param[out] colour Colour to draw it in.
  * @return The text.
  */
 std::string GetMobileBuildStatus(TextColour &colour)
+{
+	std::string status = GetMobileBuildStatusText(colour);
+	/* The status names the tool it's about ("Track: Tap the other end"), but not errors. */
+	if (_mb.tool_name == STR_NULL || status.empty() || colour == TextColour::Red) return status;
+	return GetString(STR_MOBILE_BUILD_STATUS_TOOL, _mb.tool_name, status);
+}
+
+/**
+ * The text of the toolbar's status line for the current state, without the tool's name.
+ * @param[out] colour Colour to draw it in.
+ * @return The text.
+ */
+static std::string GetMobileBuildStatusText(TextColour &colour)
 {
 	colour = TextColour::Black;
 	switch (_mb.state) {

@@ -86,3 +86,13 @@ The user's rule, to build after the design handoff arrives:
 - **Dragging** works as it does now (a handle stretches; with `gui.mobile_build_drag_pans` a drag elsewhere pans).
 
 Where: `MobileBuildOnViewportClick` (`mobile_build.cpp`) decides presses on the map while a selection is pending. A tap there currently pans (nothing happens). The touch layer (`mobile_touch.cpp`) clicks on lift, so the build code would get the second tap as a press and release without movement. `SetSelectionArea(sel, start, end)` and `TrySelection(sel, true)` rebuild the selection and its estimate.
+
+## Track-laying crash on the phone (round 8, open)
+
+The user reports frequent crashes while laying track (a drag or a second tap), on the build with the Build sheet. No `crash*` file is written (see 11-round8 log, part I), so the game's crash handler isn't reached.
+
+To start:
+1. Connect adb.
+2. Start the app and run `adb logcat --pid=$(adb shell pidof io.github.warmmatetea.touchttd) -v time > crash.log` in the background.
+3. Ask the user to reproduce the crash, then read the last lines of `crash.log`: look for a Java `FATAL EXCEPTION`, or a `DEBUG` tombstone if the crash was native.
+4. If logcat shows nothing, add a Java `Thread.setDefaultUncaughtExceptionHandler` that writes to the external crash dir.

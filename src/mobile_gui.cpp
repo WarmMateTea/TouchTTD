@@ -79,6 +79,9 @@
 #	include "os/android/android_bridge.h"
 #endif
 #include "widgets/mobile_widget.h"
+#include "widgets/airport_widget.h"
+#include "dropdown_common_type.h"
+#include "core/geometry_func.hpp"
 #include "widgets/terraform_widget.h"
 #include "widgets/dock_widget.h"
 #include "mobile_toolbar.h"
@@ -386,6 +389,19 @@ void DrawMobileIconButton(const Rect &r, SpriteID sprite, StringID label, bool l
 	int top = CentreBounds(r.top, r.bottom, icon.height + gap + text_height) + offset;
 	DrawSprite(sprite, disabled ? PALETTE_TO_GREY : PAL_NONE, CentreBounds(r.left, r.right, icon.width) + offset, top);
 	DrawString(r.left + offset, r.right + offset, top + icon.height + gap, label, disabled ? TextColour::Grey : TextColour::White, AlignmentH::Centre, false, font_size);
+}
+
+/**
+ * Draw the face of a construction toolbar's More button: "..." with "More" under it.
+ * @param r The button.
+ */
+void DrawMobileMoreButton(const Rect &r)
+{
+	int dots = GetCharacterHeight(FontSize::Normal);
+	int text_height = GetCharacterHeight(FontSize::Small);
+	int top = CentreBounds(r.top, r.bottom, dots + text_height);
+	DrawString(r.left, r.right, top, STR_MOBILE_RAIL_MORE, TextColour::White, AlignmentH::Centre);
+	DrawString(r.left, r.right, top + dots, STR_MOBILE_TOOL_MORE, TextColour::White, AlignmentH::Centre, false, FontSize::Small);
 }
 
 static void CloseMobileFlyouts()
@@ -1354,6 +1370,198 @@ void ShowMobileBuildSheet()
 	_sheet.full = true;
 	MobileShowInSheet(new MobileBuildSheetWindow(_mobile_build_sheet_desc));
 	SetWindowDirty(WindowClass::MobileDock, 0);
+}
+
+/* --- Tool labels of the construction toolbars --- */
+
+/**
+ * The short name under a construction tool's icon (round 8 design, 1.2), also used in the More grid.
+ * @param w The toolbar.
+ * @param widget The tool.
+ * @return The label, or STR_NULL for a widget that isn't a labelled tool.
+ */
+StringID GetMobileToolLabel(const Window *w, WidgetID widget)
+{
+	if (w == nullptr) return STR_NULL;
+	if (w->window_class == WindowClass::ScenarioGenerateLandscape) {
+		switch (widget) {
+			case WID_TT_RAISE_LAND: return STR_MOBILE_TOOL_RAISE;
+			case WID_TT_LOWER_LAND: return STR_MOBILE_TOOL_LOWER;
+			case WID_TT_LEVEL_LAND: return STR_MOBILE_TOOL_LEVEL;
+			case WID_TT_DEMOLISH: return STR_MOBILE_TOOL_DEMOLISH;
+			case WID_TT_BUY_LAND: return STR_MOBILE_TOOL_BUY_LAND;
+			case WID_TT_PLANT_TREES: return STR_MOBILE_BUILD_SHEET_TREES;
+			case WID_TT_PLACE_SIGN: return STR_MOBILE_TOOL_SIGN;
+			default: return STR_NULL;
+		}
+	}
+	if (w->window_class != WindowClass::BuildToolbar) return STR_NULL;
+	switch (static_cast<TransportType>(w->window_number)) {
+		case TransportType::Rail:
+			switch (widget) {
+				case WID_RAT_AUTORAIL: return STR_MOBILE_TOOL_TRACK;
+				case WID_RAT_BUILD_STATION: return STR_MOBILE_TOOL_STATION;
+				case WID_RAT_BUILD_SIGNALS: return STR_MOBILE_TOOL_SIGNALS;
+				case WID_RAT_BUILD_DEPOT: return STR_MOBILE_TOOL_DEPOT;
+				case WID_RAT_BUILD_BRIDGE: return STR_MOBILE_RAIL_BRIDGE;
+				case WID_RAT_BUILD_TUNNEL: return STR_MOBILE_RAIL_TUNNEL;
+				case WID_RAT_DEMOLISH: return STR_MOBILE_TOOL_DEMOLISH;
+				case WID_RAT_REMOVE: return STR_MOBILE_TOOL_REMOVE;
+				case WID_RAT_BUILD_WAYPOINT: return STR_MOBILE_RAIL_WAYPOINT;
+				case WID_RAT_CONVERT_RAIL: return STR_MOBILE_RAIL_CONVERT;
+				case WID_RAT_BUILD_NS: return STR_MOBILE_RAIL_NS;
+				case WID_RAT_BUILD_EW: return STR_MOBILE_RAIL_EW;
+				case WID_RAT_BUILD_X: return STR_MOBILE_RAIL_X;
+				case WID_RAT_BUILD_Y: return STR_MOBILE_RAIL_Y;
+				default: return STR_NULL;
+			}
+		case TransportType::Road: {
+			bool road = !IsMobileTramToolbar();
+			switch (widget) {
+				case WID_ROT_AUTOROAD: return road ? STR_MOBILE_TOOL_ROAD : STR_MOBILE_TOOL_TRAM_TRACK;
+				case WID_ROT_BUS_STATION: return road ? STR_MOBILE_TOOL_BUS_STOP : STR_MOBILE_TOOL_TRAM_STOP;
+				case WID_ROT_TRUCK_STATION: return road ? STR_MOBILE_TOOL_LORRY_STOP : STR_MOBILE_TOOL_FREIGHT_STOP;
+				case WID_ROT_DEPOT: return STR_MOBILE_TOOL_DEPOT;
+				case WID_ROT_BUILD_BRIDGE: return STR_MOBILE_RAIL_BRIDGE;
+				case WID_ROT_BUILD_TUNNEL: return STR_MOBILE_RAIL_TUNNEL;
+				case WID_ROT_DEMOLISH: return STR_MOBILE_TOOL_DEMOLISH;
+				case WID_ROT_REMOVE: return STR_MOBILE_TOOL_REMOVE;
+				case WID_ROT_ONE_WAY: return STR_MOBILE_ROAD_ONE_WAY;
+				case WID_ROT_CONVERT_ROAD: return STR_MOBILE_RAIL_CONVERT;
+				case WID_ROT_ROAD_X: return road ? STR_MOBILE_ROAD_X : STR_MOBILE_RAIL_X;
+				case WID_ROT_ROAD_Y: return road ? STR_MOBILE_ROAD_Y : STR_MOBILE_RAIL_Y;
+				case WID_ROT_BUILD_WAYPOINT: return STR_MOBILE_RAIL_WAYPOINT;
+				default: return STR_NULL;
+			}
+		}
+		case TransportType::Water:
+			switch (widget) {
+				case WID_DT_CANAL: return STR_MOBILE_TOOL_CANAL;
+				case WID_DT_LOCK: return STR_MOBILE_TOOL_LOCK;
+				case WID_DT_STATION: return STR_MOBILE_TOOL_DOCK;
+				case WID_DT_DEPOT: return STR_MOBILE_TOOL_SHIP_DEPOT;
+				case WID_DT_BUOY: return STR_MOBILE_TOOL_BUOY;
+				case WID_DT_BUILD_AQUEDUCT: return STR_MOBILE_TOOL_AQUEDUCT;
+				case WID_DT_DEMOLISH: return STR_MOBILE_TOOL_DEMOLISH;
+				default: return STR_NULL;
+			}
+		case TransportType::Air:
+			switch (widget) {
+				case WID_AT_AIRPORT: return STR_MOBILE_TOOL_AIRPORT;
+				case WID_AT_DEMOLISH: return STR_MOBILE_TOOL_DEMOLISH;
+				default: return STR_NULL;
+			}
+		default: return STR_NULL;
+	}
+}
+
+/* --- Type chip of the construction toolbars --- */
+
+static constexpr int MOBILE_TYPE_CHIP_ELSE = -2; ///< Value of the type chip's last row, "Something else...".
+
+/**
+ * Draw a toolbar's type chip (round 8 design, 1.2): "RAIL TYPE" small, then the type's icon and name, and a ▾.
+ * Drawn sunk, so it doesn't look like a tool.
+ * @param r The chip.
+ * @param heading "RAIL TYPE", "ROAD TYPE" or "TRAM TYPE".
+ * @param sprite The type's icon.
+ * @param name The type's name.
+ */
+void DrawMobileTypeChip(const Rect &r, StringID heading, SpriteID sprite, const std::string &name)
+{
+	bool rtl = _current_text_dir == TD_RTL;
+	DrawFrameRect(r, Colours::Brown, FrameFlag::Lowered);
+	Rect tr = r.Shrink(ScaleGUITrad(4), ScaleGUITrad(2));
+	int small = GetCharacterHeight(FontSize::Small);
+	int line = GetCharacterHeight(FontSize::Normal);
+	Dimension d = GetSpriteSize(sprite);
+	int block = small + std::max<int>(line, d.height);
+	int top = CentreBounds(tr.top, tr.bottom + 1, block);
+	DrawString(tr.left, tr.right, top, heading, ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade}, AlignmentH::Start, false, FontSize::Small);
+	int row = top + small;
+	int rh = std::max<int>(line, d.height);
+	std::string arrow = GetString(STR_MOBILE_CHIP_ARROW);
+	int aw = GetStringBoundingBox(arrow).width;
+	DrawString(tr.left, tr.right, row + (rh - line) / 2, arrow, TextColour::Black, AlignmentH::End);
+	DrawSprite(sprite, PAL_NONE, rtl ? tr.right - d.width + 1 : tr.left, row + (rh - (int)d.height) / 2);
+	Rect name_rect = tr.Indent(d.width + ScaleGUITrad(3), rtl).Indent(aw + ScaleGUITrad(2), !rtl);
+	DrawString(name_rect.left, name_rect.right, row + (rh - line) / 2, name, TextColour::Black);
+}
+
+/**
+ * Open a type chip's list: the types of the toolbar with what runs on them, then "Something else...".
+ * @param toolbar The construction toolbar.
+ * @param widget The chip.
+ * @param road Road or tram types, else rail types.
+ * @param rtt For road: road or tram.
+ */
+void ShowMobileTypeChipDropdown(Window *toolbar, WidgetID widget, bool road, RoadTramType rtt)
+{
+	const Company *c = Company::GetIfValid(_local_company);
+	DropDownList list;
+	if (road) {
+		RoadTypes used = GetRoadTypes(true);
+		used.Reset(_roadtypes_hidden_mask);
+		Dimension d{};
+		for (RoadType rt : _sorted_roadtypes) {
+			if (used.Test(rt) && GetRoadTramType(rt) == rtt) d = maxdim(d, GetSpriteSize(GetRoadTypeInfo(rt)->gui_sprites.build_x_road));
+		}
+		for (RoadType rt : _sorted_roadtypes) {
+			if (!used.Test(rt) || GetRoadTramType(rt) != rtt) continue;
+			const RoadTypeInfo *rti = GetRoadTypeInfo(rt);
+			list.push_back(std::make_unique<DropDownListIconItem>(d, rti->gui_sprites.build_x_road, PAL_NONE, GetString(rti->strings.name), rt, c == nullptr || !c->avail_roadtypes.Test(rt)));
+		}
+	} else {
+		RailTypes used = GetRailTypes(true);
+		used.Reset(_railtypes_hidden_mask);
+		Dimension d{};
+		for (RailType rt : _sorted_railtypes) {
+			if (used.Test(rt)) d = maxdim(d, GetSpriteSize(GetRailTypeInfo(rt)->gui_sprites.build_x_rail));
+		}
+		for (RailType rt : _sorted_railtypes) {
+			if (!used.Test(rt)) continue;
+			const RailTypeInfo *rti = GetRailTypeInfo(rt);
+			/* The base types say what runs on them; NewGRF types show their name only. */
+			std::string text = GetString(rti->strings.name);
+			StringID what = STR_NULL;
+			if (rti->label == RAILTYPE_LABEL_RAIL) what = STR_MOBILE_CHIP_RAIL_WHAT_RAIL;
+			if (rti->label == RAILTYPE_LABEL_ELECTRIC) what = STR_MOBILE_CHIP_RAIL_WHAT_ELRL;
+			if (rti->label == RAILTYPE_LABEL_MONO) what = STR_MOBILE_CHIP_RAIL_WHAT_MONO;
+			if (rti->label == RAILTYPE_LABEL_MAGLEV) what = STR_MOBILE_CHIP_RAIL_WHAT_MGLV;
+			if (what != STR_NULL) text = GetString(STR_MOBILE_CHIP_TYPE_WITH_WHAT, text, what);
+			list.push_back(std::make_unique<DropDownListIconItem>(d, rti->gui_sprites.build_x_rail, PAL_NONE, std::move(text), rt, c == nullptr || !c->avail_railtypes.Test(rt)));
+		}
+	}
+	/* Changing category from inside a toolbar: in portrait the dock is hidden. */
+	list.push_back(MakeDropDownListStringItem(STR_MOBILE_CHIP_SOMETHING_ELSE, MOBILE_TYPE_CHIP_ELSE));
+	int selected = road ? static_cast<int>(GetCurrentRoadType()) : static_cast<int>(GetCurrentRailType());
+	ShowDropDownList(toolbar, std::move(list), selected, widget);
+}
+
+/**
+ * A row of a type chip's list was chosen.
+ * @param index The row: a rail or road type, or "Something else...".
+ * @param road Road or tram types, else rail types.
+ */
+void OnMobileTypeChipSelect(int index, bool road)
+{
+	if (index == MOBILE_TYPE_CHIP_ELSE) {
+		ShowMobileBuildSheet();
+		return;
+	}
+	/* Switch the open toolbar to the type; the tool and any selection in review stay. */
+	if (road) {
+		RoadType rt = static_cast<RoadType>(index);
+		if (RoadTypeIsRoad(rt)) {
+			_last_built_roadtype = rt;
+		} else {
+			_last_built_tramtype = rt;
+		}
+		ShowBuildRoadToolbar(rt);
+	} else {
+		_last_built_railtype = static_cast<RailType>(index);
+		ShowBuildRailToolbar(static_cast<RailType>(index));
+	}
 }
 
 /* --- Menu flyout --- */
