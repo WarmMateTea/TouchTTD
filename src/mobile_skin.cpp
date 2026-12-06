@@ -505,9 +505,9 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 }
 
 /**
- * Hook of the scrollbars: the track in `inset.bg`, the thumb in `button.bg.pressed` (`select.bg` while dragged) and
- * the arrows as text symbols in `button.text` (round 7 design, 2.1). The classic arrow sprites are black, which
- * disappears on dark skins.
+ * Hook of the scrollbars. Vertical: a thin overlay thumb in `text.secondary` at 60 % on the list well's `inset.bg`,
+ * without arrows (round 8 design, 5). Horizontal: the track in `inset.bg`, the thumb in `button.bg.pressed`
+ * (`select.bg` while dragged) and the arrows as text symbols in `button.text` (round 7 design, 2.1).
  * @param r The whole scrollbar.
  * @param vertical Vertical, else horizontal.
  * @param arrow Length of each arrow button along the scrollbar.
@@ -527,6 +527,25 @@ bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first
 	int passes;
 	PixelColour track = ResolveToken(t.inset_bg, t.panel_bg, passes);
 	FillToken(r, track, passes);
+
+	if (vertical) {
+		/* Round 8 design, 5: an overlay thumb on the right edge of the list well, no track and no arrows. The thumb
+		 * spans the whole height, so map it from the range between the (undrawn) arrows. */
+		int range = std::max(1, r.Height() - 2 * arrow);
+		int full = r.Height();
+		int top = r.top + (thumb_start - r.top - arrow) * full / range;
+		int bottom = r.top + (thumb_end - r.top - arrow) * full / range;
+		top = Clamp(top, r.top, r.bottom);
+		bottom = Clamp(bottom, top, r.bottom);
+		int width = ScaleGUITrad(dragged ? 6 : 4);
+		int inset = ScaleGUITrad(2);
+		Rect thumb{r.right - inset - width + 1, top + inset, r.right - inset, bottom - inset};
+		if (thumb.bottom < thumb.top) thumb.bottom = thumb.top;
+		MobileSkinColour thumb_token{t.text_secondary.rgb, 153}; // text.secondary at 60 %.
+		PixelColour thumb_colour = ResolveToken(thumb_token, t.inset_bg, passes);
+		FillRoundedRect(thumb, std::min(ScaleGUITrad(2), width / 2), thumb_colour, passes);
+		return true;
+	}
 
 	int gap = ScaleGUITrad(2);
 	Rect thumb = vertical ? Rect{r.left + gap, thumb_start, r.right - gap, thumb_end} : Rect{thumb_start, r.top + gap, thumb_end, r.bottom - gap};

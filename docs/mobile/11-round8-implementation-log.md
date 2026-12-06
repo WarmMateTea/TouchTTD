@@ -14,7 +14,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Built: 2a Build sheet (part G), 2b chip, labels, More grid, status line (part H) |
 | 3 | Second-tap laying (§1.3) | Built (part J), haptic tick not yet (no haptics bridge) |
 | 4 | "Tap the map to close panels" (§2) | Built (part K); chat keyboard rule not done |
-| 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Not started |
+| 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Overlay scrollbar built (part L); row tokens, totals, header rows next |
 | 6 | Icon integration (§6) | Loader and ⚠ built (part A); the other icons go in with items 2 and 7 |
 | 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Not started |
 | 8 | Glass: no map text under panels, tokens, shell (§4.3 c, §4.4) | Not started |
@@ -291,3 +291,29 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 ### Tips
 
 - Headless: World (71,830) → "i" on the first town (2603,420) → tap (900,900) twice. Screenshot: `screenshots/round8/L-tap-map-closes-one-level.png`.
+
+## Part L: the overlay scrollbar (§5, first part)
+
+### Steps
+
+1. **`MobileSkinDrawScrollbar`** (`mobile_skin.cpp`), vertical scrollbars in the Slate, Flat, Glass and Night skins:
+   - The track is filled with the list well's `inset.bg`, so it reads as part of the well.
+   - The thumb is drawn at the right edge: 4 wide (6 while dragged), radius 2, in `text.secondary` at 60 % (alpha 153 through `ResolveToken`).
+   - There are no arrows.
+2. **Thumb range.** `HandleScrollbarHittest` gives the thumb between the arrows. The hook maps it to the whole height, so the thumb reaches the top and bottom of the well.
+3. **Unchanged:**
+   - Classic keeps its scrollbar.
+   - Horizontal scrollbars keep the round 7 look.
+   - The widget keeps its width, which is the touch area: dragging the thumb still scrolls, and a tap at the very ends still steps one row.
+
+### Not done yet (§5)
+
+- **Fade:** the thumb is always shown. The design hides it 1 s after scrolling, which needs a per-scrollbar timestamp.
+- **Row tokens:** `row.line`, `row.highlight` and `row.total.line`.
+- **Rows:** header rows 28 tall without a band; total rows without a band in the skins.
+- **Columns:** units in the headers instead of on every row.
+
+### Tips
+
+- Switch the skin headless from the console: `setting mobile_skin 1` (0 Classic, 1 Slate, 2 Flat, 3 Glass).
+- Screenshot: `screenshots/round8/L-slate-overlay-scrollbar.png` (the town list before and after scrolling).

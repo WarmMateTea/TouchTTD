@@ -1,6 +1,6 @@
 # Session state (for resuming after a context reset)
 
-Last updated: 29 Nov 2026 (round 7, device pass). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
+Last updated: 6 Dec 2026 (round 8, items 1–4 built). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
 
 ## Where the project is
 
@@ -22,6 +22,10 @@ Last updated: 29 Nov 2026 (round 7, device pass). Read this first, then `README.
   - **Round 7 (29 Nov, in progress):** `handoffs/14-design-to-impl-round7.md`; log `10-round7-implementation-log.md`. Item 1 (device pass) partly done on the phone: 7 bugs fixed and pushed (`5dec4e0dcf`, `af8b88d03c`). **Waiting on the user** for the finger checks (1–5, 8–12, check 6 with a train's timetable), skin photos, and the "too small" list. Items 2–7 are built headless and pushed (review fixes, skin corrections and the Glass see-through fix, token changes, the face editor, money checks, graph chips, per-group autoreplace); item 8 (mono icons) is artwork. Reported in `handoffs/15-impl-to-design-round8.md` (revised 30 Nov as the whole round 8 package, sent to the designer by the user; the user also sends screenshots for a mobile-first UX review). Device pass done 30 Nov (round 7 log, part M); checks 3, 8 and 9 later. The round 7 APK (part K: Glass pan fix, borderless Glass buttons, menu text inset) is installed on the phone; the adb port changes when wireless debugging restarts (last: 43771); check typing on the phone (soft keyboard composition replaces the selection) and that text dialogs sit just above the keyboard (round 7 log, part I). **Next: wait for the round 8 design handoff**; the backlog's decided items (second-tap track laying) wait for it.
 
   - **Round 8 (2 Dec, started):** `handoffs/16-design-to-impl-round8.md`; log `11-round8-implementation-log.md`; icons in `media/mobile_icons/`. The user kept `gui.mobile_build_picker` as is (no "Build reopens the last toolbar" setting). Build in the design's ranked order (§8).
+    - **Done (6 Dec):** items 1–4: the vehicle window (verified on the phone); the Build sheet; the labelled toolbar (type chip, labels, More grid, status names the tool); second-tap laying; "Tap the map to close panels". The progress table is at the top of the round 8 log.
+    - **Next:** item 5 (tables and scrolling), then 6–10.
+    - **Open:** the track-laying crash on the phone (log part I, backlog) needs a pid-filtered logcat while the user reproduces it.
+    - **APK:** `build-android/out/TouchTTD-69283924c8-arm64-v8a.apk` has items 1–3 but not item 4. It is not on the phone yet.
 
 ## Waiting on
 
