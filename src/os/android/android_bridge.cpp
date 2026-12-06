@@ -146,6 +146,23 @@ void AndroidApplySystemBars(bool show_navigation_bar, bool light_bars)
 	env->DeleteLocalRef(activity);
 }
 
+/** A short haptic tick through the activity (Android's performHapticFeedback, round 9 design, 8). */
+void AndroidHapticTick()
+{
+	JNIEnv *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
+	jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+	if (env == nullptr || activity == nullptr) return;
+	jclass cls = env->GetObjectClass(activity);
+	jmethodID method = env->GetMethodID(cls, "hapticTick", "()V");
+	if (method != nullptr) {
+		env->CallVoidMethod(activity, method);
+	} else {
+		env->ExceptionClear();
+	}
+	env->DeleteLocalRef(cls);
+	env->DeleteLocalRef(activity);
+}
+
 /**
  * Tell the activity whether a game is running. While one is, it keeps a foreground service with a notification, which
  * makes Android much less likely to kill the app in the background.

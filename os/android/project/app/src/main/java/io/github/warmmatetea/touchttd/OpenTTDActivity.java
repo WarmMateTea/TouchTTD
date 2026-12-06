@@ -20,6 +20,7 @@ import android.content.res.AssetManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -163,6 +164,18 @@ public class OpenTTDActivity extends SDLActivity {
      * foreground service while one does.
      * @param running Whether a game is running.
      */
+    /**
+     * Called by the game (os/android/android_bridge.cpp): a short haptic tick, for a long press, picking something
+     * up, or a second tap moving the first end of a track (round 9 design, 8). Follows the system's touch feedback
+     * setting.
+     */
+    public void hapticTick() {
+        runOnUiThread(() -> {
+            View view = getWindow() != null ? getWindow().getDecorView() : null;
+            if (view != null) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        });
+    }
+
     public void setGameRunning(boolean running) {
         Log.i(TAG, "setGameRunning(" + running + ")");
         runOnUiThread(() -> {

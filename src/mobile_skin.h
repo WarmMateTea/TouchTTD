@@ -150,7 +150,7 @@ PixelColour MobileSkinTextPixelColour(MobileSkinText meaning);
 uint8_t MobileClassicColourIndex(uint32_t rgb);
 SpriteID MobileSkinIcon(SpriteID classic);
 int MobileSkinChromeMargin();
-bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first_clicked, bool second_clicked, int thumb_start, int thumb_end, bool dragged);
+bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first_clicked, bool second_clicked, int thumb_start, int thumb_end, bool dragged, std::chrono::steady_clock::time_point last_scrolled = {});
 bool MobileSkinDrawClearButton(const Rect &r, bool empty, bool lowered);
 void DrawMobileRowLine(int left, int right, int y);
 std::string_view MobileMonoIcon(SpriteID sprite);
