@@ -3174,6 +3174,12 @@ bool MobileCloseOnMapTap()
 		if (FindWindowByClass(cls) != nullptr) return false;
 	}
 
+	/* With the keyboard up (the chat, a search box), the first tap only hides it (round 8 design, 2). */
+	/* Map clicks are handled before the click moves the focus, so the edit box still has it here. */
+	if (EditBoxInGlobalFocus() && !FocusedWindowIsConsole()) {
+		_focused_window->UnfocusFocusedWidget();
+		return true;
+	}
 	if (Window *overlay = GetSheetOverlay(); overlay != nullptr) {
 		overlay->Close();
 		_sheet.overlay_cls = WindowClass::Invalid;
@@ -3185,7 +3191,7 @@ bool MobileCloseOnMapTap()
 		SetWindowDirty(WindowClass::MobileDock, 0);
 		return true;
 	}
-	for (WindowClass cls : {WindowClass::News, WindowClass::MessageHistory}) {
+	for (WindowClass cls : {WindowClass::MobileChat, WindowClass::News, WindowClass::MessageHistory}) {
 		if (Window *w = FindWindowByClass(cls); w != nullptr) {
 			w->Close();
 			return true;
