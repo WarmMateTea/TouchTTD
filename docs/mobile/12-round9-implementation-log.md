@@ -23,7 +23,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 4 | Rounded corners and capsules (b), open shell items (§8) | Built (part H) |
 | 5 | Build sheet v2 (§4) | Built (part I) |
 | 6 | Track piece cycling (§5) | Built (part J); the long-press menu is a later step |
-| 7 | Bridges while laying track (§6) | Not started |
+| 7 | Bridges while laying track (§6) | Bridge tool by two taps (part K); bridges offered on track lines next |
 | 8 | Queue while paused (§7) | Not started |
 | 9 | Frosted prototype (c)+(d) | Not started |
 | 10 | Rest of §8 | Not started |
@@ -261,3 +261,21 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Headless: Track, then click the same tile three times. Screenshot: `screenshots/round9/L-track-piece-cycle-3-taps.png`.
+
+## Part K: bridges, first part: the Bridge tool by two taps (§6.7)
+
+### Steps
+
+1. **`WaitsForSecondTap`** includes `DDSP_BUILD_BRIDGE`.
+2. **`MobileBuildOnRelease`**: a bridge selection of one tile (a tap) no longer goes straight to the bridge list, which failed for one tile ("no bridge here"). It stays pending with "Bridge: Tap the other end of the bridge" (`STR_MOBILE_BUILD_STATUS_BRIDGE_OTHER_END`).
+3. **The second tap** uses the round 8 rule:
+   - straight from the first end: it becomes the other end, and the lifted finger opens the bridge list for that span;
+   - not straight: the first end moves.
+
+### Findings
+
+- This was the user's "bridges aren't buildable" (backlog, 6 Dec). With "drag moves the map" on, a bridge could only be started by dragging, and a drag panned instead.
+
+### Tips
+
+- Screenshot: `screenshots/round9/L-bridge-tool-two-taps.png` (first tap; second tap with the 9-tile bridge list).
