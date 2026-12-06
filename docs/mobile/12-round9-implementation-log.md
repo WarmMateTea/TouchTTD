@@ -23,7 +23,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 4 | Rounded corners and capsules (b), open shell items (§8) | Built (part H) |
 | 5 | Build sheet v2 (§4) | Built (part I) |
 | 6 | Track piece cycling (§5) | Built (part J); the long-press menu is a later step |
-| 7 | Bridges while laying track (§6) | Bridge tool by two taps (part K); bridges offered on track lines next |
+| 7 | Bridges while laying track (§6) | Bridge tool by two taps (K); bridges offered over water, built and undone with the line (L); chips, picker per span, optional crossings and red spans not yet |
 | 8 | Queue while paused (§7) | Not started |
 | 9 | Frosted prototype (c)+(d) | Not started |
 | 10 | Rest of §8 | Not started |
@@ -279,3 +279,37 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Screenshot: `screenshots/round9/L-bridge-tool-two-taps.png` (first tap; second tap with the 9-tile bridge list).
+
+## Part L: bridges offered over water when laying track (§6)
+
+### Steps
+
+1. **New setting** `gui.mobile_offer_bridges` ("Offer bridges when laying track"), on by default. It is in Settings › Phone and next to the other mobile settings in the desktop tree.
+2. **`AddOfferedBridges(sel)`** (`mobile_build.cpp`), called from `SnapshotSelection`, so it applies to both the live estimate and the pending selection:
+   - **Which lines:** a straight track line along X or Y (`HT_LINE`, `HT_DIR_X`/`HT_DIR_Y`), built rather than removed.
+   - **The split:** each stretch of water tiles (`IsWaterTile`: sea, river or canal) gets a bridge from the land tile before it to the land tile after it. The line's other tiles become plain parts.
+   - The result is stored as `sel.line_parts` (`MobileLinePart`: from, to, bridge, bridge type).
+   - When a stretch has no land after it, or no bridge is long enough, no bridge is offered, and the plain line shows the game's own error.
+3. **`PickOfferedBridge(length, railtype)`:** the cheapest available bridge (`BridgeSpec::price`) whose speed is not below the rail type's limit. If the rail type has no limit, it compares against the fastest buildable engine with power on it. If no bridge is fast enough, it picks the fastest.
+4. **`ReplaySelection`:** a selection with line parts calls `PostMobileRailLine(parts, track, remove)` (`rail_gui.cpp`, next to `PostRailTunnel`).
+   - Build: `BuildRailLong` for each plain part and `BuildBridge` for each bridge.
+   - Remove (Undo): `RemoveRailLong` and `LandscapeClear` of each bridge head.
+   - Estimate, Build and Undo all go through it, so **Build lays track and bridges in one go, and Undo removes all of it**. The capture sums the costs.
+5. **Status:** "Track: 4 tiles + 1 bridge (3 tiles) · £1,194", then "Bridges picked for you" (`STR_MOBILE_BUILD_STATUS_TRACK_BRIDGES`).
+
+### Not yet (§6)
+
+- The chips on the map and the per-span bridge picker with "No bridge here".
+- Optional crossings: roads, rails and valleys, which get a "tap to bridge instead" chip.
+- Red spans for "too long" or "something in the way".
+- Remembering the player's last pick per rail type.
+- Road lines.
+- The second status line is cut off when the first line wraps.
+
+### Tips
+
+- Headless test:
+  1. Build → Water → Canal, then click (2042,692) and (2270,564) to make a 5-tile canal; Build.
+  2. The category button → Railway → Track, then click (1972,534) and (2314,726).
+  3. Build, then Undo.
+- Screenshot: `screenshots/round9/L-track-bridge-offered-build-undo.png`.

@@ -919,6 +919,7 @@ STR_MOBILE_TOWN_SORT_RATING_ASC                                 :Worst rating fi
 STR_MOBILE_BUILD_HINT_PICK_TOOL                                 :Pick a tool
 STR_MOBILE_BUILD_STATUS_TOOL                                    :{STRING}: {RAW_STRING}
 STR_MOBILE_BUILD_STATUS_TAP_OTHER_END                           :{RAW_STRING}. Tap the other end
+STR_MOBILE_BUILD_STATUS_TRACK_BRIDGES                           :{NUM} tile{P "" s} + {NUM} bridge{P "" s} ({NUM} tiles) · {RAW_STRING}{}Bridges picked for you
 STR_MOBILE_BUILD_STATUS_BRIDGE_OTHER_END                         :Tap the other end of the bridge
 STR_MOBILE_BUILD_STATUS_TRACK_PIECE                             :1 piece · {CURRENCY_LONG}{}{NUM} of {NUM} · tap again for the next
 STR_MOBILE_BUILD_HINT_TRACK                                     :Drag to lay track
@@ -2945,6 +2946,8 @@ STR_CONFIG_SETTING_MOBILE_BUILD_PICKER_HELPTEXT                 :When off, the B
 STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS                       :Mobile layout: dragging in build mode moves the map: {STRING2}
 STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS_HELPTEXT              :When on, dragging one finger with a construction tool moves the map. Tap where the construction starts, then tap the other end, or drag a handle to stretch it. When off, dragging lays the track or area at once
 STR_CONFIG_SETTING_MOBILE_TAP_CLOSES_PANELS                     :Mobile layout: tap the map to close panels: {STRING2}
+STR_CONFIG_SETTING_MOBILE_OFFER_BRIDGES                         :Mobile layout: offer bridges when laying track: {STRING2}
+STR_CONFIG_SETTING_MOBILE_OFFER_BRIDGES_HELPTEXT                :When on, a straight line of track laid across water gets a bridge over it: the cheapest one that isn't slower than the track. When off, bridges are only built with the Bridge tool
 STR_CONFIG_SETTING_MOBILE_TAP_CLOSES_PANELS_HELPTEXT            :When on, a tap on the map that does nothing else closes the open panel, such as a hub sheet or a station window: one level per tap. Never while a construction tool is in use
 STR_CONFIG_SETTING_MOBILE_ALL_SIGNALS                           :Mobile layout: show all signal types: {STRING2}
 STR_CONFIG_SETTING_MOBILE_ALL_SIGNALS_HELPTEXT                  :When on, the signal toolbar of the mobile layout offers block, entry, exit and combo signals as well as path signals. When off, path signals only
