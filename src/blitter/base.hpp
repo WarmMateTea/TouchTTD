@@ -128,6 +128,28 @@ public:
 	 */
 	virtual void SetPaletteEntry([[maybe_unused]] uint8_t index, [[maybe_unused]] Colour colour) {}
 
+	/**
+	 * Blur a rectangle of the screen in place and tint it (Frosted Glass): only blitters with true colour do.
+	 * @param video The destination pointer (video-buffer).
+	 * @param width The width of the rectangle.
+	 * @param height The height of the rectangle.
+	 * @param tint The tint, blended over the blurred pixels by its alpha.
+	 * @param out If not \c nullptr, the result is also copied here (32 bpp, \a width per row).
+	 * @return \c true when it was blurred.
+	 */
+	virtual bool BlurRect([[maybe_unused]] void *video, [[maybe_unused]] int width, [[maybe_unused]] int height, [[maybe_unused]] Colour tint, [[maybe_unused]] uint32_t *out) { return false; }
+
+	/**
+	 * Write true-colour pixels to the screen (a cached Frosted Glass panel): only blitters with true colour do.
+	 * @param video The destination pointer (video-buffer).
+	 * @param src The pixels.
+	 * @param width The width of the rectangle.
+	 * @param height The height of the rectangle.
+	 * @param src_pitch Pixels per row of \a src.
+	 * @return \c true when written.
+	 */
+	virtual bool WriteRGBA([[maybe_unused]] void *video, [[maybe_unused]] const uint32_t *src, [[maybe_unused]] int width, [[maybe_unused]] int height, [[maybe_unused]] int src_pitch) { return false; }
+
 	virtual void DrawRectRGBA(void *video, int width, int height, Colour colour)
 	{
 		if (colour.a < 128) return;

@@ -25,7 +25,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 6 | Track piece cycling (§5) | Built (part J); the long-press menu is a later step |
 | 7 | Bridges while laying track (§6) | Bridge tool by two taps (K); bridges offered over water, built and undone with the line (L); chips, picker per span, optional crossings and red spans not yet |
 | 8 | Queue while paused (§7) | Built (part M): queue, Queue button, status tap resumes, pill count, run on resume with a banner; map outlines, queue sheet, save prompt not yet |
-| 9 | Frosted prototype (c)+(d) | Not started |
+| 9 | Frosted prototype (c)+(d) | Built (part P): blur + tint + cache on every Glass panel; headless numbers, phone number to take |
 | 10 | Rest of §8 | Not started |
 | + | Tree toggle button (user, above) | Built (part N) |
 
@@ -384,3 +384,47 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 - **Finding:** the minimap button seemed to be missing in the phone screenshots. The game is immersive, so the button sits in the strip that the privacy crop of `shot.sh` cuts off; an uncropped check (deleted afterwards) showed it in place.
 - **Small issue:** while paused, a single track piece's status shows the paused message instead of "n of 6". The paused text takes priority. Backlog.
 - Screenshots: `screenshots/round9/PHONE-night-build-sheet-v2.png`, `PHONE-night-queue-while-paused.png`, `PHONE-night-track-piece-2-of-6.png`.
+
+## Part P: the Frosted Glass prototype (§4.3 d, e)
+
+**Not pushed:** the user asked to keep work local for now (6 Dec). Commits from here on stay on the local branch.
+
+### Steps
+
+1. **`Blitter::BlurRect(video, w, h, tint, out)`** (new; base: not supported), with the 32 bpp implementation in `Blitter_32bppBase`:
+   - downsample 4× (block averages, one plane per channel);
+   - two separable 3-wide box passes;
+   - bilinear upsample. Each small row is widened once and shared by the output rows between it and the next, and the tint (#121820 at 62 %) is blended in as each pixel is written, so the panel needs no second fill.
+   - `out` receives a copy of the result for the cache.
+   
+   `Blitter_32bppAnim` clears the animation buffer under it, so palette animation can't repaint it.
+2. **`Blitter::WriteRGBA(video, src, w, h, src_pitch)`** (new): writes cached pixels. The animated blitter clears the animation buffer under them too.
+3. **`DrawFrostedPanel(r, radius, tint)`** (`mobile_skin.cpp`) runs for the outermost translucent panel of a window in Glass on a 32 bpp screen (`MobileSkinDrawFrame`), instead of the alpha fill. The outline is still drawn on top.
+   - **Cache:** up to 8 panels, keyed by screen rectangle. Each records the main viewport's position and zoom, and when it was made. The screen position comes from where the paint writes in the screen buffer, so it works inside nested clips.
+   - **Same map, cache still valid:** copy the painted part from the cache. If the cache is older than 100 ms, flag it; `_frosted_refresh` (a 100 ms timer) marks flagged panels dirty, and they blur again on the next paint. While the map only animates, the blur refreshes at most every 100 ms (§4.3 e).
+   - **A whole-panel paint:** blur and fill the cache.
+   - **A partial paint without a usable cache:** blur that part, and mark the whole panel dirty to fill the cache next frame. A blur never reads pixels outside the rectangle it was given (they may already be blurred), so a partial blur has clamped edges for one frame.
+   - **Corners:** the pixels outside the rounded corners are saved before and restored after, so the map stays sharp there.
+4. **Console `mobile_frosted_stats`:** blurs (count, average and worst ms, size) and cache draws since the last call.
+
+### Numbers
+
+- **Headless**, portrait 1222×2714, World sheet open, 10 s of the game running:
+  - 618 blurs, 54 kpixels on average, 1.8 ms average;
+  - 615 cache draws, 0.1 ms each.
+  
+  The desktop build here is **unoptimised** (`CMAKE_BUILD_TYPE` empty, -O0).
+- **Optimised** (`tools/mobile/frosted_blur_bench.cpp` with the same kernel, g++ -O2, this server's EPYC):
+  - a 1200×45 panel takes 0.37 ms;
+  - a whole portrait half-sheet (1200×1300) takes 7.9 ms: downsample 1.7, box 1.4, upsample 4.7.
+- **Estimate while only vehicles move:** about 62 blurs a second of about 0.35 ms each, plus cheap cache draws. That is roughly 22 ms per second, about 0.7 ms per frame at 30 fps, within the design's 2 ms.
+- **While the map scrolls** (pan or zoom), every panel blurs every frame: about 8 ms for a half-sheet on this CPU, more on the phone. **Over the target.** Options for the designer:
+  - show the plain tint while the map moves, then blur once it stops;
+  - blur at a lower resolution while it moves;
+  - or move the blur to the GPU, which isn't available: the SDL default video driver has no OpenGL path on Android here.
+- **The phone number is still to take**, as an install on the phone with `mobile_frosted_stats`. Not done while the work stays local.
+
+### Tips
+
+- Headless: `setting mobile_skin 3`, open a sheet, `mobile_frosted_stats` twice (the first call resets the counters).
+- Screenshot: `screenshots/round9/P-glass-frosted-prototype.png`. The town under the list is blurred, not just darkened.

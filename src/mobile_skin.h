@@ -158,6 +158,7 @@ bool MobileSkinFloatingShell();
 bool MobileSkinDrawHandleKnob(int cx, int cy);
 void MobileSkinPrintTokens();
 void MobileSkinRestorePalette();
+void MobileSkinPrintFrostedStats();
 int MobileSkinShellGap();
 bool MobileSkinDrawMonoIcon(std::string_view id, const Rect &r, int size, bool selected, bool disabled);
 void DrawMobileTotalRow(const Rect &r);

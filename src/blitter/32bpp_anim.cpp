@@ -376,6 +376,31 @@ void Blitter_32bppAnim::DrawRect(void *video, int width, int height, PixelColour
 	} while (--height);
 }
 
+bool Blitter_32bppAnim::WriteRGBA(void *video, const uint32_t *src, int width, int height, int src_pitch)
+{
+	if (!Blitter_32bppOptimized::WriteRGBA(video, src, width, height, src_pitch)) return false;
+	if (_screen_disable_anim) return true;
+	uint16_t *anim_line = this->ScreenToAnimationBuffer(video);
+	for (int y = 0; y < height; y++) {
+		std::fill_n(anim_line, width, 0);
+		anim_line += this->anim_buf_pitch;
+	}
+	return true;
+}
+
+bool Blitter_32bppAnim::BlurRect(void *video, int width, int height, Colour tint, uint32_t *out)
+{
+	if (!Blitter_32bppOptimized::BlurRect(video, width, height, tint, out)) return false;
+	if (_screen_disable_anim) return true;
+	/* The blurred pixels aren't palette colours: palette animation must not repaint them. */
+	uint16_t *anim_line = this->ScreenToAnimationBuffer(video);
+	for (int y = 0; y < height; y++) {
+		std::fill_n(anim_line, width, 0);
+		anim_line += this->anim_buf_pitch;
+	}
+	return true;
+}
+
 void Blitter_32bppAnim::DrawRectRGBA(void *video, int width, int height, Colour colour)
 {
 	if (_screen_disable_anim) {
