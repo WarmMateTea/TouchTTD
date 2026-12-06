@@ -2037,6 +2037,10 @@ static std::string GetMobileBuildStatusText(TextColour &colour)
 			return GetString(STR_MOBILE_BUILD_STATUS_LIFT);
 
 		case MobileBuildState::Pending:
+			/* Paused, a single piece still says which one it is; Queue adds it (round 9 design, 5 and 7). */
+			if (_mb.estimate.queueable && IsSingleTrackPiece(_mb.sel)) {
+				return GetString(STR_MOBILE_BUILD_STATUS_TRACK_PIECE_QUEUE, GetTrackPieceIndex(_mb.sel) + 1, std::size(TRACK_PIECE_CYCLE));
+			}
 			if (_mb.estimate.failed) {
 				colour = TextColour::Red;
 				return GetString(STR_MOBILE_BUILD_STATUS_ERROR, CapitaliseError(_mb.estimate.error));
