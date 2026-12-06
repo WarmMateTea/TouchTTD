@@ -164,7 +164,10 @@ static bool IsDefaultFont(const FontCacheSubSetting &setting)
 uint GetFontCacheFontSize(FontSize fs)
 {
 	const FontCacheSubSetting &setting = *GetFontCacheSubSetting(fs);
-	return IsDefaultFont(setting) && setting.size == 0 ? FontCache::GetDefaultFontHeight(fs) : setting.size;
+	if (!IsDefaultFont(setting) || setting.size != 0) return setting.size;
+	/* A mobile skin's TrueType font: 2 px larger at 1x, so its cap height matches the sprite font's (round 9 design, 3.1). */
+	if (!GetMobileSkinFont(fs).empty()) return FontCache::GetDefaultFontHeight(fs) + 2;
+	return FontCache::GetDefaultFontHeight(fs);
 }
 
 #if defined(WITH_FREETYPE) || defined(_WIN32) || defined(WITH_COCOA)

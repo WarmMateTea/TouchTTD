@@ -18,7 +18,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | # | Item | State |
 |---|---|---|
 | 1 | Exact colours (a) for every skin (§1) | Built (part A) |
-| 2 | Every-skin fixes (§3) | One-line pill, pointer, footer strip (B); rows without "i" (C); title row and sheet heights (D); type sizes and the search row next |
+| 2 | Every-skin fixes (§3) | One-line pill, pointer, footer strip (B); rows without "i" (C); title row and sheet heights (D); type sizes (E); the search row next |
 | 3 | Skin fixes: Classic, Classic dark (replaces Slate), Flat rework, Night (§2) | Not started |
 | 4 | Rounded corners and capsules (b), open shell items (§8) | Not started |
 | 5 | Build sheet v2 (§4) | Not started |
@@ -119,3 +119,21 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Screenshot: `screenshots/round9/P-grabber-and-short-sheet.png`.
+
+## Part E: type sizes (§3.1)
+
+### Steps
+
+1. **Labels in the normal font:**
+   - the labelled tool cells (`NWidgetLeaf::Draw`, `widget.cpp`);
+   - `DrawMobileIconButton` (default `FontSize::Normal`): the dock, the More grid, the category flyout;
+   - the More button, and More showing a picked tool.
+2. **Cells fit their labels:**
+   - `FitMobileToolLabel(w, widget, size)` (`mobile_gui.cpp`) widens a tool to its label plus 8. It is called from the rail, road and generic toolbars' `UpdateWidgetSize`.
+   - The dock's hub buttons take the widest hub label plus 8.
+   - The minimum tool cell is 52×56 (was 46×56).
+3. **TrueType sizes:** `GetFontCacheFontSize` (`fontcache.cpp`) gives a skin's TrueType font its default height **+2 px at 1×**: normal 12, small 8 (were 10 and 6). This applies only when the player hasn't set a font or size. The design asked for the sizes we chose: **+2 for both**.
+
+### Tips
+
+- Screenshot: `screenshots/round9/L-labels-normal-font-classic-night.png`. In landscape Classic, the rail is now 44 wide because of "Vehicles".

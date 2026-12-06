@@ -403,14 +403,14 @@ void DrawMobileIconButton(const Rect &r, SpriteID sprite, StringID label, bool l
 void DrawMobileMoreButton(const Rect &r)
 {
 	if (IsMobileSkinned() && GetMobileSkin().mono_icons && HasMobileIcon("more")) {
-		DrawMobileIconButton(r, SPR_EMPTY, STR_MOBILE_TOOL_MORE, false, false, FontSize::Small, "more");
+		DrawMobileIconButton(r, SPR_EMPTY, STR_MOBILE_TOOL_MORE, false, false, FontSize::Normal, "more");
 		return;
 	}
 	int dots = GetCharacterHeight(FontSize::Normal);
-	int text_height = GetCharacterHeight(FontSize::Small);
+	int text_height = GetCharacterHeight(FontSize::Normal);
 	int top = CentreBounds(r.top, r.bottom, dots + text_height);
 	DrawString(r.left, r.right, top, STR_MOBILE_RAIL_MORE, TextColour::White, AlignmentH::Centre);
-	DrawString(r.left, r.right, top + dots, STR_MOBILE_TOOL_MORE, TextColour::White, AlignmentH::Centre, false, FontSize::Small);
+	DrawString(r.left, r.right, top + dots, STR_MOBILE_TOOL_MORE, TextColour::White, AlignmentH::Centre, false, FontSize::Normal);
 }
 
 static void CloseMobileFlyouts()
@@ -1583,6 +1583,20 @@ StringID GetMobileToolLabel(const Window *w, WidgetID widget)
 	}
 }
 
+/**
+ * Widen a labelled construction tool so its label fits in the normal font (round 9 design, 3.1).
+ * @param w The toolbar.
+ * @param widget The widget being sized.
+ * @param size Its size, widened when needed.
+ */
+void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size)
+{
+	if (!IsMobileLayout()) return;
+	StringID label = GetMobileToolLabel(w, widget);
+	if (label == STR_NULL) return;
+	size.width = std::max<uint>(size.width, GetStringBoundingBox(label).width + ScaleGUITrad(8));
+}
+
 /* --- Type chip of the construction toolbars --- */
 
 static constexpr int MOBILE_TYPE_CHIP_ELSE = -2; ///< Value of the type chip's last row, "Something else...".
@@ -1938,6 +1952,14 @@ struct MobileDockWindow : Window {
 			case WID_MD_GAP_LEFT: size = {static_cast<uint>(gaps.left), 0}; break;
 			case WID_MD_GAP_TOP: size = {0, static_cast<uint>(gaps.top)}; break;
 			case WID_MD_GAP_BOTTOM: size = {0, static_cast<uint>(gaps.bottom)}; break;
+			/* Hub labels in the normal font: the rail is as wide as the widest (round 9 design, 3.1). */
+			case WID_MD_COMPANY: case WID_MD_WORLD: case WID_MD_VEHICLES: case WID_MD_BUILD: case WID_MD_MENU: {
+				static const StringID labels[] = {STR_MOBILE_DOCK_COMPANY, STR_MOBILE_DOCK_WORLD, STR_MOBILE_DOCK_VEHICLES, STR_MOBILE_DOCK_BUILD, STR_MOBILE_DOCK_MENU};
+				uint width = 0;
+				for (StringID label : labels) width = std::max(width, GetStringBoundingBox(label).width);
+				size.width = std::max<uint>(size.width, width + ScaleGUITrad(8));
+				break;
+			}
 			default: break;
 		}
 	}
@@ -2007,7 +2029,7 @@ struct MobileDockWindow : Window {
 			case WID_MD_VEHICLES: mono = dock_icons[3]; break;
 			default: mono = dock_icons[4]; break;
 		}
-		DrawMobileIconButton(r, sprite, label, this->IsWidgetLowered(widget), this->IsWidgetDisabled(widget), this->landscape ? FontSize::Small : FontSize::Normal, mono);
+		DrawMobileIconButton(r, sprite, label, this->IsWidgetLowered(widget), this->IsWidgetDisabled(widget), FontSize::Normal, mono);
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override

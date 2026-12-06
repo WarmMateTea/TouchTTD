@@ -642,6 +642,7 @@ struct BuildRailToolbarWindow : Window {
 	{
 		/* The mobile toolbar reaches the bottom edge of the screen; this spacer fills the inset there. */
 		if (widget == WID_RAT_GAP_BOTTOM) size = {0, static_cast<uint>(GetMobileEdgeGaps().bottom)};
+		FitMobileToolLabel(this, widget, size);
 	}
 
 	/** Show the hint of the selected tool in the status line. */
@@ -832,7 +833,7 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_MORE: {
 				/* The tool chosen from the flyout with its name, or "..." and "More" while none is. */
 				if (this->IsWidgetLowered(widget)) {
-					DrawMobileIconButton(r, this->GetToolSprite(this->last_user_action), GetMobileToolLabel(this, this->last_user_action), true, false, FontSize::Small);
+					DrawMobileIconButton(r, this->GetToolSprite(this->last_user_action), GetMobileToolLabel(this, this->last_user_action), true, false, FontSize::Normal);
 				} else {
 					DrawMobileMoreButton(r);
 				}
@@ -1315,7 +1316,7 @@ static WindowDesc _build_rail_desc(
 
 
 /** One tool button of the mobile rail toolbar. */
-#define MOBILE_RAIL_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(46, 56), SetSpriteTip(sprite, tip)
+#define MOBILE_RAIL_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(52, 56), SetSpriteTip(sprite, tip)
 
 /** The tools of the rail toolbar that the mobile layout keeps in its More flyout; never shown in the toolbar itself. */
 #define MOBILE_RAIL_HIDDEN_TOOLS \

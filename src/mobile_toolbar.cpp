@@ -32,6 +32,7 @@ void MobileToolbarWindow::UpdateWidgetSize(WidgetID widget, Dimension &size, [[m
 {
 	/* The toolbar reaches the bottom edge of the screen; this spacer fills the inset there. */
 	if (widget == WID_MTB_GAP_BOTTOM) size = {0, static_cast<uint>(GetMobileEdgeGaps().bottom)};
+	FitMobileToolLabel(this, widget, size);
 }
 
 Point MobileToolbarWindow::OnInitialPosition([[maybe_unused]] int16_t sm_width, int16_t sm_height, [[maybe_unused]] int window_number)

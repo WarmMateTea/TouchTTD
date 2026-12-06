@@ -562,6 +562,7 @@ struct BuildRoadToolbarWindow : Window {
 	{
 		/* The mobile toolbar reaches the bottom edge of the screen; this spacer fills the inset there. */
 		if (widget == WID_ROT_GAP_BOTTOM) size = {0, static_cast<uint>(GetMobileEdgeGaps().bottom)};
+		FitMobileToolLabel(this, widget, size);
 	}
 
 	/** Show the hint of the selected tool in the status line. */
@@ -698,7 +699,7 @@ struct BuildRoadToolbarWindow : Window {
 			case WID_ROT_MORE: {
 				/* The tool chosen from the flyout with its name, or "..." and "More" while none is. */
 				if (this->IsWidgetLowered(widget)) {
-					DrawMobileIconButton(r, this->GetToolSprite(this->last_started_action), GetMobileToolLabel(this, this->last_started_action), true, false, FontSize::Small);
+					DrawMobileIconButton(r, this->GetToolSprite(this->last_started_action), GetMobileToolLabel(this, this->last_started_action), true, false, FontSize::Normal);
 				} else {
 					DrawMobileMoreButton(r);
 				}
@@ -1393,7 +1394,7 @@ struct BuildRoadToolbarWindow : Window {
 };
 
 /** One tool button of the mobile road toolbar. */
-#define MOBILE_ROAD_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(46, 56), SetSpriteTip(sprite, tip)
+#define MOBILE_ROAD_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(52, 56), SetSpriteTip(sprite, tip)
 
 /** The tools that the mobile layout keeps in its More flyout; never shown in the toolbar itself. */
 #define MOBILE_ROAD_HIDDEN_TOOLS \
