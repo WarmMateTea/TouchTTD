@@ -353,3 +353,12 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
   - There was no backtrace, and OpenTTD's crash handler writes no crash file on Android.
 - **Step:** `AndroidLogBacktrace()` (`os/android/android_bridge.cpp`, `_Unwind_Backtrace` + `dladdr`), called from `FatalErrorI` (`openttd.cpp`). It logs the stack as `libmain.so+0xOFFSET` lines under the tag TouchTTD.
 - **Tip:** to decode the lines, use `llvm-addr2line -f -C -e libmain.so 0xOFFSET...` from the NDK (`/opt/android-sdk/ndk/<ver>/toolchains/llvm/prebuilt/linux-x86_64/bin/`). The `libmain.so` must come from the same build: `build-android/arm64-v8a/libmain.so` is unstripped with debug info, so copy it aside before the next build.
+- **Found and fixed (6 Dec, 03:07 crash, backtrace decoded with `llvm-addr2line`):**
+  - **The chain:** the economy year-end timer (`company_cmd.cpp:851`) calls `ShowCompanyFinances` (setting `gui.show_finances`). The rest runs inside the game loop:
+    1. `MobileShowFinancesInHub` → `ToggleMobileHub` → `CloseConstructionToolbars` → `SetObjectToPlace` → `MobileBuildOnPlacementReset`.
+    2. `SetMobileBuildDirty` → `InvalidateWindowClassesData(BuildToolbar, 0, true)` → `BuildRailToolbarWindow::OnInvalidateData` → `ValParamRailType` → `HasRailTypeAvail(_current_company)`.
+    3. During the game loop `_current_company` is `OWNER_NONE`, so `Company::Get` fails the pool assertion.
+  - **Why it looked random:** it needs a selection pending or frozen when the year turns. With nothing pending, `MobileBuildOnPlacementReset` returns early.
+  - **Fix:** `SetMobileBuildDirty` queues the invalidation (`gui_scope = false`). The toolbar then updates in GUI scope on the next frame.
+  - **Repro headless:** Build → Railway → Track → tap a tile → fast-forward about 75 s. Before the fix: `Assertion index < first_unused` in `Pool<Company>`. After: two year ends pass with no assertion.
+- **Finding:** never call `InvalidateWindowData(..., true)` from code that game logic can reach (timers, commands, news). Window code assumes `_current_company` is the local company. Upstream's game-side calls pass `gui_scope = false` for that reason.
