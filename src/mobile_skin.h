@@ -124,6 +124,7 @@ struct MobileSkinSurfaceScope {
 };
 
 extern bool _mobile_skin_viewport;
+extern bool _mobile_skin_ghost_buttons; ///< Plain button frames draw nothing while set (the floating dock).
 
 const MobileSkinDesc &GetMobileSkin();
 void MobileSkinRemapText(uint8_t &palette_index, TextColour colour);

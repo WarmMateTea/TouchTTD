@@ -661,8 +661,29 @@ struct MobileStatusWindow : Window {
 
 		Dimension date = GetStringBoundingBox(GetString(STR_JUST_DATE_LONG, GetParamMaxValue(TimerGameCalendar::DateAtStartOfYear(CalendarTime::MAX_YEAR).base())));
 		Dimension money = GetStringBoundingBox(GetString(STR_JUST_CURRENCY_LONG, GetParamMaxDigits(10)));
+		if (MobileSkinFloatingShell()) {
+			/* Glass and Night: date and money side by side on one line (round 8 design, 4.1). */
+			size.width = std::max<uint>(size.width, date.width + ScaleGUITrad(7) + money.width + ScaleGUITrad(7) + ScaleGUITrad(11));
+			return;
+		}
 		size.width = std::max<uint>(size.width, std::max(date.width, money.width) + ScaleGUITrad(7) * 2);
 		size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal) * 2 + padding.height);
+	}
+
+	/**
+	 * The money line: the company's cash, or why there is none to show.
+	 * @param[out] colour Its colour.
+	 * @return The text.
+	 */
+	static std::string GetMoneyText(ExtendedTextColour &colour)
+	{
+		colour = TextColour::White;
+		if (_local_company == COMPANY_SPECTATOR) return GetString(STR_STATUSBAR_SPECTATOR);
+		if (_settings_game.difficulty.infinite_money) return GetString(STR_STATUSBAR_INFINITE_MONEY);
+		const Company *c = Company::GetIfValid(_local_company);
+		if (c == nullptr) return {};
+		colour = c->money < 0 ? MobileSkinTextColour(MobileSkinText::Negative, TextColour::Red) : MobileSkinTextColour(MobileSkinText::Money, TextColour::Yellow);
+		return GetString(STR_JUST_CURRENCY_LONG, c->money);
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
@@ -671,6 +692,22 @@ struct MobileStatusWindow : Window {
 
 		Rect tr = r.Shrink(ScaleGUITrad(7), 0);
 		int line_height = GetCharacterHeight(FontSize::Normal);
+		if (MobileSkinFloatingShell()) {
+			/* One line: the date in text.secondary, then the money (round 8 design, 4.1). */
+			int y = CentreBounds(r.top, r.bottom, line_height);
+			bool rtl = _current_text_dir == TD_RTL;
+			std::string date = _pause_mode.Any() ? GetString(STR_MOBILE_STATUS_PAUSED) : GetString(STR_JUST_DATE_LONG, TimerGameCalendar::date);
+			ExtendedTextColour date_colour = _pause_mode.Any() ? ExtendedTextColour{TextColour::Yellow} : MobileSkinTextColour(MobileSkinText::Secondary, TextColour::White);
+			int end = DrawString(tr.left, tr.right, y, date, date_colour); // The far end of the date: its right edge, or its left one right to left.
+			ExtendedTextColour money_colour{TextColour::White};
+			std::string money = GetMoneyText(money_colour);
+			if (rtl) {
+				DrawString(tr.left, end - ScaleGUITrad(7), y, money, money_colour);
+			} else {
+				DrawString(end + ScaleGUITrad(7), tr.right, y, money, money_colour);
+			}
+			return;
+		}
 		int top = CentreBounds(r.top, r.bottom, line_height * 2);
 		/* While paused the date reads "Paused", so a game left paused (e.g. by leaving the app) is obvious. */
 		if (_pause_mode.Any()) {
@@ -1827,6 +1864,13 @@ struct MobileDockWindow : Window {
 		this->InitNested(0);
 		this->flags.Reset(WindowFlag::WhiteBorder);
 		this->UpdateButtonStates();
+	}
+
+	void OnPaint() override
+	{
+		/* Glass and Night: the hub buttons are icon and label only; the active hub and Build keep their fill. */
+		AutoRestoreBackup ghost(_mobile_skin_ghost_buttons, MobileSkinFloatingShell());
+		this->DrawWidgets();
 	}
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
