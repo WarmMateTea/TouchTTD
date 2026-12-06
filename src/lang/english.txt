@@ -919,6 +919,7 @@ STR_MOBILE_TOWN_SORT_RATING_ASC                                 :Worst rating fi
 STR_MOBILE_BUILD_HINT_PICK_TOOL                                 :Pick a tool
 STR_MOBILE_BUILD_STATUS_TOOL                                    :{STRING}: {RAW_STRING}
 STR_MOBILE_BUILD_STATUS_TAP_OTHER_END                           :{RAW_STRING}. Tap the other end
+STR_MOBILE_BUILD_STATUS_TRACK_PIECE                             :1 piece · {CURRENCY_LONG}{}{NUM} of {NUM} · tap again for the next
 STR_MOBILE_BUILD_HINT_TRACK                                     :Drag to lay track
 STR_MOBILE_BUILD_HINT_TAP_STRETCH                               :Tap to start, then tap the other end
 STR_MOBILE_BUILD_HINT_REMOVE_TRACK                              :Drag to remove track
