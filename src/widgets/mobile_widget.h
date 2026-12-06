@@ -76,6 +76,7 @@ enum MobileMenuWidgets : WidgetID {
 	WID_MM_ABOUT,        ///< About OpenTTD.
 	WID_MM_QUIT,         ///< Quit to the main menu.
 	WID_MM_QUIT_GAME,    ///< Quit the game.
+	WID_MM_SEPARATOR,    ///< The line above Exit and Quit.
 };
 
 /** Widgets of the #MobileHubTabsWindow class. */
