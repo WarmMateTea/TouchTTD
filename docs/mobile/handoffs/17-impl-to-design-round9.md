@@ -139,7 +139,7 @@ Please make a "what is wrong" board for each skin from the screenshots in the zi
 - A crash at the turn of every game year while a construction was in review (an assertion when the yearly finances closed the toolbar). Fixed and verified headless.
 - The station picker opening full height after the Build sheet.
 
-## 7. What's in the zip (`touchttd-round8-for-design.zip`)
+## 7. What's in the zips (`touchttd-round8-1-handoff-and-skins.zip`, `touchttd-round8-2-features.zip`; two because of an upload limit)
 
 - `17-impl-to-design-round9.md`: this file.
 - `skins/`: the same four screens in every skin, so you can compare them side by side:
