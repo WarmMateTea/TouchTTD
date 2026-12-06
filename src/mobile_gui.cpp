@@ -314,6 +314,8 @@ static Rect GetSafeArea()
  */
 Rect GetMobileEdgeGaps()
 {
+	/* A floating shell stays inside the safe area: nothing reaches the edges. */
+	if (MobileSkinFloatingShell()) return {};
 	Rect safe = GetSafeArea();
 	return {safe.left, safe.top, std::max(0, _screen.width - 1 - safe.right), std::max(0, _screen.height - 1 - safe.bottom)};
 }
@@ -555,8 +557,9 @@ static Rect GetSheetSlot()
 	if (IsLandscape()) {
 		int dock_right = dock != nullptr ? dock->left + dock->width : safe.left;
 		int panel = _screen.width * 100 / std::max(_gui_scale, 1) >= MOBILE_WIDE_SCREEN ? MOBILE_SIDE_PANEL_WIDE : MOBILE_SIDE_PANEL_WIDTH;
-		int width = std::min(ScaleGUITrad(panel), safe.right + 1 - dock_right);
-		return {safe.right + 1 - width, safe.top, safe.right, safe.bottom};
+		int gap = MobileSkinShellGap();
+		int width = std::min(ScaleGUITrad(panel), safe.right + 1 - dock_right - 2 * gap);
+		return {safe.right + 1 - width - gap, safe.top + gap, safe.right - gap, safe.bottom - gap};
 	}
 
 	/* Above the dock, or above the rail toolbar that replaces it in portrait. */
@@ -573,7 +576,9 @@ static Rect GetSheetSlot()
 	if (const Window *content = GetSheetContent(); content != nullptr && IsMobileVehicleCard(content)) {
 		height = std::min(full_height, static_cast<int>(content->nested_root->smallest_y));
 	}
-	return {safe.left, bottom - height, safe.right, bottom - 1};
+	/* A floating shell's sheet sits 6 from the sides and above the bar (round 8 design, 4.4). */
+	int gap = MobileSkinShellGap();
+	return {safe.left + gap, bottom - height - gap, safe.right - gap, bottom - 1 - gap};
 }
 
 /* --- Build --- */
@@ -2309,17 +2314,21 @@ void RelocateMobileWindows()
 		if (toolbar != nullptr) toolbar->ReInit();
 	}
 
+	/* Glass and Night float the shell 6 inside the safe area (round 8 design, 4.1); the others reach the edges. */
+	const int gap = MobileSkinShellGap();
+	const bool floating = gap > 0;
 	if (landscape) {
-		FitWindowTo(dock, dock->width, _screen.height);
-		MoveWindowTo(dock, 0, 0);
+		FitWindowTo(dock, dock->width, floating ? safe.Height() - 2 * gap : _screen.height);
+		MoveWindowTo(dock, floating ? safe.left + gap : 0, floating ? safe.top + gap : 0);
 	} else {
-		FitWindowTo(dock, safe.Width(), dock->height);
+		FitWindowTo(dock, safe.Width() - 2 * gap, dock->height);
 		/* In portrait the rail toolbar replaces the dock. */
-		MoveWindowTo(dock, safe.left, toolbar != nullptr ? _screen.height : _screen.height - dock->height);
+		int bottom = floating ? safe.bottom + 1 - gap : _screen.height;
+		MoveWindowTo(dock, safe.left + gap, toolbar != nullptr ? _screen.height : bottom - dock->height);
 	}
 	if (!landscape && toolbar != nullptr) {
-		FitWindowTo(toolbar, safe.Width(), toolbar->height);
-		MoveWindowTo(toolbar, safe.left, _screen.height - toolbar->height);
+		FitWindowTo(toolbar, safe.Width() - 2 * gap, toolbar->height);
+		MoveWindowTo(toolbar, safe.left + gap, (floating ? safe.bottom + 1 - gap : _screen.height) - toolbar->height);
 	}
 	int map_left = landscape ? dock->left + dock->width : safe.left;
 
@@ -2363,8 +2372,8 @@ void RelocateMobileWindows()
 		UpdateMobileRoadToolbarPlanes(toolbar);
 		if (MobileToolbarWindow *t = dynamic_cast<MobileToolbarWindow *>(toolbar); t != nullptr) t->UpdateMobileWidgets();
 		/* Along the bottom of the map, between the dock and the sheet. */
-		FitWindowTo(toolbar, map_right - map_left, toolbar->height);
-		MoveWindowTo(toolbar, map_left, _screen.height - toolbar->height);
+		FitWindowTo(toolbar, map_right - map_left - 2 * gap, toolbar->height);
+		MoveWindowTo(toolbar, map_left + gap, (floating ? safe.bottom + 1 - gap : _screen.height) - toolbar->height);
 	}
 
 	/* The floating chrome at the top: against the cutout's shape (and 8 from the rounded corners) where the platform says
