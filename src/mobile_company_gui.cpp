@@ -52,6 +52,7 @@
 #include "mobile_build.h"
 
 #include "mobile_skin.h"
+#include "mobile_icons.h"
 
 #include "safeguards.h"
 
@@ -242,6 +243,11 @@ struct MobileFinancesWindow : Window {
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
+		if (widget == WID_MFIN_YEAR) {
+			/* The header row: text.secondary, no band (round 8 design, 5). */
+			DrawString(r.left, r.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(FontSize::Normal)), this->GetWidgetString(widget, STR_NULL), MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black), AlignmentH::End);
+			return;
+		}
 		const Company *c = this->GetCompany();
 		if (c == nullptr) return;
 		int line = GetCharacterHeight(FontSize::Normal);
@@ -285,7 +291,14 @@ struct MobileFinancesWindow : Window {
 						bool can_expand = group.items.size() > 1;
 						StringID arrow = !can_expand ? STR_EMPTY : (this->expanded[row.group] ? STR_MOBILE_FINANCES_OPEN : STR_MOBILE_FINANCES_CLOSED);
 						Dimension ad = GetStringBoundingBox(STR_MOBILE_FINANCES_CLOSED);
-						DrawString(names.left, names.right, ty, arrow, TextColour::Black);
+						/* Mono icons in place of the pixel-font arrows (round 9 design, 2.4.5). */
+						bool mono = can_expand && IsMobileSkinned() && GetMobileSkin().mono_icons && HasMobileIcon("next");
+						if (mono) {
+							Rect icon = names.WithWidth(ad.width, rtl).WithY(ty, ty + line - 1);
+							DrawMobileIconCentred(this->expanded[row.group] ? "dropdown" : "next", icon, ScaleGUITrad(12), MobileSkinTextPixelColour(MobileSkinText::Primary));
+						} else {
+							DrawString(names.left, names.right, ty, arrow, TextColour::Black);
+						}
 						Rect name = names.Indent(ad.width + WidgetDimensions::scaled.hsep_normal, rtl);
 						DrawString(name.left, name.right, ty, group.name, TextColour::Black);
 						DrawValue(first.left, first.right, ty, this->GetGroupValue(0, row.group), false);
@@ -446,7 +459,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_finances_widg
 	NWidget(WWT_PANEL, Colours::Grey),
 		NWidget(NWID_HORIZONTAL), SetPadding(4, 4 + MOBILE_TEXT_INSET, 4, 4), SetPIP(0, 4, 0),
 			NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
-			NWidget(WWT_TEXT, Colours::Invalid, WID_MFIN_YEAR), SetMinimalSize(VALUE_COLUMN, 28), SetAlignment({AlignmentH::End, AlignmentV::Middle}), SetTextStyle(TextColour::Black, FontSize::Normal),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MFIN_YEAR), SetMinimalSize(VALUE_COLUMN, 28),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_MFIN_SEL_COMPARE),
 				NWidget(WWT_DROPDOWN, Colours::Grey, WID_MFIN_COMPARE), SetMinimalSize(VALUE_COLUMN, 28), SetToolTip(STR_MOBILE_FINANCES_COMPARE_TOOLTIP),
 			EndContainer(),
