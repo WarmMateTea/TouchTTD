@@ -87,7 +87,7 @@ The user's rule, to build after the design handoff arrives:
 
 Where: `MobileBuildOnViewportClick` (`mobile_build.cpp`) decides presses on the map while a selection is pending. A tap there currently pans (nothing happens). The touch layer (`mobile_touch.cpp`) clicks on lift, so the build code would get the second tap as a press and release without movement. `SetSelectionArea(sel, start, end)` and `TrySelection(sel, true)` rebuild the selection and its estimate.
 
-## Track-laying crash on the phone (round 8, open)
+## Track-laying crash on the phone (round 8: cause found, fix to confirm; see 11-round8 log part M)
 
 The user reports frequent crashes while laying track (a drag or a second tap), on the build with the Build sheet. No `crash*` file is written (see 11-round8 log, part I), so the game's crash handler isn't reached.
 
