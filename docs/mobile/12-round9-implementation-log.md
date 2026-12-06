@@ -387,7 +387,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 ## Part P: the Frosted Glass prototype (§4.3 d, e)
 
-**Not pushed:** the user asked to keep work local for now (6 Dec). Commits from here on stay on the local branch.
+**Note:** "only locally" (6 Dec) meant "not on the phone yet", not "don't push". These commits were pushed together afterwards.
 
 ### Steps
 
@@ -429,7 +429,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 - Headless: `setting mobile_skin 3`, open a sheet, `mobile_frosted_stats` twice (the first call resets the counters).
 - Screenshot: `screenshots/round9/P-glass-frosted-prototype.png`. The town under the list is blurred, not just darkened.
 
-## Part Q: the rest of round 8 §8, first part (local commits)
+## Part Q: the rest of round 8 §8, first part
 
 ### Steps
 
@@ -449,7 +449,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 - Screenshots: `screenshots/round9/L-scroll-thumb-fade.png` (hidden, scrolling, hidden again), `L-industry-rows-without-info.png`.
 
-## Part R: mono symbols and header rows (round 8 §8, second part; local commits)
+## Part R: mono symbols and header rows (round 8 §8, second part)
 
 ### Steps
 
