@@ -330,3 +330,10 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
   - Fix: `MobileBuildSheetWindow::Close` clears `_sheet.full`. Screenshot: `screenshots/round8/P-station-picker-half-after-build-sheet.png`.
 - **Seen:** the "Paused while you were away" banner covers the Build sheet's title bar and its ✕. To fix with item 9 (the pause banner).
 - **Crash watch:** the app's logcat (`--pid`) ran for the whole session, 1366 lines, with no fatal signal or exception. The phone then went offline. The crash is still not reproduced.
+- **The crash, caught in time but not explained (6 Dec, 02:17):**
+  - The user reproduced it while laying track on `781e841a6b`.
+  - The game's own log (`logcat -d --pid=<old pid>`) simply stops: no fatal signal, abort, Java exception or backtrace. The last lines are ordinary flings and a few `BLASTBufferQueue: Failed to acquire a buffer`.
+  - On the next start, `exportCrashLogs` found no `crash*` file, so OpenTTD's crash handler never ran.
+  - Likely causes: a kill from outside (SIGKILL after an ANR, or the low-memory killer), or a native crash that only the system's crash dump records.
+  - Reading the device's crash buffer is outside what this project may read (only the app's own logs). It needs the user's go-ahead, or the user can look themselves.
+- **Tip:** the background reattach loop (`scratchpad/phone/watch.sh`) didn't survive an adb server that hangs on a dead link: it logged 4 lines. What worked was `logcat -d --pid=<old pid>` after reconnecting. The buffer keeps the dead process's lines for a while.
