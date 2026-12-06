@@ -24,7 +24,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 5 | Build sheet v2 (§4) | Built (part I) |
 | 6 | Track piece cycling (§5) | Built (part J); the long-press menu is a later step |
 | 7 | Bridges while laying track (§6) | Bridge tool by two taps (K); bridges offered over water, built and undone with the line (L); chips, picker per span, optional crossings and red spans not yet |
-| 8 | Queue while paused (§7) | Not started |
+| 8 | Queue while paused (§7) | Built (part M): queue, Queue button, status tap resumes, pill count, run on resume with a banner; map outlines, queue sheet, save prompt not yet |
 | 9 | Frosted prototype (c)+(d) | Not started |
 | 10 | Rest of §8 | Not started |
 | + | Tree toggle button (user, above) | Not started |
@@ -313,3 +313,31 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
   2. The category button → Railway → Track, then click (1972,534) and (2314,726).
   3. Build, then Undo.
 - Screenshot: `screenshots/round9/L-track-bridge-offered-build-undo.png`.
+
+## Part M: building while paused: a queue (§7)
+
+### Steps
+
+1. **The setting first** (§7): the command layer already checks `construction.command_pause_level`. When building is allowed while paused, the capture never reports `blocked_by_pause`, so the construction builds at once as before. The queue only replaces the refusal.
+2. **`TrySelection`:** a paused estimate that would otherwise succeed is `queueable` in single player while the queue has room (at most 20). Its status is "Paused · Queue adds it", then "Tap here to resume" (`STR_MOBILE_BUILD_STATUS_PAUSED_QUEUE`, red). A real error still shows as itself.
+3. **`MobileBuildCanQueue()`:** `MobileBuildCanConfirm` counts it. `MobileBuildConfirm` adds the selection to `_mobile_build_queue` (with its estimate in `_mobile_build_queue_cost`), drops the highlight and goes back to Idle. Nothing is spent.
+4. **The Build button:** `StyleMobileBuildConfirm(confirm, kind)` now styles it for all three kinds of toolbar. While paused it is **Queue** in `Colours::LightBlue`, the select colour rather than go, since nothing is spent yet. It replaced three copies of the same code in `rail_gui`, `road_gui` and `mobile_toolbar`.
+5. **Tapping the status line resumes** (§7 and the user's request): `MobileBuildStatusClicked()` posts `Commands::Pause` off when paused (single player, or the server).
+6. **The pill** reads "Paused · 3 queued".
+7. **On resume:** `_mobile_build_queue_watch` (a 100 ms window timer) runs the queue in order once the game isn't paused, each item as a normal command (`TrySelection(sel, false)`). Then one banner (`ShowMobileQueueResult`):
+   - "3 built · £5,420", yellow;
+   - or "2 of 3 built · 1 failed: …", red.
+   
+   Leaving the game clears the queue.
+
+### Not yet (§7)
+
+- Queued items on the map: dashed outlines with number badges.
+- The queue sheet: rows with ✕, "Clear all…", "Resume and build", opened from the pill.
+- The "Discard 3 queued items?" prompt when saving or quitting.
+- One Undo for the whole queue.
+
+### Tips
+
+- Headless: console `pause`, then lay track and press Queue; tap the status line to resume.
+- Screenshot: `screenshots/round9/L-queue-while-paused.png`.

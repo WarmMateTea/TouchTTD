@@ -735,6 +735,8 @@ struct MobileStatusWindow : Window {
 		bool rtl = _current_text_dir == TD_RTL;
 		/* While paused the date reads "Paused", so a game left paused (e.g. by leaving the app) is obvious. */
 		std::string date = _pause_mode.Any() ? GetString(STR_MOBILE_STATUS_PAUSED) : GetString(STR_JUST_DATE_LONG, TimerGameCalendar::date);
+		/* Constructions waiting for the game to run (round 9 design, 7). */
+		if (_pause_mode.Any() && GetMobileBuildQueueSize() > 0) date = GetString(STR_MOBILE_STATUS_PAUSED_QUEUED, GetMobileBuildQueueSize());
 		ExtendedTextColour date_colour = _pause_mode.Any() ? ExtendedTextColour{TextColour::Yellow} : MobileSkinTextColour(MobileSkinText::Secondary, TextColour::White);
 		int end = DrawString(tr.left, tr.right, y, date, date_colour); // The far end of the date: its right edge, or its left one right to left.
 		ExtendedTextColour money_colour{TextColour::White};
@@ -3030,6 +3032,19 @@ void PlaceMobileMenuBanner(Window *w)
 	int width = std::min(ScaleGUITrad(480), safe.right + 1 - left - 2 * margin);
 	FitWindowTo(w, width, w->height);
 	MoveWindowTo(w, CentreBounds(left, safe.right + 1, w->width), safe.top + margin);
+}
+
+/**
+ * Say how the constructions queued while paused went (round 9 design, 7): yellow when all were built, red otherwise.
+ * @param text The result.
+ * @param failed Some of them failed.
+ */
+void ShowMobileQueueResult(const std::string &text, bool failed)
+{
+	if (!IsMobileLayout()) return;
+	CloseWindowById(WindowClass::MobileError, 0);
+	new MobileErrorWindow(_mobile_error_desc, std::string(text), !failed);
+	RelocateMobileWindows();
 }
 
 /** Tell the player the game waited for them: a yellow banner; tapping it continues the game. */

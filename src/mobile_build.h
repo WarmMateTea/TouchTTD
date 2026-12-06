@@ -89,6 +89,13 @@ struct MobileLinePart {
 };
 
 void PostMobileRailLine(std::span<const MobileLinePart> parts, uint8_t track, bool remove);
+bool MobileBuildCanQueue();
+void MobileBuildStatusClicked();
+void StyleMobileBuildConfirm(class NWidgetCore *confirm, MobileBuildKind kind);
+size_t GetMobileBuildQueueSize();
+Money GetMobileBuildQueueCost();
+void ClearMobileBuildQueue();
+void ShowMobileQueueResult(const std::string &text, bool failed);
 uint8_t GetMobileRailToolbarType();
 void MobileBuildReestimate();
 

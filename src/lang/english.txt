@@ -1075,6 +1075,11 @@ STR_MOBILE_STATION_JOIN_TOOLTIP                                 :{BLACK}Which st
 STR_MOBILE_STATUS_PAUSED                                        :Paused
 STR_MOBILE_RESUME_BANNER                                        :Paused while you were away · tap {RIGHT_ARROW} to continue
 STR_MOBILE_BUILD_STATUS_PAUSED                                  :Paused · tap {RIGHT_ARROW} to build
+STR_MOBILE_BUILD_STATUS_PAUSED_QUEUE                            :Paused · Queue adds it{}Tap here to resume
+STR_MOBILE_BUILD_CONFIRM_QUEUE                                  :{WHITE}Queue
+STR_MOBILE_BUILD_QUEUE_DONE                                     :{NUM} built · {CURRENCY_LONG}
+STR_MOBILE_BUILD_QUEUE_PARTLY                                   :{NUM} of {NUM} built · {NUM} failed: {RAW_STRING}
+STR_MOBILE_STATUS_PAUSED_QUEUED                                 :Paused · {NUM} queued
 STR_MOBILE_MENU_CONTINUE                                        :Continue
 STR_MOBILE_MENU_CONTINUE_COMPANY                                :Continue · {RAW_STRING}
 STR_MOBILE_AGO_MINUTES                                          :{NUM} min ago

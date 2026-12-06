@@ -648,10 +648,7 @@ struct BuildRoadToolbarWindow : Window {
 
 		MobileBuildKind kind = this->GetToolKind();
 		NWidgetCore *confirm = this->GetWidget<NWidgetCore>(WID_ROT_CONFIRM);
-		/* Disabled, it's grey like the disabled Cancel: dark green read as nearly active. */
-		confirm->colour = !MobileBuildCanConfirm() ? Colours::Grey : ((kind == MobileBuildKind::Build || kind == MobileBuildKind::Change) ? Colours::Green : Colours::Red);
-		static const StringID labels[] = {STR_MOBILE_BUILD_CONFIRM_BUILD, STR_MOBILE_BUILD_CONFIRM_REMOVE, STR_MOBILE_BUILD_CONFIRM_DEMOLISH, STR_MOBILE_BUILD_CONFIRM_CONVERT, STR_MOBILE_BUILD_CONFIRM_CHANGE};
-		confirm->SetString(labels[to_underlying(kind)]);
+		StyleMobileBuildConfirm(confirm, kind);
 		this->SetWidgetDisabledState(WID_ROT_CONFIRM, !MobileBuildCanConfirm());
 		/* Cancel drops the selection in review, or else the selected tool. */
 		this->SetWidgetDisabledState(WID_ROT_CANCEL, !MobileBuildCanCancel() && _thd.GetCallbackWnd() != this);
@@ -954,7 +951,7 @@ struct BuildRoadToolbarWindow : Window {
 			case WID_ROT_ROTATE: MobileBuildRotateDepot(); return true;
 			case WID_ROT_SHOW_TOOLS: CloseMobileSheetPublic(); return true;
 			case WID_ROT_EXIT: this->Close(); return true;
-			case WID_ROT_STATUS: return true;
+			case WID_ROT_STATUS: MobileBuildStatusClicked(); return true;
 			case WID_ROT_REMOVE:
 				if (this->IsWidgetDisabled(WID_ROT_REMOVE)) return true;
 				CloseWindowById(WindowClass::JoinStation, 0);
