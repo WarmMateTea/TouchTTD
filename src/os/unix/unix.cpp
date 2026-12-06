@@ -19,6 +19,9 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <signal.h>
+#ifdef __ANDROID__
+#	include <android/log.h>
+#endif
 #include <pthread.h>
 
 #ifdef WITH_SDL3
@@ -198,6 +201,11 @@ void ShowOSErrorBox(std::string_view buf, bool)
 	} else {
 		fmt::print(stderr, "Error: {}\n", buf);
 	}
+#ifdef __ANDROID__
+	/* Android drops stderr: put the error in the app's own log, where it can be read after the game has gone. */
+	std::string text(buf);
+	__android_log_print(ANDROID_LOG_ERROR, "TouchTTD", "Error: %s", text.c_str());
+#endif
 }
 #endif
 

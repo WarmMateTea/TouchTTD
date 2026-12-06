@@ -15,6 +15,10 @@
 #include "../framerate_type.h"
 #include "sdl3_default_v.h"
 #include <SDL3/SDL_video.h>
+#ifdef __ANDROID__
+#	include <SDL3/SDL_timer.h>
+#	include <android/log.h>
+#endif
 #ifdef __EMSCRIPTEN__
 #	include <emscripten.h>
 #	include <emscripten/html5.h>
@@ -128,6 +132,15 @@ bool VideoDriver_SDL_Default::AllocateBackingStore(int w, int h, bool force)
 	int bpp = BlitterFactory::GetCurrentBlitter()->GetScreenDepth();
 
 	_sdl_real_surface = SDL_GetWindowSurface(this->sdl_window);
+#ifdef __ANDROID__
+	/* Android recreates the window's surface on its own thread (a resize, the navigation bar, coming back to the
+	 * app); for a moment there may be none. Wait for it rather than end the game. */
+	for (int tries = 0; _sdl_real_surface == nullptr && tries < 40; tries++) {
+		__android_log_print(ANDROID_LOG_WARN, "TouchTTD", "SDL3: no window surface yet (%s), retrying", SDL_GetError());
+		SDL_Delay(50);
+		_sdl_real_surface = SDL_GetWindowSurface(this->sdl_window);
+	}
+#endif
 	if (_sdl_real_surface == nullptr) UserError("SDL3: Couldn't get window surface: {}", SDL_GetError());
 
 	if (!force && w == _sdl_real_surface->w && h == _sdl_real_surface->h) return false;
