@@ -916,7 +916,6 @@ STR_MOBILE_TOWN_SORT_POPULATION_DESC                            :Largest first
 STR_MOBILE_TOWN_SORT_POPULATION_ASC                             :Smallest first
 STR_MOBILE_TOWN_SORT_RATING_DESC                                :Best rating first
 STR_MOBILE_TOWN_SORT_RATING_ASC                                 :Worst rating first
-STR_MOBILE_TOWN_INFO                                            :{BLACK}i
 STR_MOBILE_BUILD_HINT_PICK_TOOL                                 :Pick a tool
 STR_MOBILE_BUILD_STATUS_TOOL                                    :{STRING}: {RAW_STRING}
 STR_MOBILE_BUILD_STATUS_TAP_OTHER_END                           :{RAW_STRING}. Tap the other end

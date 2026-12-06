@@ -73,3 +73,22 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Screenshot: `screenshots/round9/L-footers-and-pill-night-classic.png`.
+
+## Part C: rows without the "i" column (§3.2) and Classic town names (§2.1.4)
+
+### Steps
+
+1. **The town list** (`TownDirectoryWindow::DrawMobileList`, `town_gui.cpp`) has no info button. The name takes the freed width.
+2. **A tap on a row** opens the town as the sheet's overlay (`ShowTownViewWindow` + `MobileDockOverlayInSheet`). Before, a tap moved the map there and only "i" opened the town.
+3. **A long press on a row** shows the town on the map: `TownDirectoryWindow::OnLongPress` scrolls there and returns true, so no tooltip appears.
+4. `GetMobileInfoButton` and `STR_MOBILE_TOWN_INFO` are removed.
+5. **Town names are black** (§2.1.4). The desktop's gold or orange on the brown panel is about 2:1.
+
+### Findings
+
+- Only the town list had an "i" column. The industry and station lists already open their window with a tap on the row.
+
+### Tips
+
+- The long press can't be tested headless: xdotool has no touch input.
+- Screenshot: `screenshots/round9/L-town-rows-without-info.png`.

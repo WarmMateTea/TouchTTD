@@ -1385,18 +1385,10 @@ public:
 		return 0;
 	}
 
-	/**
-	 * Get the area of the info button of a mobile list row.
-	 * @param row The row.
-	 * @return The button.
-	 */
-	static Rect GetMobileInfoButton(const Rect &row)
-	{
-		return row.WithWidth(std::min(ScaleGUITrad(MOBILE_ROW_HEIGHT), row.Height()), _current_text_dir != TD_RTL);
-	}
+
 
 	/**
-	 * Draw the town list of the mobile layout: name, population and an info button per row.
+	 * Draw the town list of the mobile layout: name and population per row.
 	 * @param r The list widget.
 	 */
 	void DrawMobileList(const Rect &r) const
@@ -1415,17 +1407,15 @@ public:
 			Rect row = tr.WithHeight(this->resize.step_height);
 			if (t->index == this->selected) GfxFillRect(row, GetColourGradient(Colours::Brown, Shade::Lighter));
 
-			Rect button = GetMobileInfoButton(row).Shrink(ScaleGUITrad(2));
-			DrawFrameRect(button, Colours::Brown, {});
-			DrawString(button.left, button.right, CentreBounds(button.top, button.bottom, text_height), STR_MOBILE_TOWN_INFO, TextColour::FromString, AlignmentH::Centre);
-
-			Rect text = row.Indent(GetMobileInfoButton(row).Width() + WidgetDimensions::scaled.hsep_wide, !rtl).Indent(ScaleGUITrad(MOBILE_TEXT_INSET), rtl);
+			/* No info button: the whole row opens the town, a long press shows it on the map (round 9 design, 3.2). */
+			Rect text = row.Indent(ScaleGUITrad(MOBILE_TEXT_INSET), rtl).Indent(ScaleGUITrad(MOBILE_TEXT_INSET), !rtl);
 			int y = CentreBounds(row.top, row.bottom, text_height);
 			std::string population = GetString(STR_JUST_COMMA, t->cache.population);
 			int population_width = GetStringBoundingBox(population).width;
 			DrawString(text.left, text.right, y, population, TextColour::Black, AlignmentH::End);
 			text = text.Indent(population_width + WidgetDimensions::scaled.hsep_wide, !rtl);
-			DrawString(text.left, text.right, y, t->GetCachedName(), t->larger_town ? TextColour::Yellow : TextColour::Orange);
+			/* Black: the desktop's gold on the brown panel is about 2:1 (round 9 design, 2.1.4). */
+			DrawString(text.left, text.right, y, t->GetCachedName(), TextColour::Black);
 
 			tr.top += this->resize.step_height;
 		}
@@ -1562,13 +1552,9 @@ public:
 					this->selected = t->index;
 					this->SetWidgetDirty(WID_TD_LIST);
 
-					Rect row = this->GetWidget<NWidgetBase>(WID_TD_LIST)->GetCurrentRect().Shrink(WidgetDimensions::scaled.framerect);
-					if (GetMobileInfoButton(row).Contains({pt.x, row.top})) {
-						ShowTownViewWindow(t->index);
-						MobileDockOverlayInSheet(FindWindowById(WindowClass::TownView, t->index));
-					} else {
-						ScrollMainWindowToTile(t->xy);
-					}
+					/* A tap opens the town; a long press shows it on the map (OnLongPress). */
+					ShowTownViewWindow(t->index);
+					MobileDockOverlayInSheet(FindWindowById(WindowClass::TownView, t->index));
 					break;
 				}
 				if (IsCtrlPressed()) {
@@ -1579,6 +1565,18 @@ public:
 				break;
 			}
 		}
+	}
+
+	bool OnLongPress(Point pt, WidgetID widget) override
+	{
+		/* Mobile layout: a long press on a town shows it on the map (round 9 design, 3.2). */
+		if (!this->mobile || widget != WID_TD_LIST) return false;
+		auto it = this->vscroll->GetScrolledItemFromWidget(this->towns, pt.y, this, WID_TD_LIST, WidgetDimensions::scaled.framerect.top);
+		if (it == this->towns.end()) return false;
+		this->selected = (*it)->index;
+		this->SetWidgetDirty(WID_TD_LIST);
+		ScrollMainWindowToTile((*it)->xy);
+		return true;
 	}
 
 	void OnDropdownSelect(WidgetID widget, int index, int) override
