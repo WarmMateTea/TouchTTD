@@ -1831,7 +1831,15 @@ void DrawMobileTypeChip(const Rect &r, StringID heading, SpriteID sprite, const 
 	int rh = std::max<int>(line, d.height);
 	std::string arrow = GetString(STR_MOBILE_CHIP_ARROW);
 	int aw = GetStringBoundingBox(arrow).width;
-	DrawString(tr.left, tr.right, row + (rh - line) / 2, arrow, TextColour::Black, AlignmentH::End);
+	/* No pixel-font ▾ next to a TrueType font: the mono icon (round 9 design, 2.4.5). */
+	bool mono = IsMobileSkinned() && GetMobileSkin().mono_icons && HasMobileIcon("dropdown");
+	if (mono) {
+		aw = ScaleGUITrad(14);
+		Rect icon = tr.WithWidth(aw, !rtl).WithY(row, row + rh - 1);
+		DrawMobileIconCentred("dropdown", icon, aw, MobileSkinTextPixelColour(MobileSkinText::Button));
+	} else {
+		DrawString(tr.left, tr.right, row + (rh - line) / 2, arrow, TextColour::Black, AlignmentH::End);
+	}
 	DrawSprite(sprite, PAL_NONE, rtl ? tr.right - d.width + 1 : tr.left, row + (rh - (int)d.height) / 2);
 	Rect name_rect = tr.Indent(d.width + ScaleGUITrad(3), rtl).Indent(aw + ScaleGUITrad(2), !rtl);
 	DrawString(name_rect.left, name_rect.right, row + (rh - line) / 2, name, TextColour::Black);
