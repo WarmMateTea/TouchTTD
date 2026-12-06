@@ -1477,7 +1477,7 @@ STR_MOBILE_CONTENT_DOWNLOAD_FILE                                :{RAW_STRING} ({
 STR_MOBILE_CONTENT_DOWNLOAD_DONE                                :Download complete
 STR_MOBILE_STORY_EMPTY                                          :No story pages yet. Game scripts add pages here.
 STR_MOBILE_SKIN_CLASSIC                                         :Classic
-STR_MOBILE_SKIN_SLATE                                           :Slate
+STR_MOBILE_SKIN_CLASSIC_DARK                                    :Classic dark
 STR_MOBILE_SKIN_FLAT                                            :Flat
 STR_MOBILE_SKIN_GLASS                                           :Glass (preview)
 STR_MOBILE_SKIN_NIGHT                                           :Night

@@ -20,7 +20,7 @@
 /** The skins, in the order of the setting. */
 enum class MobileSkinId : uint8_t {
 	Classic, ///< Today's drawing and colours; the default.
-	Slate, ///< Dark, flat with a 1 px border.
+	ClassicDark, ///< Classic's drawing in dark colours (round 9; was Slate, keeping its stored number).
 	Flat, ///< Light, flat, rounded.
 	Glass, ///< Dark, translucent over the map, rounded.
 	Night, ///< Dark and opaque, Glass's shapes and font (round 8 design, 4.2). After Glass: the setting stores the number.
@@ -86,6 +86,8 @@ struct MobileSkinTokens {
 	MobileSkinColour row_line; ///< 1 px between list rows (round 8 design, 5).
 	MobileSkinColour row_highlight; ///< The current or selected row.
 	MobileSkinColour row_total_line; ///< 1 px above a total row.
+	MobileSkinColour bevel_light{}; ///< Bevel skins (Classic dark): the light top and left edge.
+	MobileSkinColour bevel_dark{}; ///< Bevel skins: the dark bottom and right edge.
 };
 
 /** A skin: colour tokens and the few drawing choices a skin may make (round 6 design, 5.1). */
@@ -125,6 +127,7 @@ struct MobileSkinSurfaceScope {
 
 extern bool _mobile_skin_viewport;
 extern bool _mobile_skin_ghost_buttons; ///< Plain button frames draw nothing while set (the floating dock).
+extern bool _mobile_skin_lowered_select; ///< Lowered panels inside the window are the selection (the dock's active hub).
 
 const MobileSkinDesc &GetMobileSkin();
 void MobileSkinRemapText(uint8_t &palette_index, TextColour colour);
@@ -143,6 +146,7 @@ PixelColour MobileSkinSelectTextColour(PixelColour classic);
 bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colour, FrameFlags flags);
 ExtendedTextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic);
 PixelColour MobileSkinTextPixelColour(MobileSkinText meaning);
+uint8_t MobileClassicColourIndex(uint32_t rgb);
 SpriteID MobileSkinIcon(SpriteID classic);
 int MobileSkinChromeMargin();
 bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first_clicked, bool second_clicked, int thumb_start, int thumb_end, bool dragged);

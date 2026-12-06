@@ -54,6 +54,7 @@ void PlaceMobileMenuBanner(Window *w);
 void ShowMobileBuildSheet();
 StringID GetMobileToolLabel(const Window *w, WidgetID widget);
 void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size);
+bool IsMobileGhostWidget(const Window *w, WidgetID widget);
 bool IsMobileTramToolbar();
 void DrawMobileMoreButton(const Rect &r);
 void DrawMobileTypeChip(const Rect &r, StringID heading, SpriteID sprite, const std::string &name);

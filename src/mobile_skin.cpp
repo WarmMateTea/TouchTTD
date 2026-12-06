@@ -44,32 +44,37 @@ static const MobileSkinDesc _mobile_skins[] = {
 		MobileFrameStyle::Bevel, 0, 0, 0, nullptr, false,
 	},
 	{
-		MobileSkinId::Slate, STR_MOBILE_SKIN_SLATE, {
-			.panel_bg = Rgb(0x1E2530), .panel_bar_bg = Rgb(0x1E2530), .panel_edge = Rgb(0x3A4658), .panel_highlight = Rgb(0x2B3442),
-			.title_bg = Rgb(0x161C25), .title_text = Rgb(0xE6EBF2),
-			.button_bg = Rgb(0x262F3C), .button_bg_pressed = Rgb(0x323D4D), .button_text = Rgb(0xE6EBF2), .button_text_disabled = Rgb(0x6B778A),
+		/* Round 9 design, 2.2: Classic dark replaces Slate (same stored number). Classic's drawing exactly (bevels, the
+		 * sprite font, sprite icons), dark colours. */
+		MobileSkinId::ClassicDark, STR_MOBILE_SKIN_CLASSIC_DARK, {
+			.panel_bg = Rgb(0x2A2A2A), .panel_bar_bg = Rgb(0x2A2A2A), .panel_edge = Rgb(0x151515), .panel_highlight = Rgb(0x2A2A2A, 0),
+			.title_bg = Rgb(0x1A1A1A), .title_text = Rgb(0xE8E8E8),
+			.button_bg = Rgb(0x333333), .button_bg_pressed = Rgb(0x222222), .button_text = Rgb(0xE8E8E8), .button_text_disabled = Rgb(0x7A7A7A),
 			.select_bg = Rgb(0xF2C230), .select_text = Rgb(0x17130A),
 			.go_bg = Rgb(0x3FA34D), .go_text = Rgb(0x08150A), .stop_bg = Rgb(0xC0392B), .stop_text = Rgb(0xFFFFFF),
-			.text_primary = Rgb(0xE6EBF2), .text_secondary = Rgb(0xAEB8C6), .text_money = Rgb(0xF2C230), .text_negative = Rgb(0xFF7A6B), .text_warning = Rgb(0xFFB020),
-			.inset_bg = Rgb(0x141A22), .inset_text = Rgb(0xE6EBF2),
+			.text_primary = Rgb(0xE8E8E8), .text_secondary = Rgb(0xB0B0B0), .text_money = Rgb(0xF2C230), .text_negative = Rgb(0xFF7A6B), .text_warning = Rgb(0xFFB020),
+			.inset_bg = Rgb(0x141414), .inset_text = Rgb(0xE8E8E8),
 			.news_bg = Rgb(0xF2C230), .news_text = Rgb(0x17130A), .error_bg = Rgb(0xC0392B), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x2F6FD0), .tip_text = Rgb(0xFFFFFF),
-			.row_line = Rgb(0x2B3442), .row_highlight = Rgb(0x2B3442), .row_total_line = Rgb(0x4A5568),
+			.row_line = Rgb(0x3A3A3A), .row_highlight = Rgb(0x3A3A3A), .row_total_line = Rgb(0x5A5A5A),
+			.bevel_light = Rgb(0x3E3E3E), .bevel_dark = Rgb(0x151515),
 		},
-		MobileFrameStyle::FlatBorder, 0, 0, 0, nullptr, false,
+		MobileFrameStyle::Bevel, 0, 0, 0, nullptr, false,
 	},
 	{
+		/* Round 9 design, 2.3: from outlines to fills. White sheets, borderless buttons on a light grey, a strong blue
+		 * selection (the light skin needs it most). */
 		MobileSkinId::Flat, STR_MOBILE_SKIN_FLAT, {
-			.panel_bg = Rgb(0xF6F7F9), .panel_bar_bg = Rgb(0xF6F7F9), .panel_edge = Rgb(0xCFD5DD), .panel_highlight = Rgb(0xF6F7F9, 0),
-			.title_bg = Rgb(0xE9ECF0), .title_text = Rgb(0x1B2230),
-			.button_bg = Rgb(0xF6F7F9), .button_bg_pressed = Rgb(0xE3E7EC), .button_text = Rgb(0x1B2230), .button_text_disabled = Rgb(0x9AA3AF),
-			.select_bg = Rgb(0xCFE0FF), .select_text = Rgb(0x0F2A5C), // Round 7 design, 2.2: sprite icons stay visible.
+			.panel_bg = Rgb(0xFFFFFF), .panel_bar_bg = Rgb(0xFFFFFF), .panel_edge = Rgb(0xE1E5EA), .panel_highlight = Rgb(0xFFFFFF, 0),
+			.title_bg = Rgb(0xFFFFFF), .title_text = Rgb(0x1B2230),
+			.button_bg = Rgb(0xEEF1F4), .button_bg_pressed = Rgb(0xE1E5EA), .button_text = Rgb(0x1B2230), .button_text_disabled = Rgb(0x9AA3AF),
+			.select_bg = Rgb(0x1F5FBF), .select_text = Rgb(0xFFFFFF),
 			.go_bg = Rgb(0x1F7A4D), .go_text = Rgb(0xFFFFFF), .stop_bg = Rgb(0xB42318), .stop_text = Rgb(0xFFFFFF),
 			.text_primary = Rgb(0x1B2230), .text_secondary = Rgb(0x4A5566), .text_money = Rgb(0x1F6B3A), .text_negative = Rgb(0xB42318), .text_warning = Rgb(0xB54708),
-			.inset_bg = Rgb(0xFFFFFF), .inset_text = Rgb(0x1B2230),
+			.inset_bg = Rgb(0xF3F5F8), .inset_text = Rgb(0x1B2230),
 			.news_bg = Rgb(0xFFE58A), .news_text = Rgb(0x1B2230), .error_bg = Rgb(0xB42318), .error_text = Rgb(0xFFFFFF), .tip_bg = Rgb(0x1F5FBF), .tip_text = Rgb(0xFFFFFF),
-			.row_line = Rgb(0xE1E5EA), .row_highlight = Rgb(0xEAF2FF), .row_total_line = Rgb(0x9AA3AF),
+			.row_line = Rgb(0xE6E9EE), .row_highlight = Rgb(0xEAF2FF), .row_total_line = Rgb(0x9AA3AF),
 		},
-		MobileFrameStyle::FlatBorder, 5, 5, 0, "Inter-Medium.ttf", true,
+		MobileFrameStyle::FlatBorder, 12, 8, 0, "Inter-Medium.ttf", true, true,
 	},
 	{
 		MobileSkinId::Glass, STR_MOBILE_SKIN_GLASS, {
@@ -125,6 +130,7 @@ void MobileSkinTextAt(int left, int right, int top)
 }
 
 bool _mobile_skin_ghost_buttons = false;
+bool _mobile_skin_lowered_select = false;
 
 MobileSkinSurfaceScope::MobileSkinSurfaceScope(MobileSkinSurface surface) : previous(_mobile_skin_scope)
 {
@@ -541,7 +547,7 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	/* The floating hub rail and dock (round 8 design, 4.1): the dock's own background is the frame at the window's
 	 * origin; its hub buttons are panels inside it, the active one lowered. */
 	bool ghost = _mobile_skin_ghost_buttons && (left != 0 || top != 0);
-	if (ghost && s == MobileSkinSurface::Inset) s = MobileSkinSurface::Select;
+	if ((ghost || _mobile_skin_lowered_select) && (left != 0 || top != 0) && s == MobileSkinSurface::Inset) s = MobileSkinSurface::Select;
 	/* Text drawn inside this frame afterwards takes its colours. */
 	_mobile_skin_surface = s;
 	if (_cur_dpi != nullptr) _mobile_skin_frame = {left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
@@ -589,6 +595,18 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 
 	if (!flags.Test(FrameFlag::BorderOnly)) FillToken(r, bg, bg_passes);
 
+	if (skin.frame == MobileFrameStyle::Bevel) {
+		/* Classic dark: Classic's bevel in the skin's colours; lowered (wells, the selected tab or tool) swaps them. */
+		bool lowered = flags.Test(FrameFlag::Lowered);
+		PixelColour light{TokenIndex(t.bevel_light)};
+		PixelColour dark{TokenIndex(t.bevel_dark)};
+		GfxFillRect(r.WithHeight(px), lowered ? dark : light);
+		GfxFillRect(r.WithWidth(px, false), lowered ? dark : light);
+		GfxFillRect(r.WithHeight(px, true), lowered ? light : dark);
+		GfxFillRect(r.WithWidth(px, true), lowered ? light : dark);
+		return true;
+	}
+
 	if (!border) return true;
 	/* FlatBorder: a border of 1 GUI pixel in the edge token, and Slate's lighter line along the top inside. */
 	GfxFillRect(r.WithHeight(px), edge);
@@ -625,7 +643,7 @@ bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first
 	PixelColour track = ResolveToken(t.inset_bg, t.panel_bg, passes);
 	FillToken(r, track, passes);
 
-	if (vertical) {
+	if (vertical && skin.frame != MobileFrameStyle::Bevel) {
 		/* Round 8 design, 5: an overlay thumb on the right edge of the list well, no track and no arrows. The thumb
 		 * spans the whole height, so map it from the range between the (undrawn) arrows. */
 		int range = std::max(1, r.Height() - 2 * arrow);
@@ -733,9 +751,24 @@ static const MobileSkinColour &GetTextToken(MobileSkinText meaning)
 	}
 }
 
+/**
+ * An exact colour outside the skins (Classic's own round 9 values), as a palette index for this paint.
+ * @param rgb The colour, 0xRRGGBB.
+ * @return The palette index drawing it.
+ */
+uint8_t MobileClassicColourIndex(uint32_t rgb)
+{
+	if (UseExactColours()) return ExactSlot(rgb);
+	return GetNearestColourIndex(static_cast<uint8_t>(rgb >> 16), static_cast<uint8_t>(rgb >> 8), static_cast<uint8_t>(rgb));
+}
+
 ExtendedTextColour MobileSkinTextColour(MobileSkinText meaning, TextColour classic)
 {
-	if (!IsMobileSkinned()) return classic;
+	if (!IsMobileSkinned()) {
+		/* Classic's secondary text: dark grey, about 6:1 on its grey panels (round 9 design, 2.1.3). */
+		if (meaning == MobileSkinText::Secondary && IsMobileLayout()) return ExtendedTextColour{PixelColour{MobileClassicColourIndex(0x3A3A3A)}};
+		return classic;
+	}
 	/* A palette colour: the text hook leaves it alone. */
 	return ExtendedTextColour{PixelColour{TokenIndex(GetTextToken(meaning))}};
 }

@@ -955,7 +955,7 @@ static void DrawMobileEditBoxFrame(const NWidgetLeaf *wi, const Rect &r, int cle
 
 	if (empty) {
 		Rect tr = GetEditBoxTextArea(r, clearbtn_width).Shrink(WidgetDimensions::scaled.framerect);
-		DrawString(tr.left, tr.right, CentreBounds(tr.top, tr.bottom, GetCharacterHeight(FontSize::Normal)), wi->GetString(), MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Grey));
+		DrawString(tr.left, tr.right, CentreBounds(tr.top, tr.bottom, GetCharacterHeight(FontSize::Normal)), wi->GetString(), IsMobileSkinned() ? MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Grey) : ExtendedTextColour{TextColour::Grey}); // Classic's well is black: its dark secondary wouldn't show.
 	}
 }
 

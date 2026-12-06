@@ -850,6 +850,12 @@ struct MobileHubTabsWindow : Window {
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
+		/* Classic: the open tab is a dark fill with white text, so it's obvious (round 9 design, 2.1.2). */
+		if (widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST && !IsMobileSkinned() && this->IsWidgetLowered(widget)) {
+			GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), PixelColour{MobileClassicColourIndex(0x3A3A3A)});
+			DrawString(r.left, r.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(FontSize::Normal)), this->GetWidget<NWidgetCore>(widget)->GetString(), TextColour::White, AlignmentH::Centre);
+			return;
+		}
 		switch (widget) {
 			case WID_MHUB_CAPTION: {
 				Rect title = r;
@@ -1402,7 +1408,7 @@ struct MobileBuildSheetWindow : Window {
 		for (const auto &[y, title] : headers) {
 			int hy = top + y;
 			if (hy + ScaleGUITrad(HEADER_HEIGHT) < r.top || hy > r.bottom) continue;
-			DrawString(inner.left, inner.right, hy + ScaleGUITrad(HEADER_HEIGHT) - line - ScaleGUITrad(4), title, ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
+			DrawString(inner.left, inner.right, hy + ScaleGUITrad(HEADER_HEIGHT) - line - ScaleGUITrad(4), title, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Grey));
 		}
 		for (size_t i = 0; i < this->tiles.size(); i++) {
 			const BuildSheetTile &t = this->tiles[i];
@@ -1595,6 +1601,20 @@ void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size)
 	StringID label = GetMobileToolLabel(w, widget);
 	if (label == STR_NULL) return;
 	size.width = std::max<uint>(size.width, GetStringBoundingBox(label).width + ScaleGUITrad(8));
+}
+
+/**
+ * Is a widget drawn without fill unless selected: the tools and the hub's tabs in Glass and Night (round 9 design,
+ * 2.4)? ✕, the type chip and Exit keep their fill.
+ * @param w The window.
+ * @param widget The widget.
+ * @return \c true for such a widget.
+ */
+bool IsMobileGhostWidget(const Window *w, WidgetID widget)
+{
+	if (w == nullptr || !MobileSkinFloatingShell()) return false;
+	if (w->window_class == WindowClass::MobileHubTabs) return widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST;
+	return GetMobileToolLabel(w, widget) != STR_NULL;
 }
 
 /* --- Type chip of the construction toolbars --- */
@@ -1942,6 +1962,8 @@ struct MobileDockWindow : Window {
 	{
 		/* Glass and Night: the hub buttons are icon and label only; the active hub and Build keep their fill. */
 		AutoRestoreBackup ghost(_mobile_skin_ghost_buttons, MobileSkinFloatingShell());
+		/* The active hub is the selection in every skin (round 9 design, 2.3). */
+		AutoRestoreBackup select(_mobile_skin_lowered_select, true);
 		this->DrawWidgets();
 	}
 
