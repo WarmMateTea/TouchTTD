@@ -19,7 +19,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 |---|---|---|
 | 1 | Exact colours (a) for every skin (§1) | Built (part A) |
 | 2 | Every-skin fixes (§3) | Built (parts B–F); grabber drag not yet |
-| 3 | Skin fixes: Classic, Classic dark (replaces Slate), Flat rework, Night (§2) | Not started |
+| 3 | Skin fixes: Classic, Classic dark (replaces Slate), Flat rework, Night (§2) | Built (part G); Night weight 600 and mono ▸ ▾, Classic 2× hub sprites and rows without bevels not yet |
 | 4 | Rounded corners and capsules (b), open shell items (§8) | Not started |
 | 5 | Build sheet v2 (§4) | Not started |
 | 6 | Track piece cycling (§5) | Not started |
@@ -159,3 +159,36 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Screenshot: `screenshots/round9/L-search-row-classic-night.png`.
+
+## Part G: the skins (§2)
+
+### Steps
+
+1. **Classic dark replaces Slate** (§2.2):
+   - The skin entry keeps Slate's stored number (`MobileSkinId::ClassicDark`, was `Slate`) and is named "Classic dark" (`STR_MOBILE_SKIN_CLASSIC_DARK`, in Slate's place among the consecutive dropdown strings).
+   - Drawing: `MobileFrameStyle::Bevel`, the sprite font, sprite icons, radius 0, with the design's tokens.
+   - New tokens `bevel_light` / `bevel_dark`. `MobileSkinDrawFrame` draws a skinned bevel: light top and left, dark bottom and right, swapped when lowered, so the selected tab and tool also look pressed.
+   - Vertical scrollbars keep the arrowed style in a Bevel skin. The overlay thumb is only for the flat skins.
+2. **Flat rework** (§2.3):
+   - The design's token table: white sheets, buttons #EEF1F4, a strong #1F5FBF selection, #1F7A4D go.
+   - Borderless buttons; radius 12 for panels and 8 for buttons.
+3. **Night and Glass: no fill on unselected tools and tabs** (§2.4.2):
+   - `IsMobileGhostWidget(w, widget)` (`mobile_gui.cpp`) is true for labelled tools and the hub tabs in the floating skins.
+   - `NWidgetLeaf::Draw` sets `_mobile_skin_ghost_buttons` around such a widget's frame while it isn't pressed. The skin records the surface (the text keeps `button.text`) but draws no fill.
+   - ✕, the type chip and Exit keep their fill.
+4. **The dock's active hub is the selection in every skin:** `_mobile_skin_lowered_select`, set by the dock's `OnPaint`. A lowered panel inside the dock draws as Select instead of an Inset well, so Flat's is blue and Classic dark's yellow.
+5. **Classic** (§2.1):
+   - **`text.secondary` = #3A3A3A:** `MobileSkinTextColour(Secondary)` in Classic returns it through `MobileClassicColourIndex(rgb)`, the exact colour on 32 bpp. The Build sheet's section headings use it, and so does the pill's date.
+   - **The selected hub tab:** a #3A3A3A fill with white text (`MobileHubTabsWindow::DrawWidget`).
+   - The edit box placeholder stays grey in Classic: the well is black there.
+
+### Not yet
+
+- Night labels at weight 600.
+- Mono icons for ▸ ▾.
+- Classic's hub sprites at 2×.
+- Classic rows without their own bevel.
+
+### Tips
+
+- Screenshots: `screenshots/round9/L-classic-dark-flat-night.png`, `L-classic-tab-flat-hub.png`.

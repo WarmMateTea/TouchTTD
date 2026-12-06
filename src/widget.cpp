@@ -3094,7 +3094,11 @@ void NWidgetLeaf::Draw(const Window *w)
 				DrawImageButtons(r, this->type, this->colour, clicked, this->widget_data.sprite, this->align);
 				break;
 			}
-			DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+			{
+				/* Glass and Night: an unselected tool has no fill (round 9 design, 2.4). */
+				AutoRestoreBackup ghost(_mobile_skin_ghost_buttons, _mobile_skin_ghost_buttons || (!clicked && IsMobileGhostWidget(w, this->index)));
+				DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+			}
 			SpriteID sprite = this->widget_data.sprite;
 			if (this->type == WWT_IMGBTN_2 && clicked) sprite++;
 			std::string_view mono = MobileMonoIcon(sprite);
@@ -3113,7 +3117,11 @@ void NWidgetLeaf::Draw(const Window *w)
 		case WWT_TEXTBTN:
 		case WWT_PUSHTXTBTN:
 		case WWT_TEXTBTN_2: {
-			DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+			{
+				/* Glass and Night: an unselected tab has no fill (round 9 design, 2.4). */
+				AutoRestoreBackup ghost(_mobile_skin_ghost_buttons, _mobile_skin_ghost_buttons || (!clicked && IsMobileGhostWidget(w, this->index)));
+				DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+			}
 			/* Mobile layout: text at the start or end of a button (menu items) keeps the inset of list rows. */
 			Rect label = r;
 			if (this->align.h != AlignmentH::Centre && IsMobileLayout()) label = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
