@@ -42,6 +42,8 @@
 
 #include "table/strings.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 
@@ -608,7 +610,7 @@ public:
 					GetString(STR_MOBILE_AIRPORT_DETAILS_NOISE, as->size_x, as->size_y, as->noise_level) :
 					GetString(STR_MOBILE_AIRPORT_DETAILS, as->size_x, as->size_y);
 			DrawString(text.left, text.right, y + line, details, tc);
-			GfxFillRect(r.left, row.bottom, r.right, row.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, row.bottom);
 			row = row.Translate(0, this->line_height);
 		}
 	}

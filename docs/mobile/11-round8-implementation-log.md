@@ -14,7 +14,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | 2 | Build sheet + labelled toolbar (§1.1, §1.2; no new setting, see above) | Built: 2a Build sheet (part G), 2b chip, labels, More grid, status line (part H) |
 | 3 | Second-tap laying (§1.3) | Built (part J), haptic tick not yet (no haptics bridge) |
 | 4 | "Tap the map to close panels" (§2) | Built (part K); chat keyboard rule not done |
-| 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Overlay scrollbar built (part L); row tokens, totals, header rows next |
+| 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Built (parts L, N): overlay thumb, row tokens, total rows; thumb fade and header rows not yet |
 | 6 | Icon integration (§6) | Loader and ⚠ built (part A); the other icons go in with items 2 and 7 |
 | 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Not started |
 | 8 | Glass: no map text under panels, tokens, shell (§4.3 c, §4.4) | Not started |
@@ -362,3 +362,31 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
   - **Fix:** `SetMobileBuildDirty` queues the invalidation (`gui_scope = false`). The toolbar then updates in GUI scope on the next frame.
   - **Repro headless:** Build → Railway → Track → tap a tile → fast-forward about 75 s. Before the fix: `Assertion index < first_unused` in `Pool<Company>`. After: two year ends pass with no assertion.
 - **Finding:** never call `InvalidateWindowData(..., true)` from code that game logic can reach (timers, commands, news). Window code assumes `_current_company` is the local company. Upstream's game-side calls pass `gui_scope = false` for that reason.
+
+## Part N: row tokens and total rows (§5, second part)
+
+### Steps
+
+1. **New tokens** in `MobileSkinTokens` (`mobile_skin.h`): `row_line`, `row_highlight`, `row_total_line`, with the design's values for Slate, Flat and Glass. Night will get its values with the skin itself (item 7).
+2. **Helpers** in `mobile_skin.cpp`:
+   - `DrawMobileRowLine(left, right, y)`: draws `row.line`.
+   - `DrawMobileTotalRow(r)`: in the skins, no band, only a 1 px `row.total.line` on top.
+   - `DrawMobileRowHighlight(r)`: draws `row.highlight`.
+   
+   When not skinned, each draws exactly what Classic drew before (`Grey Dark` line, `Grey Lighter` band).
+3. **Callers.** Every 1 px row separator in the mobile lists was a `GfxFillRect(…, y, …, y, GetColourGradient(Grey, Dark))`. A regex swapped all 18 for `DrawMobileRowLine`:
+   - finances, companies, league, the vehicle lists and pages, settings, server list, save/load;
+   - the mobile paths in `misc_gui`, `company_gui`, `airport_gui`, `highscore_gui` and `news_gui`.
+   
+   The finances' Profit band became `DrawMobileTotalRow`.
+
+### Not yet
+
+- Header rows ("1950 so far") still have their band.
+- Total text isn't bold in the TTF skins.
+- The thumb doesn't fade.
+- `DrawMobileRowHighlight` has no caller yet: the selected rows still use each window's own fill.
+
+### Tips
+
+- Screenshot: `screenshots/round8/L-finances-rows-classic-slate-flat.png`.

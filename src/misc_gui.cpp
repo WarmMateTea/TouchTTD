@@ -116,7 +116,7 @@ public:
 				DrawString(rr.left, rr.right, y, value, TextColour::Black, AlignmentH::End);
 				DrawString(rr.left, rr.right - GetStringBoundingBox(value).width - WidgetDimensions::scaled.hsep_wide, y, text.substr(0, colon), ExtendedTextColour{TextColour::Black, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}});
 			}
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+			DrawMobileRowLine(r.left, r.right, rr.bottom);
 			tr.top += row;
 		}
 		if (!this->cargo_acceptance.empty()) {

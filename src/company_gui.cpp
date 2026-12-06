@@ -53,6 +53,8 @@
 
 #include "dropdown_common_type.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 
@@ -1669,7 +1671,7 @@ struct CompanyInfrastructureWindow : Window
 					DrawString(rr.left, rr.right, y, it->label, ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
 					break;
 				case InfrastructureItemType::Total:
-					GfxFillRect(r.left, rr.top, r.right, rr.top, GetColourGradient(Colours::Grey, Shade::Dark));
+					DrawMobileRowLine(r.left, r.right, rr.top);
 					DrawString(rr.left, rr.right, y, STR_MOBILE_INFRASTRUCTURE_TOTAL, plain);
 					DrawString(rr.left, rr.right, y, GetString(TimerGameEconomy::UsingWallclockUnits() ? STR_COMPANY_INFRASTRUCTURE_VIEW_TOTAL_PERIOD : STR_COMPANY_INFRASTRUCTURE_VIEW_TOTAL_YEAR, it->cost * 12), plain, AlignmentH::End);
 					break;

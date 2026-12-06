@@ -43,6 +43,8 @@
 
 #include "table/strings.h"
 
+#include "mobile_skin.h"
+
 #include "safeguards.h"
 
 static constexpr int SETTING_ROW = 56; ///< Height of a setting row, in GUI pixels at 1x.
@@ -487,7 +489,7 @@ struct MobileSettingsWindow : Window {
 					y += name_height;
 					std::string help = this->GetHelpText(i, text.Width());
 					DrawStringMultiLine(text.left, text.right, y, rr.bottom, help, TextColour::Black);
-					GfxFillRect(tr.left, rr.bottom, tr.right, rr.bottom, GetColourGradient(Colours::Grey, Shade::Dark));
+					DrawMobileRowLine(tr.left, tr.right, rr.bottom);
 					tr.top += rr.Height();
 				}
 				break;

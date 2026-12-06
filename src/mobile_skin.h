@@ -82,6 +82,9 @@ struct MobileSkinTokens {
 	MobileSkinColour error_text;
 	MobileSkinColour tip_bg; ///< First-run tips.
 	MobileSkinColour tip_text;
+	MobileSkinColour row_line; ///< 1 px between list rows (round 8 design, 5).
+	MobileSkinColour row_highlight; ///< The current or selected row.
+	MobileSkinColour row_total_line; ///< 1 px above a total row.
 };
 
 /** A skin: colour tokens and the few drawing choices a skin may make (round 6 design, 5.1). */
@@ -141,5 +144,8 @@ SpriteID MobileSkinIcon(SpriteID classic);
 int MobileSkinChromeMargin();
 bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first_clicked, bool second_clicked, int thumb_start, int thumb_end, bool dragged);
 bool MobileSkinDrawClearButton(const Rect &r, bool empty, bool lowered);
+void DrawMobileRowLine(int left, int right, int y);
+void DrawMobileTotalRow(const Rect &r);
+void DrawMobileRowHighlight(const Rect &r);
 
 #endif /* MOBILE_SKIN_H */
