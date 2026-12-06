@@ -1,6 +1,6 @@
 # Session state (for resuming after a context reset)
 
-Last updated: 6 Dec 2026 (round 8 built and reported to design). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
+Last updated: 6 Dec 2026 (round 9 in progress). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
 
 ## Where the project is
 
@@ -24,12 +24,8 @@ Last updated: 6 Dec 2026 (round 8 built and reported to design). Read this first
   - **Round 8 (2 Dec, started):** `handoffs/16-design-to-impl-round8.md`; log `11-round8-implementation-log.md`; icons in `media/mobile_icons/`. The user kept `gui.mobile_build_picker` as is (no "Build reopens the last toolbar" setting). Build in the design's ranked order (§8).
     - **Done (6 Dec):** all ten items built at least in part. See the progress table at the top of the round 8 log, parts A–T. The report to design is `handoffs/17-impl-to-design-round9.md`: what's built, the Night and Glass palette tables, the Frosted estimate, the user's new requests.
     - **Crash:** the "vanishing" game was fixed (`f6e7ee13d5`): the year-end finances closed the toolbar with a construction pending, and the immediate invalidation asserted on `OWNER_NONE`. On Android the game now logs fatal errors with a backtrace (tag TouchTTD). Decode the offsets with the NDK's `llvm-addr2line` and that build's `libmain.so`, and keep a copy before the next build. Exit reasons are in `crash/exit-reasons.txt`.
-    - **Next:**
-      1. Install the latest APK and read `Blitter:` from the log for the Frosted estimate.
-      2. The open sub-items in the progress table.
-      3. The user's backlog items of 6 Dec.
-      4. Wait for the designer's round 9.
-    - **APK:** `build-android/out/TouchTTD-433eed681e-dirty-arm64-v8a.apk` (= `27e12ca538`) is built but not installed: wireless debugging was off. The phone has `f6e7ee13d5`.
+    - **Round 9 (6 Dec):** `handoffs/18-design-to-impl-round9.md` (boards in `handoffs/round9-boards/`); log `12-round9-implementation-log.md` with a progress table. Items 1–8 and the user's tree button are built (parts A–N); items 9 (Frosted prototype) and 10 (the rest of round 8 §8) remain, plus the open sub-items listed in each part.
+    - **APK:** the phone has `27e12ca538` (round 8). Round 9 isn't on the phone yet.
 
 ## Waiting on
 

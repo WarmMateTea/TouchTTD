@@ -875,6 +875,12 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileBuildSheet,
 
+	/**
+	 * Mobile layout: the button that hides and shows the trees (the user's request, round 9); %Window numbers:
+	 *   - 0 = #MobileTreeButtonWidgets
+	 */
+	MobileTreeButton,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

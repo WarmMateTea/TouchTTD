@@ -246,6 +246,8 @@ struct GUISettings {
 	bool mobile_build_drag_pans; ///< in the mobile layout, a one-finger drag with a construction tool pans the map; a tap starts the construction
 	bool mobile_tap_closes_panels; ///< in the mobile layout, a tap on the map that does nothing else closes the open panel
 	bool mobile_offer_bridges; ///< in the mobile layout, track lines laid across water get bridges over it
+	uint8_t mobile_tree_button; ///< in the mobile layout, when the button hiding the trees shows: 0 never, 1 in build mode, 2 always
+	uint8_t mobile_tree_hide_style; ///< in the mobile layout, how the tree button hides trees: 0 invisible, 1 see-through
 	bool mobile_show_navigation_bar; ///< on Android, keep the navigation bar (back, home, recent apps) on screen
 	bool mobile_confirm_build; ///< in the mobile layout, keep track and tunnels selected for review until Build is tapped
 	bool mobile_pause_in_background; ///< on phones, pause the game when the player leaves the app

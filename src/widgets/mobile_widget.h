@@ -102,6 +102,11 @@ enum MobileMinimapWidgets : WidgetID {
 	WID_MMB_BUTTON, ///< Opens the map of the world.
 };
 
+/** Widgets of the tree button (#MobileTreeButtonWindow). */
+enum MobileTreeButtonWidgets : WidgetID {
+	WID_MTRE_BUTTON, ///< Hides or shows the trees.
+};
+
 /** Widgets of the mobile depot sheet (#MobileDepotWindow). */
 enum MobileDepotWidgets : WidgetID {
 	WID_MDEP_TITLE, ///< Title: the depot's name.
