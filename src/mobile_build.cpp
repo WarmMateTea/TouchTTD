@@ -899,6 +899,13 @@ void MobileBuildOnRelease(Window *w)
 		_thd.freeze = true;
 	}
 
+	if (_mb.sel.proc == DDSP_BUILD_BRIDGE && _mb.sel.StartTile() == _mb.sel.EndTile()) {
+		/* One end so far (a tap, as when a drag moves the map): wait for the other end (round 9 design, 6.7). */
+		_mb.estimate = {};
+		SetState(MobileBuildState::Pending);
+		return;
+	}
+
 	if (_mb.sel.proc == DDSP_BUILD_BRIDGE) {
 		/* The bridge list is the confirmation: tapping a bridge builds it. */
 		SetState(MobileBuildState::BridgePicking);
@@ -1059,6 +1066,7 @@ static bool WaitsForSecondTap(const PendingSelection &sel)
 		case DDSP_LEVEL_AREA:
 		case DDSP_PLANT_TREES:
 		case DDSP_CREATE_WATER:
+		case DDSP_BUILD_BRIDGE: // A bridge from one end to the other (round 9 design, 6.7).
 			return true;
 		default:
 			return false;
@@ -1907,6 +1915,7 @@ static std::string GetMobileBuildStatusText(TextColour &colour)
 				colour = TextColour::Red;
 				return GetString(STR_MOBILE_BUILD_STATUS_ERROR, CapitaliseError(_mb.estimate.error));
 			}
+			if (_mb.sel.proc == DDSP_BUILD_BRIDGE && WaitsForSecondTap(_mb.sel)) return GetString(STR_MOBILE_BUILD_STATUS_BRIDGE_OTHER_END);
 			if (IsSingleTrackPiece(_mb.sel)) return GetString(STR_MOBILE_BUILD_STATUS_TRACK_PIECE, _mb.estimate.cost, GetTrackPieceIndex(_mb.sel) + 1, std::size(TRACK_PIECE_CYCLE));
 			if (WaitsForSecondTap(_mb.sel)) return GetString(STR_MOBILE_BUILD_STATUS_TAP_OTHER_END, GetSelectionCostText(_mb.sel, _mb.estimate.cost));
 			return GetSelectionCostText(_mb.sel, _mb.estimate.cost);
