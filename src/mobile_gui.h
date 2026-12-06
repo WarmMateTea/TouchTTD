@@ -52,6 +52,7 @@ void RelocateMobileMainMenu();
 void ShowMobileMenuBanner(std::string &&text);
 void PlaceMobileMenuBanner(Window *w);
 void ShowMobileBuildSheet();
+void NoteMobileRecentTool(const Window *toolbar, WidgetID tool);
 StringID GetMobileToolLabel(const Window *w, WidgetID widget);
 void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size);
 bool IsMobileGhostWidget(const Window *w, WidgetID widget);

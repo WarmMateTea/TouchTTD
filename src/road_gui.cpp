@@ -593,6 +593,7 @@ struct BuildRoadToolbarWindow : Window {
 				default: break;
 			}
 		}
+		if (hint != STR_MOBILE_BUILD_HINT_PICK_TOOL) NoteMobileRecentTool(this, this->last_started_action);
 		MobileBuildSetToolHint(hint, GetMobileToolLabel(this, this->last_started_action));
 	}
 
