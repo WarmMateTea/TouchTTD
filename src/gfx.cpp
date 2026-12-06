@@ -110,6 +110,25 @@ void GfxScroll(int left, int top, int width, int height, int xo, int yo)
  *         FillRectMode::Checker: Like FillRectMode::Opaque, but only draw every second pixel (used to grey out things)
  *         FillRectMode::Recolour: Apply a recolour sprite to every pixel in the rectangle currently on screen
  */
+/**
+ * Fill a rectangle with an exact colour, blended by its alpha (the mobile skins' tokens; see Blitter::DrawRectRGBA).
+ * @param r The rectangle, in the coordinates of the current DrawPixelInfo.
+ * @param colour The colour with its alpha.
+ */
+void GfxFillRectRGBA(const Rect &r, Colour colour)
+{
+	const DrawPixelInfo *dpi = _cur_dpi;
+	if (dpi->zoom != ZoomLevel::Min || colour.a == 0) return;
+	int left = std::max(r.left, dpi->left);
+	int top = std::max(r.top, dpi->top);
+	int right = std::min(r.right, dpi->left + dpi->width - 1);
+	int bottom = std::min(r.bottom, dpi->top + dpi->height - 1);
+	if (left > right || top > bottom) return;
+	Blitter *blitter = BlitterFactory::GetCurrentBlitter();
+	void *dst = blitter->MoveTo(dpi->dst_ptr, left - dpi->left, top - dpi->top);
+	blitter->DrawRectRGBA(dst, right - left + 1, bottom - top + 1, colour);
+}
+
 void GfxFillRect(int left, int top, int right, int bottom, const std::variant<PixelColour, PaletteID> &colour, FillRectMode mode)
 {
 	Blitter *blitter = BlitterFactory::GetCurrentBlitter();

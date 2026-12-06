@@ -25,6 +25,7 @@
 
 #include "table/strings.h"
 #include "debug.h"
+#include "blitter/factory.hpp"
 #include "console_func.h"
 #include <cmath>
 
@@ -206,8 +207,64 @@ static double ContrastRatio(const Colour &a, const Colour &b)
  * @param text The token of the text drawn on it, or \c nullptr.
  * @return The palette index.
  */
+/* --- Exact colours (round 9 design, 1 a) ---
+ * With a 32 bpp blitter the skins draw their tokens with the exact design values. Drawing still takes palette
+ * indices, so a token is lent one of the palette's twelve unused entries (214-225, all the same magenta, which no
+ * sprite uses) holding its exact colour for the paint of one window; the entries get their colour back afterwards
+ * (MobileSkinRestorePalette()). Translucent tokens are blended for real (GfxFillRectRGBA). */
+
+static constexpr uint8_t EXACT_SLOT_FIRST = 214; ///< First palette entry lent to exact colours.
+static constexpr uint8_t EXACT_SLOT_COUNT = 12; ///< Entries 214-225.
+static struct {
+	bool lent[EXACT_SLOT_COUNT] = {}; ///< The entry holds an exact colour now.
+	Colour saved[EXACT_SLOT_COUNT] = {}; ///< Its own colour, to give back.
+	uint next = 0; ///< The entry to lend next when no lent one has the colour.
+} _exact;
+
+/** @return Whether tokens are drawn with exact colours: a 32 bpp screen, and not on the map. */
+static bool UseExactColours()
+{
+	return !_mobile_skin_viewport && BlitterFactory::GetCurrentBlitter()->GetScreenDepth() == 32;
+}
+
+/**
+ * Lend a palette entry to an exact colour for this window's paint.
+ * @param rgb The colour, 0xRRGGBB.
+ * @return The palette index now holding it.
+ */
+static uint8_t ExactSlot(uint32_t rgb)
+{
+	Colour want(static_cast<uint8_t>(rgb >> 16), static_cast<uint8_t>(rgb >> 8), static_cast<uint8_t>(rgb));
+	for (uint i = 0; i < EXACT_SLOT_COUNT; i++) {
+		const Colour &c = _cur_palette.palette[EXACT_SLOT_FIRST + i];
+		if (_exact.lent[i] && c.r == want.r && c.g == want.g && c.b == want.b) return EXACT_SLOT_FIRST + i;
+	}
+	/* A ring: a colour is used right after it is resolved, so twelve are plenty within one frame or string. */
+	uint i = _exact.next;
+	_exact.next = (_exact.next + 1) % EXACT_SLOT_COUNT;
+	if (!_exact.lent[i]) {
+		_exact.saved[i] = _cur_palette.palette[EXACT_SLOT_FIRST + i];
+		_exact.lent[i] = true;
+	}
+	_cur_palette.palette[EXACT_SLOT_FIRST + i] = want;
+	BlitterFactory::GetCurrentBlitter()->SetPaletteEntry(EXACT_SLOT_FIRST + i, want);
+	return EXACT_SLOT_FIRST + i;
+}
+
+/** Give the lent palette entries their own colours back (after a window's paint). */
+void MobileSkinRestorePalette()
+{
+	for (uint i = 0; i < EXACT_SLOT_COUNT; i++) {
+		if (!_exact.lent[i]) continue;
+		_cur_palette.palette[EXACT_SLOT_FIRST + i] = _exact.saved[i];
+		BlitterFactory::GetCurrentBlitter()->SetPaletteEntry(EXACT_SLOT_FIRST + i, _exact.saved[i]);
+		_exact.lent[i] = false;
+	}
+}
+
 static uint8_t TokenIndex(const MobileSkinColour &c, const MobileSkinColour *text)
 {
+	if (UseExactColours()) return ExactSlot(c.rgb);
 	/* Every frame drawn asks: remember the answers (a skin has a few dozen colours). */
 	static std::unordered_map<uint64_t, uint8_t> cache;
 	uint64_t key = c.rgb | (text != nullptr ? (static_cast<uint64_t>(text->rgb) | 1ULL << 24) << 24 : 0);
@@ -367,6 +424,11 @@ static PixelColour ResolveToken(const MobileSkinColour &c, const MobileSkinColou
 {
 	passes = 0;
 	if (c.alpha == 255) return PixelColour{TokenIndex(c, text)};
+	if (UseExactColours()) {
+		/* A real blend: the alpha travels as negative passes (see FillToken()). */
+		passes = -static_cast<int>(c.alpha);
+		return PixelColour{ExactSlot(c.rgb)};
+	}
 	auto channel = [](uint32_t rgb, int shift) { return static_cast<int>((rgb >> shift) & 0xFF); };
 	int luma = (channel(c.rgb, 16) * 3 + channel(c.rgb, 8) * 6 + channel(c.rgb, 0)) / 10;
 	if (luma < 128) {
@@ -393,6 +455,13 @@ static void FillToken(const Rect &r, PixelColour colour, int passes)
 {
 	if (passes == 0) {
 		GfxFillRect(r, colour);
+		return;
+	}
+	if (passes < 0) {
+		/* An exact colour with its alpha (ResolveToken() in 32 bpp). */
+		Colour c = _cur_palette.palette[colour.p];
+		c.a = static_cast<uint8_t>(-passes);
+		GfxFillRectRGBA(r, c);
 		return;
 	}
 	for (int i = 0; i < passes; i++) GfxFillRect(r, PALETTE_TO_TRANSPARENT, FillRectMode::Recolour);
@@ -428,12 +497,12 @@ static void FillRoundedRect(const Rect &r, int radius, PixelColour colour, int p
  * @param colour The colour.
  * @param px Line width.
  */
-static void DrawRoundedOutline(const Rect &r, int radius, PixelColour colour, int px)
+static void DrawRoundedOutline(const Rect &r, int radius, PixelColour colour, int px, int passes = 0)
 {
-	GfxFillRect(r.left + radius, r.top, r.right - radius, r.top + px - 1, colour);
-	GfxFillRect(r.left + radius, r.bottom - px + 1, r.right - radius, r.bottom, colour);
-	GfxFillRect(r.left, r.top + radius, r.left + px - 1, r.bottom - radius, colour);
-	GfxFillRect(r.right - px + 1, r.top + radius, r.right, r.bottom - radius, colour);
+	FillToken({r.left + radius, r.top, r.right - radius, r.top + px - 1}, colour, passes);
+	FillToken({r.left + radius, r.bottom - px + 1, r.right - radius, r.bottom}, colour, passes);
+	FillToken({r.left, r.top + radius, r.left + px - 1, r.bottom - radius}, colour, passes);
+	FillToken({r.right - px + 1, r.top + radius, r.right, r.bottom - radius}, colour, passes);
 	/* The corners, as the edge pixels of the rounded fill. */
 	int prev = radius;
 	for (int y = 0; y < radius; y++) {
@@ -442,10 +511,10 @@ static void DrawRoundedOutline(const Rect &r, int radius, PixelColour colour, in
 		int from = std::min(inset, prev);
 		int to = std::max(inset, prev) + px - 1;
 		if (y == 0) from = inset, to = radius;
-		GfxFillRect(r.left + from, r.top + y, r.left + to, r.top + y, colour);
-		GfxFillRect(r.right - to, r.top + y, r.right - from, r.top + y, colour);
-		GfxFillRect(r.left + from, r.bottom - y, r.left + to, r.bottom - y, colour);
-		GfxFillRect(r.right - to, r.bottom - y, r.right - from, r.bottom - y, colour);
+		FillToken({r.left + from, r.top + y, r.left + to, r.top + y}, colour, passes);
+		FillToken({r.right - to, r.top + y, r.right - from, r.top + y}, colour, passes);
+		FillToken({r.left + from, r.bottom - y, r.left + to, r.bottom - y}, colour, passes);
+		FillToken({r.right - to, r.bottom - y, r.right - from, r.bottom - y}, colour, passes);
 		prev = inset;
 	}
 }
@@ -493,12 +562,12 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	bool panel = s == MobileSkinSurface::Panel || s == MobileSkinSurface::Title;
 	int radius = std::min({ScaleGUITrad(panel ? skin.radius : skin.button_radius), r.Width() / 2, r.Height() / 2});
 	/* A translucent panel inside one already darkened in this window (a title panel in a sheet): darken only once. */
-	if (bg_passes > 0 && _cur_dpi != nullptr) {
+	if (bg_passes != 0 && _cur_dpi != nullptr) {
 		Rect screen{left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
 		bool inside = std::ranges::any_of(_mobile_skin_darkened, [&screen](const Rect &d) { return d.Contains({screen.left, screen.top}) && d.Contains({screen.right, screen.bottom}); });
 		if (inside) {
 			/* Such inner panels are mostly button-like (the dock's hub buttons): no outline where buttons have none. */
-			if (skin.frame == MobileFrameStyle::FlatBorder && !skin.borderless_buttons) DrawRoundedOutline(r, radius, edge, px);
+			if (skin.frame == MobileFrameStyle::FlatBorder && !skin.borderless_buttons) DrawRoundedOutline(r, radius, edge, px, edge_passes);
 			return true;
 		}
 		_mobile_skin_darkened.push_back(screen);
@@ -507,10 +576,10 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	bool button = s == MobileSkinSurface::Button || s == MobileSkinSurface::Select || s == MobileSkinSurface::Go || s == MobileSkinSurface::Stop;
 	bool border = skin.frame == MobileFrameStyle::FlatBorder && !(skin.borderless_buttons && button);
 	if (radius > 0) {
-		if (border && bg_passes > 0) {
+		if (border && bg_passes != 0) {
 			/* Translucent: darken once, then draw the edge as a line and darken the inside further. */
 			if (!flags.Test(FrameFlag::BorderOnly)) FillRoundedRect(r.Shrink(px), std::max(0, radius - px), bg, bg_passes);
-			DrawRoundedOutline(r, radius, edge, px);
+			DrawRoundedOutline(r, radius, edge, px, edge_passes);
 			return true;
 		}
 		FillRoundedRect(r, radius, border ? edge : bg, border ? edge_passes : bg_passes);
