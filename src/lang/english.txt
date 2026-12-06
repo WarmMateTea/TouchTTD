@@ -1583,6 +1583,7 @@ STR_MOBILE_TOOL_LEVEL                                           :Level
 STR_MOBILE_TOOL_BUY_LAND                                        :Buy land
 STR_MOBILE_TOOL_SIGN                                            :Sign
 STR_MOBILE_TOOL_MORE                                            :More
+STR_MOBILE_SEARCH_TOWNS                                         :Search towns
 STR_MOBILE_CHIP_RAIL_TYPE                                       :RAIL TYPE
 STR_MOBILE_CHIP_ARROW                                           :{DOWN_ARROW}
 STR_MOBILE_CHIP_ROAD_TYPE                                       :ROAD TYPE

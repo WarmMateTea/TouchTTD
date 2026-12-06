@@ -18,7 +18,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | # | Item | State |
 |---|---|---|
 | 1 | Exact colours (a) for every skin (§1) | Built (part A) |
-| 2 | Every-skin fixes (§3) | One-line pill, pointer, footer strip (B); rows without "i" (C); title row and sheet heights (D); type sizes (E); the search row next |
+| 2 | Every-skin fixes (§3) | Built (parts B–F); grabber drag not yet |
 | 3 | Skin fixes: Classic, Classic dark (replaces Slate), Flat rework, Night (§2) | Not started |
 | 4 | Rounded corners and capsules (b), open shell items (§8) | Not started |
 | 5 | Build sheet v2 (§4) | Not started |
@@ -137,3 +137,25 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Screenshot: `screenshots/round9/L-labels-normal-font-classic-night.png`. In landscape Classic, the rail is now 44 wide because of "Vehicles".
+
+## Part F: the search row (§3.3)
+
+### Steps
+
+1. **Edit boxes in the mobile layout** (`misc_gui.cpp`) are one well:
+   - `DrawMobileEditBoxFrame` draws the frame, the mono `search` icon at the start (in `text.secondary`, grey in Classic), and the `clear` icon at the end, only while there is text.
+   - The widget's own string is the placeholder while the box is empty. The same string titles the on-screen keyboard.
+   - `GetEditBoxTextArea(r, clearbtn_width)` is now the single place that computes the text area, leaving room for the icon at the start. Caret position, text position and character hit-testing all use it. A tap on the end still clears, as before.
+2. **The town list** (`_nested_town_directory_mobile_widgets`):
+   - the field is 40 tall with "Search towns" (`STR_MOBILE_SEARCH_TOWNS`);
+   - sort is a 40×40 button with the `settings` icon that opens the same sort dropdown;
+   - `UpdateWidgetSize` no longer sizes it from the sort names.
+3. **`MobileSkinTextPixelColour(meaning)`:** a text meaning's colour for icons.
+
+### Findings
+
+- The town list focuses its filter when it opens, so a placeholder hidden while focused would never be seen. It shows whenever the box is empty, with the caret at its start.
+
+### Tips
+
+- Screenshot: `screenshots/round9/L-search-row-classic-night.png`.

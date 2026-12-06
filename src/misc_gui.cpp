@@ -48,6 +48,7 @@
 
 #include "widgets/mobile_widget.h"
 
+#include "mobile_icons.h"
 #include "safeguards.h"
 
 
@@ -915,6 +916,49 @@ static Rect ScrollEditBoxTextRect(Rect r, const Textbuf &tb)
 	return r.Translate(-std::clamp(tb.caretxoffs - (boxwidth / 2), 0, linewidth - boxwidth), 0);
 }
 
+/** Width of the search icon's place at the start of a mobile edit box (round 9 design, 3.3), at 1x. */
+static constexpr int MOBILE_SEARCH_ICON_SPACE = 28;
+
+/**
+ * The part of an edit box that holds the text: without the clear button at its end, and in the mobile layout without
+ * the search icon at its start.
+ * @param r The edit box.
+ * @param clearbtn_width Width of the clear button.
+ * @return The text area.
+ */
+static Rect GetEditBoxTextArea(const Rect &r, int clearbtn_width)
+{
+	bool rtl = _current_text_dir == TD_RTL;
+	Rect fr = r.Indent(clearbtn_width, !rtl);
+	if (IsMobileLayout()) fr = fr.Indent(ScaleGUITrad(MOBILE_SEARCH_ICON_SPACE), rtl);
+	return fr;
+}
+
+/**
+ * Draw an edit box of the mobile layout: one well with a search icon, the widget's string as a placeholder while the
+ * box is empty, and a clear ✕ inside it while it has text (round 9 design, 3.3).
+ * @param wi The edit box widget.
+ * @param r Its rectangle.
+ * @param clearbtn_width Width of the clear button's place.
+ * @param empty The box has no text.
+ */
+static void DrawMobileEditBoxFrame(const NWidgetLeaf *wi, const Rect &r, int clearbtn_width, bool empty)
+{
+	bool rtl = _current_text_dir == TD_RTL;
+	DrawFrameRect(r, wi->colour, {FrameFlag::Lowered, FrameFlag::Darkened});
+	if (!IsMobileSkinned()) GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), PC_BLACK);
+
+	PixelColour icon_colour = IsMobileSkinned() ? MobileSkinTextPixelColour(MobileSkinText::Secondary) : PC_GREY;
+	Rect icon = r.WithWidth(ScaleGUITrad(MOBILE_SEARCH_ICON_SPACE), rtl);
+	DrawMobileIconCentred("search", icon, ScaleGUITrad(16), icon_colour);
+	if (!empty) DrawMobileIconCentred("clear", r.WithWidth(clearbtn_width, !rtl), ScaleGUITrad(14), icon_colour);
+
+	if (empty) {
+		Rect tr = GetEditBoxTextArea(r, clearbtn_width).Shrink(WidgetDimensions::scaled.framerect);
+		DrawString(tr.left, tr.right, CentreBounds(tr.top, tr.bottom, GetCharacterHeight(FontSize::Normal)), wi->GetString(), MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Grey));
+	}
+}
+
 void QueryString::DrawEditBox(const Window *w, WidgetID wid) const
 {
 	const NWidgetLeaf *wi = w->GetWidget<NWidgetLeaf>(wid);
@@ -927,17 +971,21 @@ void QueryString::DrawEditBox(const Window *w, WidgetID wid) const
 
 	Rect r = wi->GetCurrentRect();
 	Rect cr = r.WithWidth(clearbtn_width, !rtl);
-	Rect fr = r.Indent(clearbtn_width, !rtl);
+	Rect fr = GetEditBoxTextArea(r, clearbtn_width);
 
-	if (!MobileSkinDrawClearButton(cr, this->text.GetText().empty(), wi->IsLowered())) {
+	if (IsMobileLayout()) {
+		DrawMobileEditBoxFrame(wi, r, clearbtn_width, this->text.GetText().empty());
+	} else if (!MobileSkinDrawClearButton(cr, this->text.GetText().empty(), wi->IsLowered())) {
 		DrawFrameRect(cr, wi->colour, wi->IsLowered() ? FrameFlag::Lowered : FrameFlags{});
 		DrawSpriteIgnorePadding(rtl ? SPR_IMG_DELETE_RIGHT : SPR_IMG_DELETE_LEFT, PAL_NONE, cr, {AlignmentH::Centre, AlignmentV::Middle});
 		if (this->text.GetText().empty()) GfxFillRect(cr.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(wi->colour, Shade::Darker), FillRectMode::Checker);
 	}
 
-	DrawFrameRect(fr, wi->colour, {FrameFlag::Lowered, FrameFlag::Darkened});
-	/* A skin's well already has its inset colour. */
-	if (!IsMobileSkinned()) GfxFillRect(fr.Shrink(WidgetDimensions::scaled.bevel), PC_BLACK);
+	if (!IsMobileLayout()) {
+		DrawFrameRect(fr, wi->colour, {FrameFlag::Lowered, FrameFlag::Darkened});
+		/* A skin's well already has its inset colour. */
+		if (!IsMobileSkinned()) GfxFillRect(fr.Shrink(WidgetDimensions::scaled.bevel), PC_BLACK);
+	}
 
 	fr = fr.Shrink(WidgetDimensions::scaled.framerect);
 	/* Limit the drawing of the string inside the widget boundaries */
@@ -987,7 +1035,7 @@ Point QueryString::GetCaretPosition(const Window *w, WidgetID wid) const
 	Dimension sprite_size = GetScaledSpriteSize(rtl ? SPR_IMG_DELETE_RIGHT : SPR_IMG_DELETE_LEFT);
 	int clearbtn_width = sprite_size.width + WidgetDimensions::scaled.imgbtn.Horizontal();
 
-	Rect r = wi->GetCurrentRect().Indent(clearbtn_width, !rtl).Shrink(WidgetDimensions::scaled.framerect);
+	Rect r = GetEditBoxTextArea(wi->GetCurrentRect(), clearbtn_width).Shrink(WidgetDimensions::scaled.framerect);
 
 	/* Clamp caret position to be inside out current width. */
 	const Textbuf *tb = &this->text;
@@ -1015,7 +1063,7 @@ Rect QueryString::GetBoundingRect(const Window *w, WidgetID wid, size_t from, si
 	Dimension sprite_size = GetScaledSpriteSize(rtl ? SPR_IMG_DELETE_RIGHT : SPR_IMG_DELETE_LEFT);
 	int clearbtn_width = sprite_size.width + WidgetDimensions::scaled.imgbtn.Horizontal();
 
-	Rect r = wi->GetCurrentRect().Indent(clearbtn_width, !rtl).Shrink(WidgetDimensions::scaled.framerect);
+	Rect r = GetEditBoxTextArea(wi->GetCurrentRect(), clearbtn_width).Shrink(WidgetDimensions::scaled.framerect);
 
 	/* Clamp caret position to be inside our current width. */
 	const Textbuf *tb = &this->text;
@@ -1045,7 +1093,7 @@ ptrdiff_t QueryString::GetCharAtPosition(const Window *w, WidgetID wid, const Po
 	Dimension sprite_size = GetScaledSpriteSize(rtl ? SPR_IMG_DELETE_RIGHT : SPR_IMG_DELETE_LEFT);
 	int clearbtn_width = sprite_size.width + WidgetDimensions::scaled.imgbtn.Horizontal();
 
-	Rect r = wi->GetCurrentRect().Indent(clearbtn_width, !rtl).Shrink(WidgetDimensions::scaled.framerect);
+	Rect r = GetEditBoxTextArea(wi->GetCurrentRect(), clearbtn_width).Shrink(WidgetDimensions::scaled.framerect);
 
 	if (!IsInsideMM(pt.y, r.top, r.bottom)) return -1;
 
