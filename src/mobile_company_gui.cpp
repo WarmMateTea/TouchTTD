@@ -457,7 +457,8 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_finances_widg
 		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MFIN_SCROLL),
 	EndContainer(),
 	NWidget(WWT_PANEL, Colours::Grey, WID_MFIN_LOAN), SetFill(1, 0), SetResize(1, 0), EndContainer(),
-	NWidget(WWT_PANEL, Colours::Grey),
+	/* The footer takes the pixels the table's rows leave over, so no strip shows below it (round 9 design, 3.6). */
+	NWidget(WWT_PANEL, Colours::Grey), SetResize(0, 1),
 		NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPadding(4), SetPIP(0, 4, 0),
 			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MFIN_BORROW), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_FINANCES_BORROW, STR_FINANCES_BORROW_TOOLTIP),
 			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MFIN_REPAY), SetMinimalSize(60, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_FINANCES_REPAY, STR_FINANCES_REPAY_TOOLTIP),

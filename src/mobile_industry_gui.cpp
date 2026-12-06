@@ -476,7 +476,8 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_industry_dire
 		NWidget(WWT_PANEL, Colours::Brown, WID_MIND_LIST), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MIND_SCROLL), EndContainer(),
 		NWidget(NWID_VSCROLLBAR, Colours::Brown, WID_MIND_SCROLL),
 	EndContainer(),
-	NWidget(WWT_PANEL, Colours::Brown),
+	/* The footer takes the pixels the list's rows leave over, so no strip shows below it (round 9 design, 3.6). */
+	NWidget(WWT_PANEL, Colours::Brown), SetResize(0, 1),
 		NWidget(WWT_PUSHTXTBTN, Colours::Brown, WID_MIND_FUND), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetPadding(4), SetStringTip(STR_MOBILE_INDUSTRY_FUND, STR_FUND_INDUSTRY_MANY_RANDOM_INDUSTRIES_TOOLTIP),
 	EndContainer(),
 };

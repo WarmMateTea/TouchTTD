@@ -1219,7 +1219,8 @@ static constexpr std::initializer_list<NWidgetPart> _nested_town_directory_mobil
 						SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_TD_SCROLLBAR), EndContainer(),
 		NWidget(NWID_VSCROLLBAR, Colours::Brown, WID_TD_SCROLLBAR),
 	EndContainer(),
-	NWidget(WWT_PANEL, Colours::Brown),
+	/* The footer takes the pixels the list's rows leave over, so no strip shows below it (round 9 design, 3.6). */
+	NWidget(WWT_PANEL, Colours::Brown), SetResize(0, 1),
 		NWidget(WWT_TEXT, Colours::Invalid, WID_TD_WORLD_POPULATION), SetMinimalSize(0, 24), SetPadding(0, 4, 0, 4), SetFill(1, 0), SetResize(1, 0),
 	EndContainer(),
 };
