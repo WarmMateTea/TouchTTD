@@ -23,6 +23,7 @@ enum class MobileSkinId : uint8_t {
 	Slate, ///< Dark, flat with a 1 px border.
 	Flat, ///< Light, flat, rounded.
 	Glass, ///< Dark, translucent over the map, rounded.
+	Night, ///< Dark and opaque, Glass's shapes and font (round 8 design, 4.2). After Glass: the setting stores the number.
 	End,
 };
 
