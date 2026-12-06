@@ -11,6 +11,7 @@
 #define MOBILE_TOUCH_H
 
 bool IsTouchInputActive();
+bool IsTouchTapPress();
 void TouchDown(int64_t finger, int x, int y);
 void TouchMove(int64_t finger, int x, int y);
 void TouchUp(int64_t finger, int x, int y);

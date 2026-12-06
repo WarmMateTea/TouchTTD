@@ -104,6 +104,16 @@ bool IsTouchInputActive()
 	return _touch.active;
 }
 
+/**
+ * Is the press being handled a tap: a finger lifted without moving (the touch layer clicks on lift)? A drag presses
+ * when it starts moving instead.
+ * @return \c true during a tap's press; also \c true for a mouse click, which can't be told from a drag yet.
+ */
+bool IsTouchTapPress()
+{
+	return !_touch.active || _touch.mode == TouchMode::Pressed;
+}
+
 static void MoveCursor(Point pt)
 {
 	_cursor.in_window = true;

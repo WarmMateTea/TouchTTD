@@ -22,7 +22,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 3 | Skin fixes: Classic, Classic dark (replaces Slate), Flat rework, Night (§2) | Built (part G); Night weight 600 and mono ▸ ▾, Classic 2× hub sprites and rows without bevels not yet |
 | 4 | Rounded corners and capsules (b), open shell items (§8) | Built (part H) |
 | 5 | Build sheet v2 (§4) | Built (part I) |
-| 6 | Track piece cycling (§5) | Not started |
+| 6 | Track piece cycling (§5) | Built (part J); the long-press menu is a later step |
 | 7 | Bridges while laying track (§6) | Not started |
 | 8 | Queue while paused (§7) | Not started |
 | 9 | Frosted prototype (c)+(d) | Not started |
@@ -236,3 +236,28 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 - Headless: Build → Railway → Track → the chip's "Something else…" reopens the sheet with Recent filled.
 - Screenshot: `screenshots/round9/P-build-sheet-v2-classic-night.png`.
+
+## Part J: tap again to change the track piece (§5)
+
+### Steps
+
+1. **`IsSingleTrackPiece(sel)`** (`mobile_build.cpp`): the pending selection is one piece of track from a tap. That means `DDSP_PLACE_RAIL`, not removing, the autorail method, `HT_RAIL` drawstyle, and one tile.
+2. **The piece** is the direction in `sel.drawstyle & HT_DIR_MASK`, which `HandleAutodirPlacement` builds (`GenericPlaceRail`).
+   - `TRACK_PIECE_CYCLE` = X, Y, top (`HT_DIR_HU`), right (`HT_DIR_VR`), bottom (`HT_DIR_HL`), left (`HT_DIR_VL`).
+   - `CycleTrackPiece` moves to the next one, skipping pieces already on the tile (`IsPlainRailTile` + `HasTrack`).
+   - A piece that can't be built stays in the cycle; the estimate shows the error.
+3. **In `MobileBuildOnViewportClick`** (Pending), **before the handles:** a tap on the piece's own tile cycles it, then shows it (`ShowFrozen`) and estimates again.
+   - The handle sits on that tile, so this check has to come first. To still let a drag from the handle stretch the piece, it applies only to a **tap**: `IsTouchTapPress()` (`mobile_touch.cpp`) is true while the touch layer delivers a tap's press on lift (`TouchMode::Pressed`), and false for a drag's press.
+   - Mouse clicks count as taps. In the mobile layout with a mouse (headless tests), a click on a single piece's handle cycles it instead of grabbing it.
+   - A tap on any other tile follows the second-tap rule as before.
+4. **The first piece** is the one the desktop's autorail picks from the tap's position in the tile, unchanged.
+5. **Status:** "Track: 1 piece · £90" with a second line, "1 of 6 · tap again for the next" (`STR_MOBILE_BUILD_STATUS_TRACK_PIECE`).
+
+### Not yet
+
+- The long-press 3×2 menu of pieces (§5, "a later step").
+- The haptic tick.
+
+### Tips
+
+- Headless: Track, then click the same tile three times. Screenshot: `screenshots/round9/L-track-piece-cycle-3-taps.png`.

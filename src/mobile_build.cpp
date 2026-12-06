@@ -62,6 +62,8 @@
 
 #include "table/strings.h"
 
+#include "mobile_touch.h"
+
 #include "safeguards.h"
 
 extern TileIndex _build_tunnel_endtile;
@@ -1063,6 +1065,50 @@ static bool WaitsForSecondTap(const PendingSelection &sel)
 	}
 }
 
+/** The order taps cycle the track pieces of one tile in (round 9 design, 5): X, Y, then the top, right, bottom and left corners. */
+static constexpr HighLightStyle TRACK_PIECE_CYCLE[] = {HT_DIR_X, HT_DIR_Y, HT_DIR_HU, HT_DIR_VR, HT_DIR_HL, HT_DIR_VL};
+
+/**
+ * Is a selection one piece of track from a tap (the Track tool), whose piece another tap on its tile changes?
+ * @param sel The selection.
+ * @return \c true for a single piece.
+ */
+static bool IsSingleTrackPiece(const PendingSelection &sel)
+{
+	return sel.proc == DDSP_PLACE_RAIL && !sel.remove && (sel.method & VPM_RAILDIRS) != 0 && (sel.drawstyle & HT_DRAG_MASK) == HT_RAIL && sel.StartTile() == sel.EndTile();
+}
+
+/**
+ * The position of a single piece in the cycle.
+ * @param sel The selection.
+ * @return 0-based index into #TRACK_PIECE_CYCLE.
+ */
+static uint GetTrackPieceIndex(const PendingSelection &sel)
+{
+	HighLightStyle dir = sel.drawstyle & HT_DIR_MASK;
+	for (uint i = 0; i < std::size(TRACK_PIECE_CYCLE); i++) {
+		if (TRACK_PIECE_CYCLE[i] == dir) return i;
+	}
+	return 0;
+}
+
+/**
+ * Change a single piece of track to the next one in the cycle, skipping pieces already on the tile.
+ * @param sel The selection.
+ */
+static void CycleTrackPiece(PendingSelection &sel)
+{
+	TileIndex tile = sel.StartTile();
+	uint index = GetTrackPieceIndex(sel);
+	for (uint step = 1; step <= std::size(TRACK_PIECE_CYCLE); step++) {
+		HighLightStyle dir = TRACK_PIECE_CYCLE[(index + step) % std::size(TRACK_PIECE_CYCLE)];
+		Track track = static_cast<Track>(dir);
+		if (IsPlainRailTile(tile) && HasTrack(tile, track)) continue;
+		sel.drawstyle = (sel.drawstyle & ~HT_DIR_MASK) | dir;
+		return;
+	}
+}
+
 /**
  * Can a selection run from one tile to another with its tool? Lines must be straight (rail: or diagonal); areas can
  * be any rectangle.
@@ -1117,6 +1163,19 @@ MobileViewportClick MobileBuildOnViewportClick(const Viewport &vp, int x, int y)
 					return MobileViewportClick::Consumed;
 				}
 			}
+			/* Track: a tap on the tile of a single piece changes the piece (round 9 design, 5). Before the handles: the
+			 * piece's handle is on that tile, and a drag from it still stretches the piece. */
+			if (IsSingleTrackPiece(_mb.sel) && IsTouchTapPress()) {
+				Point pt = GetTileBelowCursor();
+				if (pt.x != -1 && TileVirtXY(pt.x, pt.y) == _mb.sel.StartTile()) {
+					CycleTrackPiece(_mb.sel);
+					ShowFrozen(_mb.sel);
+					_mb.estimate = TrySelection(_mb.sel, true);
+					SetState(MobileBuildState::Pending);
+					return MobileViewportClick::Consumed;
+				}
+			}
+
 			TileIndex handle = FindHandle(vp, x, y);
 			if (handle != INVALID_TILE) {
 				/* Adjust: drag the touched end or corner, the opposite one stays where it is. */
@@ -1848,6 +1907,7 @@ static std::string GetMobileBuildStatusText(TextColour &colour)
 				colour = TextColour::Red;
 				return GetString(STR_MOBILE_BUILD_STATUS_ERROR, CapitaliseError(_mb.estimate.error));
 			}
+			if (IsSingleTrackPiece(_mb.sel)) return GetString(STR_MOBILE_BUILD_STATUS_TRACK_PIECE, _mb.estimate.cost, GetTrackPieceIndex(_mb.sel) + 1, std::size(TRACK_PIECE_CYCLE));
 			if (WaitsForSecondTap(_mb.sel)) return GetString(STR_MOBILE_BUILD_STATUS_TAP_OTHER_END, GetSelectionCostText(_mb.sel, _mb.estimate.cost));
 			return GetSelectionCostText(_mb.sel, _mb.estimate.cost);
 
