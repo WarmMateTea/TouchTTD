@@ -41,6 +41,7 @@
 #include "company_func.h"
 #include "openttd.h"
 #include "rail_map.h"
+#include "misc_cmd.h"
 #include "engine_func.h"
 #include "engine_base.h"
 #include "bridge.h"
@@ -163,7 +164,13 @@ struct BuildResult {
 	Money cost = 0; ///< Its cost when it succeeded.
 	std::string error; ///< Its error when it failed.
 	bool paused = false; ///< It can't be built because the game is paused.
+	bool queueable = false; ///< Paused, but it would build: it can wait in the queue (round 9 design, 7).
 };
+
+/** Constructions confirmed while paused, built in order when the game runs again (round 9 design, 7). */
+static std::vector<PendingSelection> _mobile_build_queue;
+static constexpr size_t MOBILE_BUILD_QUEUE_MAX = 20; ///< At most this many waiting constructions.
+static Money _mobile_build_queue_cost = 0; ///< The estimates of the queued constructions, summed.
 
 /** All state of the review flow. There is at most one construction in review at a time. */
 static struct {
@@ -393,10 +400,14 @@ static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 	if (capture.failed) result.error = capture.error.empty() ? GetString(capture.error_summary) : capture.error.GetDecodedString();
 	if (estimate_only && !result.failed && MobileBuildUnaffordable(result.cost, result.error)) result.failed = true;
 	if (capture.blocked_by_pause) {
-		/* Estimates work while paused, building doesn't: say so, and keep Build disabled until the game runs. */
-		result.failed = true;
+		/* Estimates work while paused, building doesn't. A construction that would build can wait in the queue
+		 * (single player, round 9 design, 7); otherwise say so, and keep Build disabled until the game runs. */
+		result.queueable = estimate_only && !result.failed && !_networking && _mobile_build_queue.size() < MOBILE_BUILD_QUEUE_MAX;
+		if (!result.failed) {
+			result.failed = true;
+			result.error = GetString(result.queueable ? STR_MOBILE_BUILD_STATUS_PAUSED_QUEUE : STR_MOBILE_BUILD_STATUS_PAUSED);
+		}
 		result.paused = true;
-		result.error = GetString(STR_MOBILE_BUILD_STATUS_PAUSED);
 	}
 	return result;
 }
@@ -1775,6 +1786,18 @@ void MobileBuildConfirm()
 {
 	if (!MobileBuildCanConfirm()) return;
 
+	if (MobileBuildCanQueue()) {
+		/* Paused: the construction waits; nothing is spent yet (round 9 design, 7). */
+		_mobile_build_queue.push_back(_mb.sel);
+		_mobile_build_queue_cost += _mb.estimate.cost;
+		ReleaseHighlight();
+		_mb.estimate = {};
+		SetState(MobileBuildState::Idle);
+		_mb.message.clear();
+		SetWindowDirty(WindowClass::MobileStatus, 0);
+		return;
+	}
+
 	PendingSelection sel = _mb.sel;
 	bool is_waypoint = sel.IsWaypoint();
 	bool offer_undo = GetMobileBuildKind() == MobileBuildKind::Build && !sel.tunnel && !sel.depot && !sel.station && (is_waypoint || !SelectionHasTrack(sel));
@@ -2054,10 +2077,96 @@ static std::string GetMobileBuildStatusText(TextColour &colour)
 	}
 }
 
+/** @return Whether the selection in review can wait in the queue: paused, and it would build (round 9 design, 7). */
+bool MobileBuildCanQueue()
+{
+	return _mb.state == MobileBuildState::Pending && _mb.estimate.valid && _mb.estimate.queueable && _pause_mode.Any();
+}
+
 bool MobileBuildCanConfirm()
 {
+	if (MobileBuildCanQueue()) return true;
 	return _mb.state == MobileBuildState::Pending && _mb.estimate.valid && !_mb.estimate.failed && !IsMobileBuildWaiting();
 }
+
+/**
+ * Style a toolbar's Build button for what confirming does: the kind's word and colour, or Queue (select colour,
+ * nothing is spent yet) while paused (round 9 design, 7). Disabled, it's grey like the disabled Cancel.
+ * @param confirm The button.
+ * @param kind What it does.
+ */
+void StyleMobileBuildConfirm(NWidgetCore *confirm, MobileBuildKind kind)
+{
+	if (MobileBuildCanQueue()) {
+		confirm->colour = Colours::LightBlue;
+		confirm->SetString(STR_MOBILE_BUILD_CONFIRM_QUEUE);
+		return;
+	}
+	confirm->colour = !MobileBuildCanConfirm() ? Colours::Grey : ((kind == MobileBuildKind::Build || kind == MobileBuildKind::Change) ? Colours::Green : Colours::Red);
+	static const StringID labels[] = {STR_MOBILE_BUILD_CONFIRM_BUILD, STR_MOBILE_BUILD_CONFIRM_REMOVE, STR_MOBILE_BUILD_CONFIRM_DEMOLISH, STR_MOBILE_BUILD_CONFIRM_CONVERT, STR_MOBILE_BUILD_CONFIRM_CHANGE};
+	confirm->SetString(labels[to_underlying(kind)]);
+}
+
+/** The toolbar's status line was tapped: while paused, that resumes the game (round 9 design, 7; the user's request). */
+void MobileBuildStatusClicked()
+{
+	if (!_pause_mode.Test(PauseMode::Normal) || (_networking && !_network_server)) return;
+	Command<Commands::Pause>::Post(PauseMode::Normal, false);
+}
+
+/** @return How many constructions wait in the queue. */
+size_t GetMobileBuildQueueSize()
+{
+	return _mobile_build_queue.size();
+}
+
+/** @return The summed estimates of the queued constructions. */
+Money GetMobileBuildQueueCost()
+{
+	return _mobile_build_queue_cost;
+}
+
+/** Forget the queue (the game ended, or the player cleared it). */
+void ClearMobileBuildQueue()
+{
+	_mobile_build_queue.clear();
+	_mobile_build_queue_cost = 0;
+	SetWindowDirty(WindowClass::MobileStatus, 0);
+}
+
+/** The game runs again: build the queued constructions in order, and say how it went (round 9 design, 7). */
+static void RunMobileBuildQueue()
+{
+	std::vector<PendingSelection> queue = std::move(_mobile_build_queue);
+	ClearMobileBuildQueue();
+	uint built = 0;
+	Money cost = 0;
+	std::string first_error;
+	for (const PendingSelection &sel : queue) {
+		BuildResult result = TrySelection(sel, false);
+		if (result.failed) {
+			if (first_error.empty()) first_error = result.error;
+			continue;
+		}
+		built++;
+		cost += result.cost;
+	}
+	if (built == queue.size()) {
+		ShowMobileQueueResult(GetString(STR_MOBILE_BUILD_QUEUE_DONE, built, cost), false);
+	} else {
+		ShowMobileQueueResult(GetString(STR_MOBILE_BUILD_QUEUE_PARTLY, built, queue.size(), queue.size() - built, first_error), true);
+	}
+}
+
+/** Run the queue when the game is unpaused. */
+static const IntervalTimer<TimerWindow> _mobile_build_queue_watch = {std::chrono::milliseconds(100), [](auto) {
+	if (_mobile_build_queue.empty() || _pause_mode.Any()) return;
+	if (_game_mode != GameMode::Normal) {
+		ClearMobileBuildQueue();
+		return;
+	}
+	RunMobileBuildQueue();
+}};
 
 bool MobileBuildCanCancel()
 {

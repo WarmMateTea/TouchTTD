@@ -102,9 +102,7 @@ void MobileToolbarWindow::UpdateMobileWidgets()
 		kind = MobileBuildKind::Demolish;
 	}
 	NWidgetCore *confirm = this->GetWidget<NWidgetCore>(WID_MTB_CONFIRM);
-	confirm->colour = !MobileBuildCanConfirm() ? Colours::Grey : ((kind == MobileBuildKind::Build || kind == MobileBuildKind::Change) ? Colours::Green : Colours::Red);
-	static const StringID labels[] = {STR_MOBILE_BUILD_CONFIRM_BUILD, STR_MOBILE_BUILD_CONFIRM_REMOVE, STR_MOBILE_BUILD_CONFIRM_DEMOLISH, STR_MOBILE_BUILD_CONFIRM_CONVERT, STR_MOBILE_BUILD_CONFIRM_CHANGE};
-	confirm->SetString(labels[to_underlying(kind)]);
+	StyleMobileBuildConfirm(confirm, kind);
 	this->SetWidgetDisabledState(WID_MTB_CONFIRM, !MobileBuildCanConfirm());
 	/* Cancel drops the selection in review, or else the selected tool. */
 	this->SetWidgetDisabledState(WID_MTB_CANCEL, !MobileBuildCanCancel() && !own_tool && !picker_open);
@@ -157,7 +155,7 @@ bool MobileToolbarWindow::OnMobileClick(WidgetID widget)
 		case WID_MTB_ROTATE: MobileBuildRotateDepot(); return true;
 		case WID_MTB_SHOW_TOOLS: CloseMobileSheetPublic(); return true;
 		case WID_MTB_EXIT: this->Close(); return true;
-		case WID_MTB_STATUS: return true;
+		case WID_MTB_STATUS: MobileBuildStatusClicked(); return true;
 		default: return false;
 	}
 }

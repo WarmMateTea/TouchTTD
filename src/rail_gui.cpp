@@ -747,10 +747,7 @@ struct BuildRailToolbarWindow : Window {
 
 		MobileBuildKind kind = this->GetToolKind();
 		NWidgetCore *confirm = this->GetWidget<NWidgetCore>(WID_RAT_CONFIRM);
-		/* Disabled, it's grey like the disabled Cancel: dark green read as nearly active. */
-		confirm->colour = !MobileBuildCanConfirm() ? Colours::Grey : ((kind == MobileBuildKind::Build || kind == MobileBuildKind::Change) ? Colours::Green : Colours::Red);
-		static const StringID labels[] = {STR_MOBILE_BUILD_CONFIRM_BUILD, STR_MOBILE_BUILD_CONFIRM_REMOVE, STR_MOBILE_BUILD_CONFIRM_DEMOLISH, STR_MOBILE_BUILD_CONFIRM_CONVERT, STR_MOBILE_BUILD_CONFIRM_CHANGE};
-		confirm->SetString(labels[to_underlying(kind)]);
+		StyleMobileBuildConfirm(confirm, kind);
 		this->SetWidgetDisabledState(WID_RAT_CONFIRM, !MobileBuildCanConfirm());
 		/* Cancel drops the selection in review, or else the selected tool. */
 		this->SetWidgetDisabledState(WID_RAT_CANCEL, !MobileBuildCanCancel() && _thd.GetCallbackWnd() != this);
@@ -1003,7 +1000,7 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_ROTATE: MobileBuildRotateDepot(); return;
 			case WID_RAT_SHOW_TOOLS: CloseMobileSheetPublic(); return;
 			case WID_RAT_EXIT: this->Close(); return;
-			case WID_RAT_STATUS: return;
+			case WID_RAT_STATUS: MobileBuildStatusClicked(); return;
 			default: break;
 		}
 
