@@ -1034,6 +1034,59 @@ static TileIndex FindHandle(const Viewport &vp, int x, int y)
 }
 
 /**
+ * Does a pending selection wait for its other end (round 8 design, 1.3)? That is a single tile from a tap with a tool
+ * that lays a line or an area: track, road, tram, canal, demolish, convert, landscaping.
+ * @param sel The selection.
+ * @return \c true when a tap elsewhere on the map sets the other end.
+ */
+static bool WaitsForSecondTap(const PendingSelection &sel)
+{
+	if (sel.StartTile() != sel.EndTile() || sel.station || sel.depot || sel.tunnel || sel.one_way || sel.tap_post != nullptr) return false;
+	switch (sel.proc) {
+		case DDSP_PLACE_RAIL:
+		case DDSP_PLACE_ROAD_X_DIR:
+		case DDSP_PLACE_ROAD_Y_DIR:
+		case DDSP_PLACE_AUTOROAD:
+		case DDSP_DEMOLISH_AREA:
+		case DDSP_CONVERT_RAIL:
+		case DDSP_CONVERT_ROAD:
+		case DDSP_RAISE_AND_LEVEL_AREA:
+		case DDSP_LOWER_AND_LEVEL_AREA:
+		case DDSP_LEVEL_AREA:
+		case DDSP_PLANT_TREES:
+		case DDSP_CREATE_WATER:
+			return true;
+		default:
+			return false;
+	}
+}
+
+/**
+ * Can a selection run from one tile to another with its tool? Lines must be straight (rail: or diagonal); areas can
+ * be any rectangle.
+ * @param sel The selection, whose method tells the shape.
+ * @param from The first end.
+ * @param to The other end.
+ * @return \c true when the two tiles make a valid selection.
+ */
+static bool IsValidSecondTap(const PendingSelection &sel, TileIndex from, TileIndex to)
+{
+	int dx = abs(static_cast<int>(TileX(to)) - static_cast<int>(TileX(from)));
+	int dy = abs(static_cast<int>(TileY(to)) - static_cast<int>(TileY(from)));
+	switch (sel.method & ~(VPM_RAILDIRS | VPM_SIGNALDIRS)) {
+		case VPM_X_AND_Y:
+		case VPM_X_AND_Y_LIMITED:
+			return true;
+		case VPM_FIX_X: return dx == 0;
+		case VPM_FIX_Y: return dy == 0;
+		default:
+			if (dx == 0 || dy == 0) return true;
+			/* Rail also runs diagonally: the same number of tiles across both axes. */
+			return (sel.method & VPM_RAILDIRS) != 0 && dx == dy;
+	}
+}
+
+/**
  * A click on the main viewport while a construction is in review.
  * @param vp The viewport.
  * @param x Screen x.
@@ -1072,6 +1125,25 @@ MobileViewportClick MobileBuildOnViewportClick(const Viewport &vp, int x, int y)
 				if (_mb.sel.station) VpSetPlaceSizingLimit(_settings_game.station.station_spread);
 				_mb.adjusting = true;
 				return MobileViewportClick::Consumed;
+			}
+
+			/* Second-tap laying (round 8 design, 1.3): after a first tap, a tap elsewhere is the other end when the two
+			 * make a valid line or area; otherwise the first end moves there. Either is a sizing from a fixed tile that
+			 * the lifted finger ends, like dragging a handle. */
+			if (WaitsForSecondTap(_mb.sel)) {
+				Point pt = GetTileBelowCursor();
+				if (pt.x != -1) {
+					TileIndex tapped = TileVirtXY(pt.x, pt.y);
+					TileIndex first = _mb.sel.StartTile();
+					TileIndex fixed = IsValidSecondTap(_mb.sel, first, tapped) ? first : tapped;
+					ReleaseHighlight();
+					SetRailRemoveMode(_mb.sel.remove);
+					VpStartPlaceSizing(fixed, _mb.sel.method, _mb.sel.proc);
+					/* A tap may be lifted before a frame drags the end: put it at the tapped tile now. */
+					VpSelectTilesWithMethod(pt.x, pt.y, _mb.sel.method);
+					_mb.adjusting = true;
+					return MobileViewportClick::Consumed;
+				}
 			}
 
 			/* Move: a drag starting inside a station or depot moves it. */
@@ -1751,6 +1823,9 @@ std::string GetMobileBuildStatus(TextColour &colour)
 	std::string status = GetMobileBuildStatusText(colour);
 	/* The status names the tool it's about ("Track: Tap the other end"), but not errors. */
 	if (_mb.tool_name == STR_NULL || status.empty() || colour == TextColour::Red) return status;
+	/* "Demolish 16 tiles" already says what it is about. */
+	std::string name = GetString(_mb.tool_name);
+	if (status.starts_with(name)) return status;
 	return GetString(STR_MOBILE_BUILD_STATUS_TOOL, _mb.tool_name, status);
 }
 
@@ -1771,6 +1846,7 @@ static std::string GetMobileBuildStatusText(TextColour &colour)
 				colour = TextColour::Red;
 				return GetString(STR_MOBILE_BUILD_STATUS_ERROR, CapitaliseError(_mb.estimate.error));
 			}
+			if (WaitsForSecondTap(_mb.sel)) return GetString(STR_MOBILE_BUILD_STATUS_TAP_OTHER_END, GetSelectionCostText(_mb.sel, _mb.estimate.cost));
 			return GetSelectionCostText(_mb.sel, _mb.estimate.cost);
 
 		case MobileBuildState::Done: {
