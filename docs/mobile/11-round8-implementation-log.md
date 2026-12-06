@@ -317,3 +317,16 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 
 - Switch the skin headless from the console: `setting mobile_skin 1` (0 Classic, 1 Slate, 2 Flat, 3 Glass).
 - Screenshot: `screenshots/round8/L-slate-overlay-scrollbar.png` (the town list before and after scrolling).
+
+## Part M: on the phone (6 Dec)
+
+- **Install:** `7cb17ba3bc` (items 1–4 and the overlay scrollbar), installed over the relay (port 37843). Checked on the phone:
+  - A map tap closes the Company sheet.
+  - Build opens the Build sheet; Railway opens the labelled toolbar.
+  - The second tap stretches the track.
+  - Three rounds of taps, handle drags and pans caused no crash. `adb input` is single-finger only.
+- **Bug (user's screenshot):** after the Build sheet, the station picker filled the whole screen, so nothing could be placed.
+  - Cause: `ShowMobileBuildSheet` sets `_sheet.full = true` and nothing cleared it, so the next window in the slot opened full height too.
+  - Fix: `MobileBuildSheetWindow::Close` clears `_sheet.full`. Screenshot: `screenshots/round8/P-station-picker-half-after-build-sheet.png`.
+- **Seen:** the "Paused while you were away" banner covers the Build sheet's title bar and its ✕. To fix with item 9 (the pause banner).
+- **Crash watch:** the app's logcat (`--pid`) ran for the whole session, 1366 lines, with no fatal signal or exception. The phone then went offline. The crash is still not reproduced.
