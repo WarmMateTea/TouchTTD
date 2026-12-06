@@ -145,6 +145,8 @@ int MobileSkinChromeMargin();
 bool MobileSkinDrawScrollbar(const Rect &r, bool vertical, int arrow, bool first_clicked, bool second_clicked, int thumb_start, int thumb_end, bool dragged);
 bool MobileSkinDrawClearButton(const Rect &r, bool empty, bool lowered);
 void DrawMobileRowLine(int left, int right, int y);
+std::string_view MobileMonoIcon(SpriteID sprite);
+bool MobileSkinDrawMonoIcon(std::string_view id, const Rect &r, int size, bool selected, bool disabled);
 void DrawMobileTotalRow(const Rect &r);
 void DrawMobileRowHighlight(const Rect &r);
 

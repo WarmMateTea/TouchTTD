@@ -60,7 +60,7 @@ void ShowMobileTypeChipDropdown(Window *toolbar, WidgetID widget, bool road, Roa
 void OnMobileTypeChipSelect(int index, bool road);
 void ShowMobileBuildFlyoutForToolbar(Window *toolbar, WidgetID widget);
 bool ShowMobileError(const std::string &summary, const std::string &detail);
-void DrawMobileIconButton(const Rect &r, SpriteID sprite, StringID label, bool lowered, bool disabled, FontSize font_size = FontSize::Small);
+void DrawMobileIconButton(const Rect &r, SpriteID sprite, StringID label, bool lowered, bool disabled, FontSize font_size = FontSize::Small, std::string_view mono = {});
 void DrawMobileTitle(const Rect &r, std::string_view text);
 
 void ShowMobileNewsBanner();

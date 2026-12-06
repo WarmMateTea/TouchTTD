@@ -23,6 +23,7 @@
 
 #include "mobile_skin.h"
 #include "mobile_gui.h"
+#include "mobile_icons.h"
 
 #include "table/sprites.h"
 #include "table/strings.h"
@@ -379,6 +380,11 @@ static inline void DrawImageButtons(const Rect &r, WidgetType type, Colours colo
 	DrawFrameRect(r, colour, clicked ? FrameFlag::Lowered : FrameFlags{});
 
 	if ((type & WWT_MASK) == WWT_IMGBTN_2 && clicked) img++; // Show different image when clicked for #WWT_IMGBTN_2.
+	/* Skins with the mono icon sheet draw its icon instead (round 8 design, 6). */
+	if (std::string_view mono = MobileMonoIcon(img); !mono.empty()) {
+		int offset = clicked ? ScaleGUITrad(1) : 0;
+		if (MobileSkinDrawMonoIcon(mono, r.Translate(offset, offset), 18, clicked, false)) return;
+	}
 	DrawSpriteIgnorePadding(img, PAL_NONE, r, align);
 }
 
@@ -3091,12 +3097,15 @@ void NWidgetLeaf::Draw(const Window *w)
 			DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
 			SpriteID sprite = this->widget_data.sprite;
 			if (this->type == WWT_IMGBTN_2 && clicked) sprite++;
-			Dimension d = GetSpriteSize(sprite);
+			std::string_view mono = MobileMonoIcon(sprite);
+			Dimension d = !mono.empty() && HasMobileIcon(mono) ? Dimension(ScaleGUITrad(18), ScaleGUITrad(18)) : GetSpriteSize(sprite);
 			int small = GetCharacterHeight(FontSize::Small);
 			int gap = ScaleGUITrad(3);
 			int offset = clicked ? ScaleGUITrad(1) : 0;
 			int top = CentreBounds(r.top, r.bottom + 1, d.height + gap + small) + offset;
-			DrawSprite(sprite, this->IsDisabled() ? PALETTE_TO_GREY : PAL_NONE, CentreBounds(r.left, r.right + 1, d.width) + offset, top);
+			int left = CentreBounds(r.left, r.right + 1, d.width) + offset;
+			Rect icon{left, top, left + static_cast<int>(d.width) - 1, top + static_cast<int>(d.height) - 1};
+			if (!MobileSkinDrawMonoIcon(mono, icon, 18, clicked, this->IsDisabled())) DrawSprite(sprite, this->IsDisabled() ? PALETTE_TO_GREY : PAL_NONE, left, top);
 			DrawString(r.left + ScaleGUITrad(1), r.right - ScaleGUITrad(1), top + d.height + gap, label, this->IsDisabled() ? TextColour::Grey : TextColour::Black, AlignmentH::Centre, false, FontSize::Small);
 			break;
 		}

@@ -10,6 +10,7 @@
 #include "stdafx.h"
 #include "mobile_skin.h"
 #include "mobile_gui.h"
+#include "mobile_icons.h"
 #include "palette_func.h"
 #include "table/sprites.h"
 #include "settings_type.h"
@@ -849,4 +850,81 @@ void DrawMobileRowHighlight(const Rect &r)
 	int passes;
 	PixelColour colour = ResolveToken(t.row_highlight, t.inset_bg, passes);
 	FillToken(r, colour, passes);
+}
+
+/**
+ * The mono icon that replaces a classic sprite in skins that use the mono icon sheet (Flat, Glass, Night; round 8
+ * design, 6). NewGRF rail and road types have their own sprites, which aren't listed, so they keep them.
+ * @param sprite The classic sprite.
+ * @return The icon's id, or empty to draw the sprite.
+ */
+std::string_view MobileMonoIcon(SpriteID sprite)
+{
+	if (!IsMobileSkinned() || _mobile_skin_viewport || !GetMobileSkin().mono_icons) return {};
+	switch (sprite) {
+		case SPR_IMG_AUTORAIL: case SPR_IMG_AUTOELRAIL: case SPR_IMG_AUTOMONO: case SPR_IMG_AUTOMAGLEV: return "track";
+		case SPR_IMG_RAIL_STATION: return "station";
+		case SPR_IMG_RAIL_SIGNALS: return "signals";
+		case SPR_IMG_DEPOT_RAIL: case SPR_IMG_DEPOT_ELRAIL: case SPR_IMG_DEPOT_MONO: case SPR_IMG_DEPOT_MAGLEV: return "depot";
+		case SPR_IMG_BRIDGE: return "bridge";
+		case SPR_IMG_TUNNEL_RAIL: case SPR_IMG_TUNNEL_MONO: case SPR_IMG_TUNNEL_MAGLEV: case SPR_IMG_ROAD_TUNNEL: return "tunnel";
+		case SPR_IMG_WAYPOINT: return "waypoint";
+		case SPR_IMG_DYNAMITE: return "demolish";
+		case SPR_IMG_REMOVE: return "remove";
+		case SPR_IMG_CONVERT_RAIL: case SPR_IMG_CONVERT_ELRAIL: case SPR_IMG_CONVERT_MONO: case SPR_IMG_CONVERT_MAGLEV: case SPR_IMG_CONVERT_ROAD: return "convert";
+		case SPR_IMG_AUTOROAD: return "road";
+		case SPR_IMG_AUTOTRAM: return "tram";
+		case SPR_IMG_BUS_STATION: return "busstop";
+		case SPR_IMG_TRUCK_BAY: return "truckstop";
+		case SPR_IMG_ROAD_DEPOT: return "roaddepot";
+		case SPR_IMG_ROAD_ONE_WAY: return "oneway";
+		case SPR_IMG_BUILD_CANAL: return "canal";
+		case SPR_IMG_BUILD_LOCK: return "lock";
+		case SPR_IMG_SHIP_DOCK: return "dock";
+		case SPR_IMG_BUOY: return "buoy";
+		case SPR_IMG_SHIP_DEPOT: return "shipdepot";
+		case SPR_IMG_AQUEDUCT: return "aqueduct";
+		case SPR_IMG_AIRPORT: return "airport";
+		case SPR_IMG_TERRAFORM_UP: return "raise";
+		case SPR_IMG_TERRAFORM_DOWN: return "lower";
+		case SPR_IMG_LEVEL_LAND: return "level";
+		case SPR_IMG_PLANTTREES: return "trees";
+		case SPR_IMG_BUY_LAND: return "buyland";
+		case SPR_IMG_SIGN: return "sign";
+		case SPR_IMG_PAUSE: return "pause";
+		case SPR_IMG_PLAY_MUSIC: return "play";
+		case SPR_IMG_FASTFORWARD: return "fast";
+		case SPR_IMG_SMALLMAP: return "minimap";
+		case SPR_IMG_SETTINGS: return "settings";
+		case SPR_IMG_COMPANY_FINANCE: return "finances";
+		case SPR_IMG_TOWN: return "town";
+		case SPR_IMG_INDUSTRY: return "industry";
+		case SPR_IMG_TRAINLIST: return "train";
+		case SPR_IMG_TRUCKLIST: return "roadveh";
+		case SPR_IMG_SHIPLIST: return "ship";
+		case SPR_IMG_AIRPLANESLIST: return "aircraft";
+		case SPR_IMG_GRAPHS: return "graph";
+		case SPR_IMG_COMPANY_LEAGUE: return "league";
+		case SPR_IMG_STORY_BOOK: return "story";
+		case SPR_IMG_GOAL: return "goal";
+		default: return {};
+	}
+}
+
+/**
+ * Draw a mono icon centred in a rectangle, tinted with the text token of its surface: `button.text`, `select.text`
+ * on a selected button, `button.text.disabled` on a disabled one.
+ * @param id The icon (see #MobileMonoIcon).
+ * @param r Where to centre it.
+ * @param size Its size in GUI pixels at 1x (18 on tools, 14 in rows and chips, 24 on tiles).
+ * @param selected It sits on a selected or lowered button.
+ * @param disabled It sits on a disabled button.
+ * @return \c false when the icon doesn't exist: draw the classic sprite.
+ */
+bool MobileSkinDrawMonoIcon(std::string_view id, const Rect &r, int size, bool selected, bool disabled)
+{
+	if (id.empty() || !HasMobileIcon(id)) return false;
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	const MobileSkinColour &token = disabled ? t.button_text_disabled : (selected ? t.select_text : t.button_text);
+	return DrawMobileIconCentred(id, r, ScaleGUITrad(size), PixelColour{TokenIndex(token)});
 }
