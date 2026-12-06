@@ -337,3 +337,13 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
   - Likely causes: a kill from outside (SIGKILL after an ANR, or the low-memory killer), or a native crash that only the system's crash dump records.
   - Reading the device's crash buffer is outside what this project may read (only the app's own logs). It needs the user's go-ahead, or the user can look themselves.
 - **Tip:** the background reattach loop (`scratchpad/phone/watch.sh`) didn't survive an adb server that hangs on a dead link: it logged 4 lines. What worked was `logcat -d --pid=<old pid>` after reconnecting. The buffer keeps the dead process's lines for a while.
+- **The cause, found with the user's go-ahead (6 Dec):**
+  - The crash buffer (`logcat -b crash`, read only for TouchTTD lines) has nothing for the game, so this was not a native crash.
+  - New: `OpenTTDActivity.exportExitReasons()` writes Android's record of the game's last exits (`getHistoricalProcessExitReasons`, API 30+) to the log and to `crash/exit-reasons.txt`, and copies ANR traces next to it.
+  - The 02:17:44 death is **reason 1 (EXIT_SELF), status 1**: the game called `exit(1)` itself, in the foreground. So did two deaths on 5 Dec (21:28, 21:31).
+  - In OpenTTD that is `UserErrorI` → `std::_Exit(1)`. Its message only went to stderr, which Android drops. (`FatalError` and asserts `abort()`, which would show as a native crash.)
+- **Fix (`f8031ca858`):**
+  - `ShowOSErrorBox` (`os/unix/unix.cpp`) also writes the error to the Android log (tag TouchTTD).
+  - The most likely `UserError` is `SDL3: Couldn't get window surface` (`sdl3_default_v.cpp`, `AllocateBackingStore`): Android recreates the surface on its own thread, and the log had `BLASTBufferQueue: Failed to acquire a buffer` just before the death. On Android it now retries for up to 2 s before giving up.
+  - Installed on the phone. If the game still vanishes, the next run's log says which error ended it.
+- **Tip:** after a "vanished" game, read `/sdcard/Android/data/io.github.warmmatetea.touchttd/files/crash/exit-reasons.txt`. Reasons: 1 exit self (status = exit code), 2 signaled, 3 low memory, 4 crash (Java), 5 native crash, 6 ANR, 13 other (MIUI's swipe-up), 16 package updated.
