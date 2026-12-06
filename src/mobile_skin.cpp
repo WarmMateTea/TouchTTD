@@ -943,3 +943,21 @@ bool MobileSkinDrawMonoIcon(std::string_view id, const Rect &r, int size, bool s
 	const MobileSkinColour &token = disabled ? t.button_text_disabled : (selected ? t.select_text : t.button_text);
 	return DrawMobileIconCentred(id, r, ScaleGUITrad(size), PixelColour{TokenIndex(token)});
 }
+
+/**
+ * Does the skin float its shell: the hub rail or dock, the construction toolbar and the sheet sit apart from the
+ * screen edges, rounded (round 8 design, 4.1; Glass and Night)?
+ * @return \c true for a floating shell.
+ */
+bool MobileSkinFloatingShell()
+{
+	if (!IsMobileSkinned()) return false;
+	MobileSkinId id = GetMobileSkin().id;
+	return id == MobileSkinId::Glass || id == MobileSkinId::Night;
+}
+
+/** @return The gap between the floating shell and the safe area's edges, in pixels; 0 when the shell is docked. */
+int MobileSkinShellGap()
+{
+	return MobileSkinFloatingShell() ? ScaleGUITrad(6) : 0;
+}

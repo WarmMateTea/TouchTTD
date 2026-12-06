@@ -16,7 +16,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | 4 | "Tap the map to close panels" (§2) | Built (part K); chat keyboard rule not done |
 | 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Built (parts L, N): overlay thumb, row tokens, total rows; thumb fade and header rows not yet |
 | 6 | Icon integration (§6) | Built (part O) for Flat and Glass: tools, dock, More, Build sheet, pill buttons; the type chip and rows still use sprites |
-| 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Night skin built (part P); the floating shell next |
+| 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Night skin (part P); floating placement (part Q); unfilled hub buttons, one-line pill, capsule Build, round handles not yet |
 | 8 | Glass: no map text under panels, tokens, shell (§4.3 c, §4.4) | Not started |
 | 9 | Smaller fixes (§7) | Not started |
 | 10 | Frosted estimate (§4.3), report only | Not started |
@@ -442,3 +442,25 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 ### Tips
 
 - Headless: `setting mobile_skin 4`. Screenshots: `screenshots/round8/L-night-toolbar.png`, `L-night-finances.png`.
+
+## Part Q: the floating shell's placement (§4.1, first part)
+
+### Steps
+
+1. **`MobileSkinFloatingShell()`** (`mobile_skin.cpp`) is true for Glass and Night. **`MobileSkinShellGap()`** is 6 GUI px for them and 0 for the others.
+2. **`GetMobileEdgeGaps()`** returns no gaps for a floating shell. The bars' edge spacers (which fill the system insets in the docked skins) shrink to nothing, and the bars stay inside the safe area.
+3. **`RelocateMobileWindows()`:**
+   - Landscape: the hub rail sits 6 from the left, top and bottom of the safe area. The construction toolbar sits 6 above the bottom and 6 from the rail and the sheet.
+   - Portrait: the dock and the toolbar sit 6 from the sides and 6 above the bottom.
+4. **`GetSheetSlot()`:** the landscape side panel and the portrait sheet are inset by 6 on every side.
+5. **Classic, Slate and Flat** are unchanged: a gap of 0 gives the old arithmetic.
+
+### Not yet
+
+- The window corners are square. The rounded panel is drawn inside a rectangular window, and anti-aliased corners are piece (b) of the Frosted estimate.
+- Hub buttons have no fill except the active one.
+- The pill on one line, the round 36 minimap button, the capsule Build with ✓, round map handles.
+
+### Tips
+
+- Screenshots: `screenshots/round8/L-night-floating-shell.png`, `P-night-floating-dock-toolbar.png`.
