@@ -53,6 +53,7 @@ void ShowMobileMenuBanner(std::string &&text);
 void PlaceMobileMenuBanner(Window *w);
 void ShowMobileBuildSheet();
 StringID GetMobileToolLabel(const Window *w, WidgetID widget);
+void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size);
 bool IsMobileTramToolbar();
 void DrawMobileMoreButton(const Rect &r);
 void DrawMobileTypeChip(const Rect &r, StringID heading, SpriteID sprite, const std::string &name);
@@ -60,7 +61,7 @@ void ShowMobileTypeChipDropdown(Window *toolbar, WidgetID widget, bool road, Roa
 void OnMobileTypeChipSelect(int index, bool road);
 void ShowMobileBuildFlyoutForToolbar(Window *toolbar, WidgetID widget);
 bool ShowMobileError(const std::string &summary, const std::string &detail);
-void DrawMobileIconButton(const Rect &r, SpriteID sprite, StringID label, bool lowered, bool disabled, FontSize font_size = FontSize::Small, std::string_view mono = {});
+void DrawMobileIconButton(const Rect &r, SpriteID sprite, StringID label, bool lowered, bool disabled, FontSize font_size = FontSize::Normal, std::string_view mono = {});
 void DrawMobileTitle(const Rect &r, std::string_view text);
 
 void ShowMobileNewsBanner();

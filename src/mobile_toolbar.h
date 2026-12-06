@@ -80,7 +80,7 @@ Window *GetMobileToolbar();
 		EndContainer(), \
 	EndContainer()
 
-#define MOBILE_TOOLBAR_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(46, 56), SetSpriteTip(sprite, tip)
+#define MOBILE_TOOLBAR_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(52, 56), SetSpriteTip(sprite, tip)
 
 /** The status line, Turn, Cancel and Build (or Undo, or Show tools) of a mobile toolbar. */
 #define MOBILE_TOOLBAR_CONFIRM_PARTS \

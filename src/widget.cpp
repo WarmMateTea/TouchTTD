@@ -3099,14 +3099,14 @@ void NWidgetLeaf::Draw(const Window *w)
 			if (this->type == WWT_IMGBTN_2 && clicked) sprite++;
 			std::string_view mono = MobileMonoIcon(sprite);
 			Dimension d = !mono.empty() && HasMobileIcon(mono) ? Dimension(ScaleGUITrad(18), ScaleGUITrad(18)) : GetSpriteSize(sprite);
-			int small = GetCharacterHeight(FontSize::Small);
+			int small = GetCharacterHeight(FontSize::Normal); // Labels use the normal font (round 9 design, 3.1).
 			int gap = ScaleGUITrad(3);
 			int offset = clicked ? ScaleGUITrad(1) : 0;
 			int top = CentreBounds(r.top, r.bottom + 1, d.height + gap + small) + offset;
 			int left = CentreBounds(r.left, r.right + 1, d.width) + offset;
 			Rect icon{left, top, left + static_cast<int>(d.width) - 1, top + static_cast<int>(d.height) - 1};
 			if (!MobileSkinDrawMonoIcon(mono, icon, 18, clicked, this->IsDisabled())) DrawSprite(sprite, this->IsDisabled() ? PALETTE_TO_GREY : PAL_NONE, left, top);
-			DrawString(r.left + ScaleGUITrad(1), r.right - ScaleGUITrad(1), top + d.height + gap, label, this->IsDisabled() ? TextColour::Grey : TextColour::Black, AlignmentH::Centre, false, FontSize::Small);
+			DrawString(r.left + ScaleGUITrad(1), r.right - ScaleGUITrad(1), top + d.height + gap, label, this->IsDisabled() ? TextColour::Grey : TextColour::Black, AlignmentH::Centre, false, FontSize::Normal);
 			break;
 		}
 
