@@ -15,7 +15,7 @@ Design input: `handoffs/16-design-to-impl-round8.md` (reply to `handoffs/15-impl
 | 3 | Second-tap laying (§1.3) | Built (part J), haptic tick not yet (no haptics bridge) |
 | 4 | "Tap the map to close panels" (§2) | Built (part K); chat keyboard rule not done |
 | 5 | Tables and scrolling tokens + overlay scrollbar (§5) | Built (parts L, N): overlay thumb, row tokens, total rows; thumb fade and header rows not yet |
-| 6 | Icon integration (§6) | Loader and ⚠ built (part A); the other icons go in with items 2 and 7 |
+| 6 | Icon integration (§6) | Built (part O) for Flat and Glass: tools, dock, More, Build sheet, pill buttons; the type chip and rows still use sprites |
 | 7 | Night skin + the pilot shell for Glass and Night (§4.1, §4.2) | Not started |
 | 8 | Glass: no map text under panels, tokens, shell (§4.3 c, §4.4) | Not started |
 | 9 | Smaller fixes (§7) | Not started |
@@ -390,3 +390,32 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 ### Tips
 
 - Screenshot: `screenshots/round8/L-finances-rows-classic-slate-flat.png`.
+
+## Part O: the mono icons in the skins (§6)
+
+### Steps
+
+1. **`MobileMonoIcon(sprite)`** (`mobile_skin.cpp`) maps a classic sprite to its mono icon id, only in skins with `mono_icons` (Flat, Glass; Night will set it too). The mapped sprites:
+   - every construction tool, including the electrified, monorail and maglev versions of autorail, depot, tunnel and convert;
+   - pause, play, fast-forward, the minimap;
+   - the vehicle lists, town, industry, graphs, league, story, goal.
+   
+   NewGRF types draw other sprites, which aren't in the table, so they keep them.
+2. **`MobileSkinDrawMonoIcon(id, rect, size, selected, disabled)`** draws the icon centred and tinted with the surface's text token: `button.text`, `select.text` when selected, `button.text.disabled` when disabled.
+3. **Where:**
+   - **`DrawImageButtons`** (`widget.cpp`): any image button, such as the status pill's pause and fast-forward, and the minimap button.
+   - **The labelled tool cells** (`NWidgetLeaf::Draw`): icon 18.
+   - **`DrawMobileIconButton`**: More grid, category flyout, dock. It takes an optional explicit id, which the dock uses for menu, company, world, vehicles and build.
+   - **`DrawMobileMoreButton`**: the "more" icon.
+   - **The Build sheet tiles**: icon 24. The base rail types are matched by label (railway, electrified, monorail, maglev); `ROADTYPE_ROAD` / `ROADTYPE_TRAM` get road / tram; Landscaping gets level.
+4. **Classic and Slate** are unchanged: `MobileMonoIcon` returns nothing for them.
+
+### Not yet
+
+- The type chip's icon (14).
+- Icons inside list rows.
+- The Night skin: item 7.
+
+### Tips
+
+- Screenshots: `screenshots/round8/L-flat-mono-build-sheet.png`, `L-flat-mono-toolbar.png`.

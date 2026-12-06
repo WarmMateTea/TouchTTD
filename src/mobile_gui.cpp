@@ -379,15 +379,18 @@ static void FitWindowTo(Window *w, int width, int height)
  * @param lowered Whether the button is drawn pressed.
  * @param disabled Whether the button is disabled.
  * @param font_size Font of the label.
+ * @param mono The mono icon to draw instead of the sprite in skins that use them; empty to look it up from the sprite.
  */
-void DrawMobileIconButton(const Rect &r, SpriteID sprite, StringID label, bool lowered, bool disabled, FontSize font_size)
+void DrawMobileIconButton(const Rect &r, SpriteID sprite, StringID label, bool lowered, bool disabled, FontSize font_size, std::string_view mono)
 {
 	int offset = lowered ? ScaleGUITrad(1) : 0;
-	Dimension icon = GetSpriteSize(sprite);
+	if (mono.empty() || !IsMobileSkinned() || !GetMobileSkin().mono_icons) mono = MobileMonoIcon(sprite);
+	Dimension icon = mono.empty() || !HasMobileIcon(mono) ? GetSpriteSize(sprite) : Dimension(ScaleGUITrad(18), ScaleGUITrad(18));
 	int text_height = GetCharacterHeight(font_size);
 	int gap = ScaleGUITrad(2);
 	int top = CentreBounds(r.top, r.bottom, icon.height + gap + text_height) + offset;
-	DrawSprite(sprite, disabled ? PALETTE_TO_GREY : PAL_NONE, CentreBounds(r.left, r.right, icon.width) + offset, top);
+	Rect icon_rect{CentreBounds(r.left, r.right, icon.width) + offset, top, CentreBounds(r.left, r.right, icon.width) + offset + static_cast<int>(icon.width) - 1, top + static_cast<int>(icon.height) - 1};
+	if (!MobileSkinDrawMonoIcon(mono, icon_rect, 18, lowered, disabled)) DrawSprite(sprite, disabled ? PALETTE_TO_GREY : PAL_NONE, icon_rect.left, top);
 	DrawString(r.left + offset, r.right + offset, top + icon.height + gap, label, disabled ? TextColour::Grey : TextColour::White, AlignmentH::Centre, false, font_size);
 }
 
@@ -397,6 +400,10 @@ void DrawMobileIconButton(const Rect &r, SpriteID sprite, StringID label, bool l
  */
 void DrawMobileMoreButton(const Rect &r)
 {
+	if (IsMobileSkinned() && GetMobileSkin().mono_icons && HasMobileIcon("more")) {
+		DrawMobileIconButton(r, SPR_EMPTY, STR_MOBILE_TOOL_MORE, false, false, FontSize::Small, "more");
+		return;
+	}
 	int dots = GetCharacterHeight(FontSize::Normal);
 	int text_height = GetCharacterHeight(FontSize::Small);
 	int top = CentreBounds(r.top, r.bottom, dots + text_height);
@@ -1144,6 +1151,7 @@ struct BuildSheetTile {
 	int type = -1; ///< The rail, road or tram type, or -1.
 	WidgetID tool = INVALID_WIDGET; ///< A tool to select in the toolbar, or INVALID_WIDGET.
 	bool available = true; ///< The company can build it now.
+	std::string_view mono{}; ///< Its mono icon for the skins that use them (round 8 design, 6), or empty for the sprite.
 };
 
 static std::string _last_build_sheet_tile; ///< Name of the tile tapped last: highlighted the next time.
@@ -1170,6 +1178,30 @@ struct MobileBuildSheetWindow : Window {
 		/* The sheet is full height only for this window: the picker that follows (a station's) must leave the map. */
 		_sheet.full = false;
 		this->Window::Close(data);
+	}
+
+	/**
+	 * The mono icon of a tile: the base rail, road and tram types have their own; NewGRF types keep their sprites.
+	 * @param t The tile.
+	 * @return The icon, or empty.
+	 */
+	static std::string_view GetTileMonoIcon(const BuildSheetTile &t)
+	{
+		if (t.category == BuildCategory::Rail) {
+			RailTypeLabel label = GetRailTypeInfo(static_cast<RailType>(t.type))->label;
+			if (label == RAILTYPE_LABEL_RAIL) return "railway";
+			if (label == RAILTYPE_LABEL_ELECTRIC) return "electrified";
+			if (label == RAILTYPE_LABEL_MONO) return "monorail";
+			if (label == RAILTYPE_LABEL_MAGLEV) return "maglev";
+			return {};
+		}
+		if (t.category == BuildCategory::Road || t.category == BuildCategory::Tram) {
+			if (t.type == ROADTYPE_ROAD) return "road";
+			if (t.type == ROADTYPE_TRAM) return "tram";
+			return {};
+		}
+		if (t.sprite == SPR_IMG_LANDSCAPING) return "level";
+		return MobileMonoIcon(t.sprite);
 	}
 
 	/** List the tiles: the types the desktop's dropdowns list for this year, and the other kinds of construction. */
@@ -1202,6 +1234,7 @@ struct MobileBuildSheetWindow : Window {
 		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_LAND, GetString(STR_MOBILE_BUILD_SHEET_SIGN), SPR_IMG_SIGN, BuildCategory::Landscape, -1, WID_TT_PLACE_SIGN});
 		for (BuildSheetTile &t : this->tiles) {
 			if (!IsBuildCategoryAvailable(t.category)) t.available = false;
+			t.mono = GetTileMonoIcon(t);
 		}
 	}
 
@@ -1293,9 +1326,12 @@ struct MobileBuildSheetWindow : Window {
 			/* The last type used is highlighted, so it's one tap from the dock. */
 			bool last = t.name == _last_build_sheet_tile;
 			DrawFrameRect(tr, Colours::Grey, last ? FrameFlags{FrameFlag::Lowered} : FrameFlags{});
-			Dimension d = GetSpriteSize(t.sprite);
+			bool mono = !t.mono.empty() && IsMobileSkinned() && GetMobileSkin().mono_icons && HasMobileIcon(t.mono);
+			Dimension d = mono ? Dimension(ScaleGUITrad(24), ScaleGUITrad(24)) : GetSpriteSize(t.sprite);
 			int icon_top = tr.top + ScaleGUITrad(6);
-			DrawSprite(t.sprite, t.available ? PAL_NONE : PALETTE_TO_GREY, CentreBounds(tr.left, tr.right + 1, d.width), icon_top);
+			int icon_left = CentreBounds(tr.left, tr.right + 1, d.width);
+			Rect icon{icon_left, icon_top, icon_left + static_cast<int>(d.width) - 1, icon_top + static_cast<int>(d.height) - 1};
+			if (!mono || !MobileSkinDrawMonoIcon(t.mono, icon, 24, last, !t.available)) DrawSprite(t.sprite, t.available ? PAL_NONE : PALETTE_TO_GREY, icon_left, icon_top);
 			Rect text = tr.Shrink(ScaleGUITrad(2), 0).WithY(icon_top + d.height + ScaleGUITrad(2), tr.bottom - ScaleGUITrad(2));
 			DrawStringMultiLineWithClipping(text, t.name, t.available ? TextColour::Black : TextColour::Grey, AlignmentH::Centre);
 		}
@@ -1850,11 +1886,21 @@ struct MobileDockWindow : Window {
 		if (widget == WID_MD_MENU && this->landscape) {
 			Dimension d = GetSpriteSize(sprite);
 			int offset = this->IsWidgetLowered(widget) ? ScaleGUITrad(1) : 0;
+			if (IsMobileSkinned() && GetMobileSkin().mono_icons && MobileSkinDrawMonoIcon("menu", r.Translate(offset, offset), 18, this->IsWidgetLowered(widget), false)) return;
 			DrawSprite(sprite, PAL_NONE, CentreBounds(r.left, r.right, d.width) + offset, CentreBounds(r.top, r.bottom, d.height) + offset);
 			return;
 		}
 		/* Portrait buttons are about 68 pixels wide, room for the normal font; the 40 wide landscape rail keeps the small one. */
-		DrawMobileIconButton(r, sprite, label, this->IsWidgetLowered(widget), this->IsWidgetDisabled(widget), this->landscape ? FontSize::Small : FontSize::Normal);
+		static const std::string_view dock_icons[] = {"menu", "company", "world", "vehicles", "build"};
+		std::string_view mono;
+		switch (widget) {
+			case WID_MD_MENU: mono = dock_icons[0]; break;
+			case WID_MD_COMPANY: mono = dock_icons[1]; break;
+			case WID_MD_WORLD: mono = dock_icons[2]; break;
+			case WID_MD_VEHICLES: mono = dock_icons[3]; break;
+			default: mono = dock_icons[4]; break;
+		}
+		DrawMobileIconButton(r, sprite, label, this->IsWidgetLowered(widget), this->IsWidgetDisabled(widget), this->landscape ? FontSize::Small : FontSize::Normal, mono);
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
