@@ -26,7 +26,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 7 | Bridges while laying track (§6) | Bridge tool by two taps (K); bridges offered over water, built and undone with the line (L); chips, picker per span, optional crossings and red spans not yet |
 | 8 | Queue while paused (§7) | Built (part M): queue, Queue button, status tap resumes, pill count, run on resume with a banner; map outlines, queue sheet, save prompt not yet |
 | 9 | Frosted prototype (c)+(d) | Built (part P): blur + tint + cache on every Glass panel; headless numbers, phone number to take |
-| 10 | Rest of §8 | Haptics, thumb fade, chat and keyboard rule (part Q); header rows, bold totals, mono ▸ ▾, weight 600 next |
+| 10 | Rest of §8 | Built (parts Q, R) except bold totals and weight 600 (font limits, see part R) |
 | + | Tree toggle button (user, above) | Built (part N) |
 
 ## Part A: exact colours (§1 a)
@@ -448,3 +448,27 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Screenshots: `screenshots/round9/L-scroll-thumb-fade.png` (hidden, scrolling, hidden again), `L-industry-rows-without-info.png`.
+
+## Part R: mono symbols and header rows (round 8 §8, second part; local commits)
+
+### Steps
+
+1. **No pixel-font symbols in the skins with mono icons** (Flat, Night, Glass):
+   - **Arrow sprites:** `MobileMonoIcon` maps `SPR_ARROW_DOWN`, `SPR_ARROW_LEFT` and `SPR_ARROW_RIGHT` to the `dropdown`, `back` and `next` icons, so every dropdown button and arrow button draws them. Size 12 in `DrawImageButtons`, since a dropdown's button is narrow.
+   - **✕ and ‹ text buttons** (`STR_MOBILE_CROSS`, `STR_MOBILE_BACK`) draw the `close` and `back` icons at 16 (`NWidgetLeaf::Draw`, text buttons).
+   - **The type chip's ▾** is the `dropdown` icon (`DrawMobileTypeChip`).
+   - **Finances' group arrows** are `next` (closed) and `dropdown` (open). The sheet's `expand` icon points up, which reads wrong for an open group.
+2. **Finances' header row** ("1950 so far") is drawn in `text.secondary` with no band (`WID_MFIN_YEAR` became `WWT_EMPTY`, drawn in `DrawWidget`).
+
+### Not done, and why
+
+- **Bold totals** and **hub labels at weight 600:**
+  - The font cache has one weight per font size (`GetMobileSkinFontWeight`, applied to the whole variable font), so one string can't be bolder than its neighbours.
+  - Options for the designer:
+    - raise the whole skin to 600;
+    - use the small or large font size for labels at their own weight (it would need a weight per size);
+    - or accept 500.
+
+### Tips
+
+- Screenshots: `screenshots/round9/L-night-mono-symbols.png`, `L-flat-finances-header-arrows.png`.
