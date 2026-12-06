@@ -25,6 +25,7 @@
 
 #include "table/strings.h"
 #include "debug.h"
+#include "console_func.h"
 #include <cmath>
 
 #include "safeguards.h"
@@ -968,4 +969,54 @@ bool MobileSkinFloatingShell()
 int MobileSkinShellGap()
 {
 	return MobileSkinFloatingShell() ? ScaleGUITrad(6) : 0;
+}
+
+/**
+ * Print the current skin's tokens and the palette entries they are drawn with (console command
+ * `mobile_skin_tokens`), for the design session's palette table.
+ */
+void MobileSkinPrintTokens()
+{
+	const MobileSkinDesc &skin = GetMobileSkin();
+	const MobileSkinTokens &t = skin.colours;
+	IConsolePrint(CC_INFO, "Skin {}: token = design colour (alpha %) -> palette index = drawn colour", GetString(skin.name));
+	const std::pair<const char *, const MobileSkinColour *> tokens[] = {
+		{"panel_bg", &t.panel_bg},
+		{"panel_bar_bg", &t.panel_bar_bg},
+		{"panel_edge", &t.panel_edge},
+		{"panel_highlight", &t.panel_highlight},
+		{"title_bg", &t.title_bg},
+		{"title_text", &t.title_text},
+		{"button_bg", &t.button_bg},
+		{"button_bg_pressed", &t.button_bg_pressed},
+		{"button_text", &t.button_text},
+		{"button_text_disabled", &t.button_text_disabled},
+		{"select_bg", &t.select_bg},
+		{"select_text", &t.select_text},
+		{"go_bg", &t.go_bg},
+		{"go_text", &t.go_text},
+		{"stop_bg", &t.stop_bg},
+		{"stop_text", &t.stop_text},
+		{"text_primary", &t.text_primary},
+		{"text_secondary", &t.text_secondary},
+		{"text_money", &t.text_money},
+		{"text_negative", &t.text_negative},
+		{"text_warning", &t.text_warning},
+		{"inset_bg", &t.inset_bg},
+		{"inset_text", &t.inset_text},
+		{"news_bg", &t.news_bg},
+		{"news_text", &t.news_text},
+		{"error_bg", &t.error_bg},
+		{"error_text", &t.error_text},
+		{"tip_bg", &t.tip_bg},
+		{"tip_text", &t.tip_text},
+		{"row_line", &t.row_line},
+		{"row_highlight", &t.row_highlight},
+		{"row_total_line", &t.row_total_line}
+	};
+	for (const auto &[name, c] : tokens) {
+		uint8_t index = TokenIndex(*c);
+		Colour drawn = _cur_palette.palette[index];
+		IConsolePrint(CC_DEFAULT, "{} = #{:06X} ({}%) -> {} = #{:02X}{:02X}{:02X}", name, c->rgb, c->alpha * 100 / 255, index, drawn.r, drawn.g, drawn.b);
+	}
 }
