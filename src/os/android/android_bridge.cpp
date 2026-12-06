@@ -14,6 +14,8 @@
 #include <jni.h>
 #include <string>
 #include <android/log.h>
+#include <unwind.h>
+#include <dlfcn.h>
 #include <SDL3/SDL_system.h>
 
 #include "../../core/geometry_type.hpp"
@@ -21,6 +23,40 @@
 #include <vector>
 
 #include "../../safeguards.h"
+
+/** Collects the return addresses of the stack for #AndroidLogBacktrace. */
+struct BacktraceState {
+	std::vector<uintptr_t> pcs; ///< Program counters, innermost first.
+};
+
+static _Unwind_Reason_Code BacktraceStep(struct _Unwind_Context *context, void *arg)
+{
+	BacktraceState *state = static_cast<BacktraceState *>(arg);
+	uintptr_t pc = _Unwind_GetIP(context);
+	if (pc != 0) state->pcs.push_back(pc);
+	return state->pcs.size() < 64 ? _URC_NO_REASON : _URC_END_OF_STACK;
+}
+
+/**
+ * Write the current call stack to the app's log as library and offset ("libmain.so+0x1234"), for a fatal error:
+ * Android drops stderr and the crash handler writes nothing there. Turn the offsets into functions with
+ * llvm-addr2line and the unstripped libmain.so of the same build.
+ */
+void AndroidLogBacktrace()
+{
+	BacktraceState state;
+	_Unwind_Backtrace(BacktraceStep, &state);
+	for (size_t i = 0; i < state.pcs.size(); i++) {
+		Dl_info info{};
+		uintptr_t pc = state.pcs[i];
+		if (dladdr(reinterpret_cast<void *>(pc), &info) != 0 && info.dli_fname != nullptr) {
+			const char *name = strrchr(info.dli_fname, '/');
+			__android_log_print(ANDROID_LOG_ERROR, "TouchTTD", "  #%02zu %s+0x%zx", i, name != nullptr ? name + 1 : info.dli_fname, static_cast<size_t>(pc - reinterpret_cast<uintptr_t>(info.dli_fbase)));
+		} else {
+			__android_log_print(ANDROID_LOG_ERROR, "TouchTTD", "  #%02zu 0x%zx", i, static_cast<size_t>(pc));
+		}
+	}
+}
 
 static std::mutex _top_insets_mutex; ///< Guards the top insets, written by the UI thread.
 static int _status_bar_height = 0; ///< Height of the status bar when it is visible, else 0.

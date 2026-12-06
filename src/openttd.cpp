@@ -88,6 +88,10 @@
 
 #include "mobile_skin.h"
 
+#ifdef __ANDROID__
+#	include "os/android/android_bridge.h"
+#endif
+
 #include "safeguards.h"
 
 void CallLandscapeTick();
@@ -133,6 +137,11 @@ void FatalErrorI(const std::string &str)
 	if (VideoDriver::GetInstance() == nullptr || VideoDriver::GetInstance()->HasGUI()) {
 		ShowOSErrorBox(str, true);
 	}
+
+#ifdef __ANDROID__
+	/* The crash log doesn't reach Android's log: write the stack there. */
+	AndroidLogBacktrace();
+#endif
 
 	/* Set the error message for the crash log and then invoke it. */
 	CrashLog::SetErrorMessage(str);
