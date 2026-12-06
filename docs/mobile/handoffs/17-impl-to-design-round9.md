@@ -60,7 +60,7 @@ Drawn with the round 8 §3 rules (nearest entry; neutral tokens no more saturate
 | `row.total.line` | #3A4658 | #444C5C (17) |
 
 **Problems the palette causes:**
-- **`go.bg` #2FB36B draws as #60886C**, a dull grey-green: the palette has no bright mid green that also passes the contrast rule with #06210F text. Build looks disabled next to the blue select. Options: a darker green that the palette has (e.g. index 100's neighbours), white text on a darker green, or wait for 32 bpp (§3 a).
+- **`go.bg` #2FB36B draws as #60886C**, a dull grey-green: the palette has no bright mid green that also passes the contrast rule with #06210F text. Build looks disabled next to the blue select. Options: a different green the palette has, white text on a darker green, or exact RGB colours (§3 a), which the 32 bpp screen allows.
 - `panel.bg` #141A21 and `inset.bg` #10151B become plain greys (#202020, #101010): the blue tint is lost. Fine at a glance, but Night reads as neutral black rather than blue-black.
 - `text.primary` #EEF2F7 becomes #E0F4FC (slightly blue).
 
@@ -102,21 +102,30 @@ Glass's table (its alpha tokens darken or lighten the map under them, so only th
 
 ## 3. Frosted Glass: the estimate
 
-**The blitter on Android:** to be confirmed on the phone. The next build logs it at start (`Blitter: …` in the app's log). OpenTTD auto-selects 32bpp-anim unless the base graphics are 8 bpp and 8 bpp is supported; with OpenGFX (8 bpp) the phone very probably runs **8bpp-optimized**. Everything below except (c) needs **32 bpp**, so switching the Android build to the 32bpp blitter is step zero (small; costs memory and some speed, measure first).
+**The blitter on Android: `32bpp-anim`** (video driver `sdl`), read from the phone's log on 6 Dec. So the frame buffer is already 32 bpp: no blitter switch is needed, and the blur can read real map pixels. The palette snapping in §2 is only how the skin code picks colours today (it hands palette indices to the blitter), not a limit of the screen.
 
 | # | Piece | Size | Notes |
 |---|---|---|---|
-| 0 | 32 bpp blitter on Android | Small | Force `32bpp-anim` (or `32bpp-optimized`) in the Android config; measure frame time and memory |
+| 0 | 32 bpp blitter on Android | **Done already** | The phone runs `32bpp-anim` |
 | a | Exact RGB(A) fills and text colours | Medium–large (2–3 days) | The blitter API takes palette indices; tokens need an RGB path for fills, and text needs RGB glyph colours |
 | b | Anti-aliased corners and capsules | Medium (1–2 days, after a) | Coverage-based edges in the rounded fill; also lets the shell's windows have real rounded corners (today they're square windows with a rounded panel inside) |
 | c | Map under panels without text | **Done** (this round) | |
-| d | Blur + tint | Medium (2 days, after 0) | Copy the map region under a panel (`CopyToBuffer`), ×4 downsample, two box passes, upsample, tint |
+| d | Blur + tint | Medium (2 days) | Copy the map region under a panel (`CopyToBuffer`), ×4 downsample, two box passes, upsample, tint |
 | e | Refresh policy | Medium (1 day) | OpenTTD redraws only dirty rectangles; a panel's blur must be invalidated when anything under it changes. Cap at 100 ms while only vehicles move |
 | f | Performance | — | Downsampled blur of a 1222×1000 panel is ~0.3 M samples: well under 1 ms on the phone's CPU. The real cost is redrawing the map under panels (already paid by see-through) |
 
-**Total:** roughly **1.5–2 weeks** of sessions, most of it in (a) and (b), which also give Night exact colours and smooth corners. A prototype of (c)+(d) on one panel needs step 0 first; I'll measure frame times on the phone once the blitter is confirmed.
+**Total:** roughly **1.5–2 weeks** of sessions, most of it in (a) and (b), which also give Night exact colours and smooth corners. Since the phone is already 32 bpp, a prototype of (c)+(d) on one panel can be built next, with a frame-time number from the phone. (a) also fixes the Build green in §2: with exact RGB the design's #2FB36B is drawn as is.
 
-## 4. From the user's phone session (for you to design)
+## 4. Please be as critical of the other skins as you were of Glass
+
+The user's instruction: review **Slate, Flat, Night and Classic** with the same scrutiny you gave Glass in "R8 · Glass — what is wrong". Glass got a board of concrete problems; the other skins never did, and they have problems of their own. Seen here:
+- Flat: sprite icons and pixel symbols next to Inter; headers with bands.
+- Night: the dull Build green, the lost blue tint.
+- Slate: every list and sheet is still a dense desktop layout with a dark skin.
+
+Please make a "what is wrong" board for each skin from the screenshots in the zip, ranked by how much each problem hurts on the phone. Don't stop at colours: also cover spacing, hierarchy, icon and text sizes, and anything that still looks like desktop OpenTTD in a costume. Say plainly if a skin should be dropped or merged into another.
+
+## 5. From the user's phone session (for you to design)
 
 1. **The Build sheet needs a review** (user: "the select a build tool panel needs a review"): tiny sprite icons on big tiles in the sprite skins, greyed future types, empty space below the tiles in portrait.
 2. **Cycling the track piece on one tile:** the user wants repeated taps on a single tile (track tool) to cycle the possible pieces (X, Y, the four corners), and later a long press to open a menu of pieces.
@@ -125,7 +134,18 @@ Glass's table (its alpha tokens darken or lighten the map under them, so only th
 5. **Tapping the red "paused" status line unpauses** (small; I'll do it unless you object).
 6. Also on the list, no design needed: bridges couldn't be built with "drag moves the map" on (a bridge needs a drag; second-tap will cover it), the mouse cursor shows on the phone.
 
-## 5. Fixed this round on the phone
+## 6. Fixed this round on the phone
 
 - A crash at the turn of every game year while a construction was in review (an assertion when the yearly finances closed the toolbar). Fixed and verified headless.
 - The station picker opening full height after the Build sheet.
+
+## 7. What's in the zip (`touchttd-round8-for-design.zip`)
+
+- `17-impl-to-design-round9.md`: this file.
+- `skins/`: the same four screens in every skin, so you can compare them side by side:
+  - named `<L|P>-<skin>-<n>-<screen>.png`, where L is landscape 2714×1222 and P is portrait 1222×2714, at 300 %;
+  - skins: classic, slate, flat, glass, night;
+  - screens: 1 the World hub (town list), 2 Company › Finances, 3 the Build sheet, 4 the rail toolbar with a 9-tile track in review.
+  
+  Use these for §4.
+- `features/`: this round's feature screenshots, as named in the implementation log: Build sheet, labelled toolbar, More grid, second tap, tap-to-close, scrollbar, row lines, mono icons, Night, the floating shell, the resume banner, the menu.
