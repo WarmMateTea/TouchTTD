@@ -41,6 +41,10 @@
 #include "company_func.h"
 #include "openttd.h"
 #include "rail_map.h"
+#include "engine_func.h"
+#include "engine_base.h"
+#include "bridge.h"
+#include "water_map.h"
 #include "road_gui.h"
 #include "dock_gui.h"
 #include "mobile_toolbar.h"
@@ -88,6 +92,7 @@ struct PendingSelection {
 	bool depot_faces_track = false; ///< The direction was found from track next to the depot.
 	Point fract{}; ///< Where in its tile a single tile was tapped (#_tile_fract_coords): which track and side a signal goes on.
 	uint8_t cycles = 1; ///< Turning a signal, or a one-way road: how many times to turn it (each tap on the pending selection adds one).
+	std::vector<MobileLinePart> line_parts; ///< A track line with bridges offered over water: its parts; empty for a plain line.
 	bool one_way = false; ///< The road toolbar's one-way tool: toggles the direction of existing road.
 
 	void (*tap_post)(TileIndex tile) = nullptr; ///< A tapped thing (lock, buoy, dock, aqueduct, airport): posts it at #tap_tile.
@@ -296,6 +301,10 @@ static void ReplaySelection(const PendingSelection &sel)
 		} else {
 			PostRailTunnel(sel.tunnel_start);
 		}
+	} else if (!sel.line_parts.empty()) {
+		/* A track line with bridges offered over water (round 9 design, 6). */
+		RestoreSelection(sel);
+		PostMobileRailLine(sel.line_parts, static_cast<uint8_t>(sel.drawstyle & HT_DIR_MASK), sel.remove);
 	} else {
 		RestoreSelection(sel);
 		/* A tapped signal goes on the track and side under the finger; turning repeats for each tap. */
@@ -393,6 +402,85 @@ static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 }
 
 /**
+ * The bridge the mobile layout offers over a gap: the cheapest available one that isn't slower than the rail type
+ * (or, for a rail type without a limit, than its fastest available engine); if none is that fast, the fastest
+ * (round 9 design, 6).
+ * @param length The bridge's length, without its heads.
+ * @param railtype The rail type.
+ * @param[out] type The bridge.
+ * @return \c false when no bridge is available for that length.
+ */
+static bool PickOfferedBridge(uint length, RailType railtype, BridgeType &type)
+{
+	uint need = GetRailTypeInfo(railtype)->max_speed;
+	if (need == 0) {
+		for (const Engine *e : Engine::IterateType(VehicleType::Train)) {
+			if (!IsEngineBuildable(e->index, VehicleType::Train, _local_company) || !HasPowerOnRail(e->VehInfo<RailVehicleInfo>().railtypes, railtype)) continue;
+			need = std::max(need, e->GetDisplayMaxSpeed());
+		}
+	}
+	bool found = false;
+	bool fast_enough = false;
+	for (BridgeType bt = 0; bt < MAX_BRIDGES; bt++) {
+		if (CheckBridgeAvailability(bt, length).Failed()) continue;
+		const BridgeSpec *spec = GetBridgeSpec(bt);
+		bool fast = spec->speed >= need;
+		if (!found || (fast && !fast_enough) || (fast == fast_enough && (fast ? spec->price < GetBridgeSpec(type)->price : spec->speed > GetBridgeSpec(type)->speed))) {
+			type = bt;
+			found = true;
+			fast_enough = fast;
+		}
+	}
+	return found;
+}
+
+/**
+ * A straight track line that crosses water gets bridges over it: split the line into plain parts and bridges, whose
+ * heads are the land tiles either side of each stretch of water (round 9 design, 6: water must be bridged).
+ * @param sel The selection; its line parts are set, or cleared when no bridge is offered.
+ */
+static void AddOfferedBridges(PendingSelection &sel)
+{
+	sel.line_parts.clear();
+	if (!_settings_client.gui.mobile_offer_bridges || !sel.IsRail() || sel.proc != DDSP_PLACE_RAIL || sel.remove) return;
+	if ((sel.drawstyle & HT_DRAG_MASK) != HT_LINE) return;
+	HighLightStyle dir = sel.drawstyle & HT_DIR_MASK;
+	if (dir != HT_DIR_X && dir != HT_DIR_Y) return;
+	TileIndex start = sel.StartTile();
+	TileIndex end = sel.EndTile();
+	if (start == end) return;
+	TileIndexDiff step = (dir == HT_DIR_X) ? TileDiffXY(TileX(end) > TileX(start) ? 1 : -1, 0) : TileDiffXY(0, TileY(end) > TileY(start) ? 1 : -1);
+	if (TileX(start) != TileX(end) && TileY(start) != TileY(end)) return;
+
+	RailType railtype = static_cast<RailType>(GetMobileRailToolbarType());
+	std::vector<MobileLinePart> parts;
+	TileIndex part_start = start;
+	for (TileIndex t = start; ; t += step) {
+		if (IsWaterTile(t) && t != start) {
+			/* A stretch of water: the bridge goes from the tile before it to the first land tile after it. */
+			TileIndex head_a = t - step;
+			TileIndex head_b = t;
+			while (head_b != end && IsWaterTile(head_b)) head_b += step;
+			BridgeType type = 0;
+			uint length = DistanceManhattan(head_a, head_b) - 1;
+			if (IsWaterTile(head_b) || !PickOfferedBridge(length, railtype, type)) return; // No bridge: the plain line shows the error.
+			if (head_a != part_start) parts.push_back({part_start, head_a - step});
+			parts.push_back({head_a, head_b, true, type});
+			if (head_b == end) {
+				part_start = INVALID_TILE;
+				break;
+			}
+			part_start = head_b + step;
+			t = head_b;
+		}
+		if (t == end) break;
+	}
+	if (parts.empty()) return;
+	if (part_start != INVALID_TILE) parts.push_back({part_start, end});
+	sel.line_parts = std::move(parts);
+}
+
+/**
  * Take a snapshot of the selection the tile highlight currently describes.
  * @param w The toolbar the selection belongs to.
  * @return The snapshot.
@@ -410,6 +498,7 @@ static PendingSelection SnapshotSelection(const Window *w)
 	sel.remove = (sel.IsRail() || sel.IsRoad()) && IsRemoveModeActive(sel.IsRoad());
 	sel.one_way = sel.IsRoad() && IsRoadOneWayModeActive();
 	sel.fract = _tile_fract_coords;
+	AddOfferedBridges(sel);
 	return sel;
 }
 
@@ -654,6 +743,17 @@ static std::string GetSelectionCostText(const PendingSelection &sel, Money cost)
 	}
 	if (sel.tap_post != nullptr) return GetString(sel.tap_label, money);
 	if (sel.depot && sel.IsWater()) return GetString(STR_MOBILE_BUILD_STATUS_SHIP_DEPOT, money);
+	if (!sel.line_parts.empty()) {
+		/* "21 tiles + 1 bridge (4 tiles) · £4,630", and that the bridges were picked (round 9 design, 6). */
+		uint bridges = 0;
+		uint bridge_tiles = 0;
+		for (const MobileLinePart &part : sel.line_parts) {
+			if (!part.bridge) continue;
+			bridges++;
+			bridge_tiles += DistanceManhattan(part.from, part.to) + 1;
+		}
+		return GetString(STR_MOBILE_BUILD_STATUS_TRACK_BRIDGES, sel.TileCount() - bridge_tiles, bridges, bridge_tiles, money);
+	}
 	switch (sel.proc) {
 		case DDSP_RAISE_AND_LEVEL_AREA: return GetString(STR_MOBILE_BUILD_STATUS_RAISE, sel.TileCount(), money);
 		case DDSP_LOWER_AND_LEVEL_AREA: return GetString(STR_MOBILE_BUILD_STATUS_LOWER, sel.TileCount(), money);

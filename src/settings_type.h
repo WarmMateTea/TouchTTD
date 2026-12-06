@@ -245,6 +245,7 @@ struct GUISettings {
 	bool mobile_all_signals; ///< in the mobile layout, the signal toolbar shows all signal types, not only path signals
 	bool mobile_build_drag_pans; ///< in the mobile layout, a one-finger drag with a construction tool pans the map; a tap starts the construction
 	bool mobile_tap_closes_panels; ///< in the mobile layout, a tap on the map that does nothing else closes the open panel
+	bool mobile_offer_bridges; ///< in the mobile layout, track lines laid across water get bridges over it
 	bool mobile_show_navigation_bar; ///< on Android, keep the navigation bar (back, home, recent apps) on screen
 	bool mobile_confirm_build; ///< in the mobile layout, keep track and tunnels selected for review until Build is tapped
 	bool mobile_pause_in_background; ///< on phones, pause the game when the player leaves the app

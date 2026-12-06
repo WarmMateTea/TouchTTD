@@ -37,6 +37,7 @@
 #include "toolbar_gui.h"
 #include "station_cmd.h"
 #include "tunnelbridge_cmd.h"
+#include "landscape_cmd.h"
 #include "waypoint_cmd.h"
 #include "rail_cmd.h"
 #include "tile_cmd.h"
@@ -436,6 +437,36 @@ void PostRailDepot(TileIndex tile, DiagDirection dir)
  * Build a rail tunnel from a tile, as the tunnel tool does.
  * @param tile The tunnel entrance.
  */
+/** @return The rail type of the rail toolbar (for the bridges the mobile layout offers). */
+uint8_t GetMobileRailToolbarType()
+{
+	return _cur_railtype;
+}
+
+/**
+ * Lay a line of track in parts: plain track, and bridges where the mobile layout offered them (round 9 design, 6).
+ * Removing takes the track up and clears the bridges.
+ * @param parts The parts, in order along the line.
+ * @param track The track of the plain parts.
+ * @param remove Remove instead of build (Undo).
+ */
+void PostMobileRailLine(std::span<const MobileLinePart> parts, uint8_t track, bool remove)
+{
+	for (const MobileLinePart &part : parts) {
+		if (part.bridge) {
+			if (remove) {
+				Command<Commands::LandscapeClear>::Post(STR_ERROR_CAN_T_CLEAR_THIS_AREA, part.from);
+			} else {
+				Command<Commands::BuildBridge>::Post(STR_ERROR_CAN_T_BUILD_BRIDGE_HERE, CcBuildBridge, part.to, part.from, TransportType::Rail, part.bridge_type, _cur_railtype, INVALID_ROADTYPE);
+			}
+		} else if (remove) {
+			Command<Commands::RemoveRailLong>::Post(STR_ERROR_CAN_T_REMOVE_RAILROAD_TRACK, CcPlaySound_CONSTRUCTION_RAIL, part.to, part.from, static_cast<Track>(track));
+		} else {
+			Command<Commands::BuildRailLong>::Post(STR_ERROR_CAN_T_BUILD_RAILROAD_TRACK, CcPlaySound_CONSTRUCTION_RAIL, part.to, part.from, _cur_railtype, static_cast<Track>(track), _settings_client.gui.auto_remove_signals, false);
+		}
+	}
+}
+
 void PostRailTunnel(TileIndex tile)
 {
 	Command<Commands::BuildTunnel>::Post(STR_ERROR_CAN_T_BUILD_TUNNEL_HERE, CcBuildRailTunnel, tile, TransportType::Rail, _cur_railtype, INVALID_ROADTYPE);

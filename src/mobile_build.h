@@ -79,6 +79,17 @@ void MobileBuildCancel();
 void MobileBuildUndo();
 bool MobileBuildBack();
 void MobileBuildSetToolHint(StringID hint, StringID tool_name = INVALID_STRING_ID);
+
+/** A part of a track line laid by the mobile layout: plain track, or a bridge offered over water (round 9 design, 6). */
+struct MobileLinePart {
+	TileIndex from; ///< First tile.
+	TileIndex to; ///< Last tile.
+	bool bridge = false; ///< A bridge from \c from to \c to (its heads).
+	uint bridge_type = 0; ///< The bridge's type.
+};
+
+void PostMobileRailLine(std::span<const MobileLinePart> parts, uint8_t track, bool remove);
+uint8_t GetMobileRailToolbarType();
 void MobileBuildReestimate();
 
 MobileBuildState GetMobileBuildState();
