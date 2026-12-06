@@ -668,6 +668,7 @@ struct BuildRailToolbarWindow : Window {
 				default: break;
 			}
 		}
+		if (hint != STR_MOBILE_BUILD_HINT_PICK_TOOL) NoteMobileRecentTool(this, this->last_user_action);
 		MobileBuildSetToolHint(hint, GetMobileToolLabel(this, this->last_user_action));
 	}
 

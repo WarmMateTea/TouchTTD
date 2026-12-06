@@ -58,7 +58,9 @@ StringID MobileToolbarWindow::GetToolHint() const
 /** Show the hint of the selected tool in the status line. */
 void MobileToolbarWindow::UpdateMobileHint()
 {
-	MobileBuildSetToolHint(_thd.GetCallbackWnd() == this || this->IsPickerOpen() ? this->GetToolHint() : STR_MOBILE_BUILD_HINT_PICK_TOOL, GetMobileToolLabel(this, this->last_tool));
+	bool active = _thd.GetCallbackWnd() == this || this->IsPickerOpen();
+	if (active) NoteMobileRecentTool(this, this->last_tool);
+	MobileBuildSetToolHint(active ? this->GetToolHint() : STR_MOBILE_BUILD_HINT_PICK_TOOL, GetMobileToolLabel(this, this->last_tool));
 }
 
 /** Update the status line, Cancel, Build/Undo and Turn to the state of the review. */

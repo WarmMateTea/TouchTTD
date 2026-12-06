@@ -572,6 +572,8 @@ static int GetContentPreferredHeight(const Window *w)
 	return 0;
 }
 
+static int GetBuildSheetWantedHeight(const Window *w);
+
 static Rect GetSheetSlot()
 {
 	const Window *dock = FindWindowById(WindowClass::MobileDock, 0);
@@ -608,6 +610,10 @@ static Rect GetSheetSlot()
 			want = std::max(want, static_cast<int>(content->nested_root->smallest_y));
 			height = std::min(height, want + tabs_height);
 		}
+	}
+	/* The Build sheet is as tall as its content (round 9 design, 4). */
+	if (const Window *content = GetSheetContent(); content != nullptr && content->window_class == WindowClass::MobileBuildSheet) {
+		height = std::min(full_height, std::max(GetBuildSheetWantedHeight(content), static_cast<int>(content->nested_root->smallest_y)));
 	}
 	/* A vehicle's card is a short sheet that leaves the map visible (round 8 design, 3.4). */
 	if (const Window *content = GetSheetContent(); content != nullptr && IsMobileVehicleCard(content)) {
@@ -1241,30 +1247,74 @@ static WindowDesc _mobile_build_menu_desc(
 /* --- Build sheet --- */
 
 /** What a tile of the Build sheet opens. */
-struct BuildSheetTile {
+/** One entry of the Build sheet (round 9 design, 4): a type, a kind of construction, or a recent type and tool. */
+struct BuildSheetEntry {
 	StringID section; ///< The section it's in.
 	std::string name; ///< Its name.
+	std::string description; ///< One line on what it is for.
 	SpriteID sprite; ///< Its icon.
 	BuildCategory category; ///< The toolbar it opens.
 	int type = -1; ///< The rail, road or tram type, or -1.
 	WidgetID tool = INVALID_WIDGET; ///< A tool to select in the toolbar, or INVALID_WIDGET.
-	bool available = true; ///< The company can build it now.
-	std::string_view mono{}; ///< Its mono icon for the skins that use them (round 8 design, 6), or empty for the sprite.
+	std::string_view mono{}; ///< Its mono icon for the skins that use them, or empty for the sprite.
+	bool highlight = false; ///< The last one used: drawn in the selection colour.
 };
 
-static std::string _last_build_sheet_tile; ///< Name of the tile tapped last: highlighted the next time.
+/** A recently used type and tool, for the Build sheet's Recent section. */
+struct MobileRecentTool {
+	BuildCategory category; ///< The toolbar.
+	int type; ///< The rail, road or tram type, or -1.
+	WidgetID tool; ///< The tool.
+	StringID label; ///< The tool's name.
 
-/** The Build sheet (round 8 design, 1.1): every type and kind of construction as tiles, in sections. */
+	bool operator==(const MobileRecentTool &other) const { return this->category == other.category && this->type == other.type && this->tool == other.tool; }
+};
+
+static std::vector<MobileRecentTool> _mobile_recent_tools; ///< The last two type and tool pairs, newest first.
+
+/**
+ * A construction toolbar picked a tool: remember it, with the toolbar's type, for the Build sheet's Recent section.
+ * @param toolbar The toolbar.
+ * @param tool The tool.
+ */
+void NoteMobileRecentTool(const Window *toolbar, WidgetID tool)
+{
+	StringID label = GetMobileToolLabel(toolbar, tool);
+	if (label == STR_NULL) return;
+	MobileRecentTool recent{BuildCategory::Rail, -1, tool, label};
+	if (toolbar->window_class == WindowClass::ScenarioGenerateLandscape) {
+		recent.category = BuildCategory::Landscape;
+	} else {
+		switch (static_cast<TransportType>(toolbar->window_number)) {
+			case TransportType::Rail: recent.category = BuildCategory::Rail; recent.type = _last_built_railtype; break;
+			case TransportType::Road:
+				recent.category = IsMobileTramToolbar() ? BuildCategory::Tram : BuildCategory::Road;
+				recent.type = IsMobileTramToolbar() ? _last_built_tramtype : _last_built_roadtype;
+				break;
+			case TransportType::Water: recent.category = BuildCategory::Water; break;
+			case TransportType::Air: recent.category = BuildCategory::Air; break;
+			default: return;
+		}
+	}
+	if (!_mobile_recent_tools.empty() && _mobile_recent_tools.front() == recent) return;
+	std::erase(_mobile_recent_tools, recent);
+	_mobile_recent_tools.insert(_mobile_recent_tools.begin(), recent);
+	if (_mobile_recent_tools.size() > 2) _mobile_recent_tools.resize(2);
+}
+
+/** The Build sheet, version 2 (round 9 design, 4): rows of types and kinds of construction, recent ones first. */
 struct MobileBuildSheetWindow : Window {
-	static constexpr int TILE_HEIGHT = 56; ///< Height of a tile.
+	static constexpr int ROW_HEIGHT = 48; ///< Height of an entry.
 	static constexpr int HEADER_HEIGHT = 28; ///< Height of a section's header.
-	static constexpr int GAP = 4; ///< Space between tiles.
-	std::vector<BuildSheetTile> tiles; ///< The tiles, section by section.
+	static constexpr int GAP = 6; ///< Space between entries.
+	static constexpr int ICON = 24; ///< The icon box.
+	std::vector<BuildSheetEntry> entries; ///< The entries, section by section.
+	std::vector<std::pair<StringID, std::string>> missing; ///< Per section: the types not yet available, as one line.
 	Scrollbar *vscroll = nullptr;
 
 	MobileBuildSheetWindow(WindowDesc &desc) : Window(desc)
 	{
-		this->BuildTiles();
+		this->BuildEntries();
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_MBS_SCROLL);
 		this->FinishInitNested(0);
@@ -1273,115 +1323,195 @@ struct MobileBuildSheetWindow : Window {
 
 	void Close(int data = 0) override
 	{
-		/* The sheet is full height only for this window: the picker that follows (a station's) must leave the map. */
 		_sheet.full = false;
 		this->Window::Close(data);
 	}
 
 	/**
-	 * The mono icon of a tile: the base rail, road and tram types have their own; NewGRF types keep their sprites.
-	 * @param t The tile.
+	 * The mono icon of an entry: the base rail, road and tram types have their own; NewGRF types keep their sprites.
+	 * @param e The entry.
 	 * @return The icon, or empty.
 	 */
-	static std::string_view GetTileMonoIcon(const BuildSheetTile &t)
+	static std::string_view GetEntryMonoIcon(const BuildSheetEntry &e)
 	{
-		if (t.category == BuildCategory::Rail) {
-			RailTypeLabel label = GetRailTypeInfo(static_cast<RailType>(t.type))->label;
+		if (e.category == BuildCategory::Rail && e.type >= 0 && e.tool == INVALID_WIDGET) {
+			RailTypeLabel label = GetRailTypeInfo(static_cast<RailType>(e.type))->label;
 			if (label == RAILTYPE_LABEL_RAIL) return "railway";
 			if (label == RAILTYPE_LABEL_ELECTRIC) return "electrified";
 			if (label == RAILTYPE_LABEL_MONO) return "monorail";
 			if (label == RAILTYPE_LABEL_MAGLEV) return "maglev";
 			return {};
 		}
-		if (t.category == BuildCategory::Road || t.category == BuildCategory::Tram) {
-			if (t.type == ROADTYPE_ROAD) return "road";
-			if (t.type == ROADTYPE_TRAM) return "tram";
+		if ((e.category == BuildCategory::Road || e.category == BuildCategory::Tram) && e.tool == INVALID_WIDGET) {
+			if (e.type == ROADTYPE_ROAD) return "road";
+			if (e.type == ROADTYPE_TRAM) return "tram";
 			return {};
 		}
-		if (t.sprite == SPR_IMG_LANDSCAPING) return "level";
-		return MobileMonoIcon(t.sprite);
+		if (e.sprite == SPR_IMG_LANDSCAPING) return "raise";
+		return MobileMonoIcon(e.sprite);
 	}
 
-	/** List the tiles: the types the desktop's dropdowns list for this year, and the other kinds of construction. */
-	void BuildTiles()
+	/** @return The line on what a rail type is for, or an empty string for NewGRF types. */
+	static std::string GetRailDescription(const RailTypeInfo *rti)
 	{
-		this->tiles.clear();
+		if (rti->label == RAILTYPE_LABEL_RAIL) return GetString(STR_MOBILE_BUILD_SHEET_DESC_RAIL);
+		if (rti->label == RAILTYPE_LABEL_ELECTRIC) return GetString(STR_MOBILE_BUILD_SHEET_DESC_ELRL);
+		if (rti->label == RAILTYPE_LABEL_MONO) return GetString(STR_MOBILE_BUILD_SHEET_DESC_MONO);
+		if (rti->label == RAILTYPE_LABEL_MAGLEV) return GetString(STR_MOBILE_BUILD_SHEET_DESC_MGLV);
+		return {};
+	}
+
+	/** List the entries: recent first, then the available types and the other kinds of construction. */
+	void BuildEntries()
+	{
+		this->entries.clear();
+		this->missing.clear();
 		const Company *c = Company::GetIfValid(_local_company);
+
+		/* Recent: the last two type and tool pairs; the newest is the last used. */
+		bool first = true;
+		for (const MobileRecentTool &recent : _mobile_recent_tools) {
+			if (!IsBuildCategoryAvailable(recent.category)) continue;
+			BuildSheetEntry e{STR_MOBILE_BUILD_SHEET_H_RECENT, {}, {}, SPR_IMG_AUTORAIL, recent.category, recent.type, recent.tool};
+			std::string type_name;
+			switch (recent.category) {
+				case BuildCategory::Rail: {
+					const RailTypeInfo *rti = GetRailTypeInfo(static_cast<RailType>(recent.type));
+					type_name = GetString(rti->strings.name);
+					e.sprite = rti->gui_sprites.auto_rail;
+					break;
+				}
+				case BuildCategory::Road: case BuildCategory::Tram: {
+					const RoadTypeInfo *rti = GetRoadTypeInfo(static_cast<RoadType>(recent.type));
+					type_name = GetString(rti->strings.name);
+					e.sprite = rti->gui_sprites.auto_road;
+					break;
+				}
+				case BuildCategory::Water: type_name = GetString(STR_MOBILE_BUILD_SHEET_WATER); e.sprite = SPR_IMG_BUILD_CANAL; break;
+				case BuildCategory::Air: type_name = GetString(STR_MOBILE_BUILD_SHEET_AIRPORT); e.sprite = SPR_IMG_AIRPORT; break;
+				default: type_name = GetString(STR_MOBILE_BUILD_SHEET_LANDSCAPING); e.sprite = SPR_IMG_LANDSCAPING; break;
+			}
+			e.name = GetString(STR_MOBILE_BUILD_SHEET_RECENT_ITEM, type_name, recent.label);
+			if (first) e.description = GetString(STR_MOBILE_BUILD_SHEET_LAST_USED);
+			e.highlight = first;
+			first = false;
+			this->entries.push_back(std::move(e));
+		}
+
+		/* Rail: the types the desktop's dropdown lists; the greyed ones as one line. */
 		RailTypes rail = GetRailTypes(true);
 		rail.Reset(_railtypes_hidden_mask);
+		std::string later;
 		for (RailType rt : _sorted_railtypes) {
 			if (!rail.Test(rt)) continue;
 			const RailTypeInfo *rti = GetRailTypeInfo(rt);
-			this->tiles.push_back({STR_MOBILE_BUILD_SHEET_RAIL, GetString(rti->strings.name), rti->gui_sprites.build_x_rail, BuildCategory::Rail, rt, INVALID_WIDGET, c != nullptr && c->avail_railtypes.Test(rt)});
+			if (c == nullptr || !c->avail_railtypes.Test(rt)) {
+				if (!later.empty()) later += ", ";
+				later += GetString(rti->strings.name);
+				continue;
+			}
+			this->entries.push_back({STR_MOBILE_BUILD_SHEET_H_RAIL, GetString(rti->strings.name), GetRailDescription(rti), rti->gui_sprites.auto_rail, BuildCategory::Rail, rt});
 		}
+		if (!later.empty()) this->missing.emplace_back(STR_MOBILE_BUILD_SHEET_H_RAIL, GetString(STR_MOBILE_BUILD_SHEET_NOT_YET, later));
+
+		/* Road and tram, the same way. */
 		RoadTypes road = GetRoadTypes(true);
 		road.Reset(_roadtypes_hidden_mask);
+		later.clear();
 		for (RoadTramType rtt : {RoadTramType::Road, RoadTramType::Tram}) {
 			for (RoadType rt : _sorted_roadtypes) {
 				if (!road.Test(rt) || GetRoadTramType(rt) != rtt) continue;
 				const RoadTypeInfo *rti = GetRoadTypeInfo(rt);
-				this->tiles.push_back({STR_MOBILE_BUILD_SHEET_ROAD, GetString(rti->strings.name), rti->gui_sprites.build_x_road, rtt == RoadTramType::Road ? BuildCategory::Road : BuildCategory::Tram, rt, INVALID_WIDGET, c != nullptr && c->avail_roadtypes.Test(rt)});
+				if (c == nullptr || !c->avail_roadtypes.Test(rt)) {
+					if (!later.empty()) later += ", ";
+					later += GetString(rti->strings.name);
+					continue;
+				}
+				std::string what = rt == ROADTYPE_ROAD ? GetString(STR_MOBILE_BUILD_SHEET_DESC_ROAD) : (rt == ROADTYPE_TRAM ? GetString(STR_MOBILE_BUILD_SHEET_DESC_TRAM) : std::string{});
+				this->entries.push_back({STR_MOBILE_BUILD_SHEET_H_ROAD, GetString(rti->strings.name), what, rti->gui_sprites.auto_road, rtt == RoadTramType::Road ? BuildCategory::Road : BuildCategory::Tram, rt});
 			}
 		}
-		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_WATER, GetString(STR_MOBILE_BUILD_SHEET_CANAL), SPR_IMG_BUILD_CANAL, BuildCategory::Water, -1, WID_DT_CANAL});
-		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_WATER, GetString(STR_MOBILE_BUILD_SHEET_LOCK), SPR_IMG_BUILD_LOCK, BuildCategory::Water, -1, WID_DT_LOCK});
-		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_WATER, GetString(STR_MOBILE_BUILD_SHEET_DOCK), SPR_IMG_SHIP_DOCK, BuildCategory::Water, -1, WID_DT_STATION});
-		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_AIR, GetString(STR_MOBILE_BUILD_SHEET_AIRPORT), SPR_IMG_AIRPORT, BuildCategory::Air});
-		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_LAND, GetString(STR_MOBILE_BUILD_SHEET_LANDSCAPING), SPR_IMG_LANDSCAPING, BuildCategory::Landscape});
-		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_LAND, GetString(STR_MOBILE_BUILD_SHEET_TREES), SPR_IMG_PLANTTREES, BuildCategory::Landscape, -1, WID_TT_PLANT_TREES});
-		this->tiles.push_back({STR_MOBILE_BUILD_SHEET_LAND, GetString(STR_MOBILE_BUILD_SHEET_SIGN), SPR_IMG_SIGN, BuildCategory::Landscape, -1, WID_TT_PLACE_SIGN});
-		for (BuildSheetTile &t : this->tiles) {
-			if (!IsBuildCategoryAvailable(t.category)) t.available = false;
-			t.mono = GetTileMonoIcon(t);
-		}
+		if (!later.empty()) this->missing.emplace_back(STR_MOBILE_BUILD_SHEET_H_ROAD, GetString(STR_MOBILE_BUILD_SHEET_NOT_YET, later));
+
+		/* Water, air, land: one entry each; their tools are inside. */
+		this->entries.push_back({STR_MOBILE_BUILD_SHEET_H_OTHER, GetString(STR_MOBILE_BUILD_SHEET_WATER), GetString(STR_MOBILE_BUILD_SHEET_DESC_WATER), SPR_IMG_BUILD_CANAL, BuildCategory::Water});
+		this->entries.push_back({STR_MOBILE_BUILD_SHEET_H_OTHER, GetString(STR_MOBILE_BUILD_SHEET_AIRPORT), GetString(STR_MOBILE_BUILD_SHEET_DESC_AIRPORTS), SPR_IMG_AIRPORT, BuildCategory::Air});
+		this->entries.push_back({STR_MOBILE_BUILD_SHEET_H_OTHER, GetString(STR_MOBILE_BUILD_SHEET_LANDSCAPING), GetString(STR_MOBILE_BUILD_SHEET_DESC_LANDSCAPING), SPR_IMG_LANDSCAPING, BuildCategory::Landscape});
+		this->entries.push_back({STR_MOBILE_BUILD_SHEET_H_OTHER, GetString(STR_MOBILE_BUILD_SHEET_TREES), GetString(STR_MOBILE_BUILD_SHEET_DESC_TREES), SPR_IMG_PLANTTREES, BuildCategory::Landscape, -1, WID_TT_PLANT_TREES});
+		std::erase_if(this->entries, [](const BuildSheetEntry &e) { return !IsBuildCategoryAvailable(e.category); });
+		for (BuildSheetEntry &e : this->entries) e.mono = GetEntryMonoIcon(e);
 	}
 
-	/** @return Tiles per row: 4 in portrait, 3 in landscape (round 8 design, 1.1). */
+	/** @return Entries per row: 2 in portrait, 1 in the landscape sheet slot (round 9 design, 4). */
 	int GetColumns() const
 	{
-		return IsMobileLandscapeLayout() ? 3 : 4;
+		return IsMobileLandscapeLayout() ? 1 : 2;
 	}
 
+	/** Layout of the content: headers, entries and the "not yet available" lines, relative to its top. */
+	struct Layout {
+		std::vector<std::pair<int, StringID>> headers; ///< Each section's header: its top and title.
+		std::vector<Rect> rects; ///< Each entry's rectangle.
+		std::vector<std::pair<int, std::string>> notes; ///< The "not yet available" lines: top and text.
+		int height = 0; ///< The whole height.
+	};
+
 	/**
-	 * Lay the tiles out: each tile's rectangle, relative to the top of the list's content.
+	 * Lay the content out.
 	 * @param width The list's inner width.
-	 * @param[out] headers Each section's header: its top and its title.
-	 * @return The rectangles, one per tile; their total height is the bottom of the last one.
+	 * @return The layout.
 	 */
-	std::vector<Rect> LayoutTiles(int width, std::vector<std::pair<int, StringID>> *headers = nullptr) const
+	Layout LayoutEntries(int width) const
 	{
-		std::vector<Rect> rects;
+		Layout l;
 		int cols = this->GetColumns();
 		int gap = ScaleGUITrad(GAP);
 		int tw = (width - (cols - 1) * gap) / cols;
-		int th = ScaleGUITrad(TILE_HEIGHT);
+		int th = ScaleGUITrad(ROW_HEIGHT);
+		int line = GetCharacterHeight(FontSize::Normal);
 		int y = 0;
 		int col = 0;
 		StringID section = STR_NULL;
-		for (const BuildSheetTile &t : this->tiles) {
-			if (t.section != section) {
-				if (col != 0) y += th + gap;
-				col = 0;
-				if (headers != nullptr) headers->emplace_back(y, t.section);
+		auto end_section = [&]() {
+			if (col != 0) y += th + gap;
+			col = 0;
+			for (const auto &[s, text] : this->missing) {
+				if (s != section) continue;
+				l.notes.emplace_back(y, text);
+				y += line + gap;
+			}
+		};
+		for (const BuildSheetEntry &e : this->entries) {
+			if (e.section != section) {
+				if (section != STR_NULL) end_section();
+				l.headers.emplace_back(y, e.section);
 				y += ScaleGUITrad(HEADER_HEIGHT);
-				section = t.section;
+				section = e.section;
 			}
 			int x = (_current_text_dir == TD_RTL) ? width - (col + 1) * tw - col * gap : col * (tw + gap);
-			rects.push_back({x, y, x + tw - 1, y + th - 1});
+			l.rects.push_back({x, y, x + tw - 1, y + th - 1});
 			if (++col == cols) {
 				col = 0;
 				y += th + gap;
 			}
 		}
-		return rects;
+		end_section();
+		l.height = y + gap;
+		return l;
 	}
 
-	/** @return The height of all the sections. */
+	/** @return The height of the content. */
 	int GetContentHeight() const
 	{
 		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MBS_LIST);
-		std::vector<Rect> rects = this->LayoutTiles(nwid->current_x - 2 * ScaleGUITrad(MOBILE_TEXT_INSET));
-		return rects.empty() ? 0 : rects.back().bottom + 1 + ScaleGUITrad(GAP);
+		return this->LayoutEntries(nwid->current_x - 2 * ScaleGUITrad(MOBILE_TEXT_INSET)).height;
+	}
+
+	/** @return How tall the whole sheet wants to be: the title and all its content (portrait: as tall as its content). */
+	int GetWantedHeight() const
+	{
+		const NWidgetBase *title = this->GetWidget<NWidgetBase>(WID_MBS_TITLE);
+		return static_cast<int>(title->current_y) + this->GetContentHeight() + ScaleGUITrad(GAP);
 	}
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
@@ -1389,7 +1519,7 @@ struct MobileBuildSheetWindow : Window {
 		if (widget == WID_MBS_TITLE) size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
 		if (widget == WID_MBS_LIST) {
 			fill.height = resize.height = 1;
-			size.height = ScaleGUITrad(HEADER_HEIGHT + 2 * TILE_HEIGHT);
+			size.height = ScaleGUITrad(HEADER_HEIGHT + ROW_HEIGHT);
 		}
 	}
 
@@ -1397,6 +1527,39 @@ struct MobileBuildSheetWindow : Window {
 	{
 		this->vscroll->SetCapacityFromWidget(this, WID_MBS_LIST);
 		this->vscroll->SetCount(this->GetContentHeight());
+	}
+
+	/**
+	 * Draw an entry: its icon box on the start side, the name (bold where the font has it) and its line.
+	 * @param e The entry.
+	 * @param r Its rectangle.
+	 */
+	void DrawEntry(const BuildSheetEntry &e, const Rect &r) const
+	{
+		/* The last used entry is in the selection colour; Classic has no such token: a dark fill, white text. */
+		bool classic_select = e.highlight && !IsMobileSkinned();
+		{
+			AutoRestoreBackup select(_mobile_skin_lowered_select, true);
+			DrawFrameRect(r, Colours::Grey, e.highlight ? FrameFlags{FrameFlag::Lowered} : FrameFlags{});
+		}
+		if (classic_select) GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), PixelColour{MobileClassicColourIndex(0x3A3A3A)});
+		TextColour name_colour = classic_select ? TextColour::White : TextColour::Black;
+		bool rtl = _current_text_dir == TD_RTL;
+		Rect inner = r.Shrink(ScaleGUITrad(10), 0);
+		Rect icon = inner.WithWidth(ScaleGUITrad(ICON), rtl);
+		icon = icon.WithY(CentreBounds(r.top, r.bottom + 1, ScaleGUITrad(ICON)), CentreBounds(r.top, r.bottom + 1, ScaleGUITrad(ICON)) + ScaleGUITrad(ICON) - 1);
+		bool mono = !e.mono.empty() && IsMobileSkinned() && GetMobileSkin().mono_icons && HasMobileIcon(e.mono);
+		if (!mono || !MobileSkinDrawMonoIcon(e.mono, icon, 20, e.highlight, false)) {
+			Dimension d = GetSpriteSize(e.sprite);
+			DrawSprite(e.sprite, PAL_NONE, CentreBounds(icon.left, icon.right + 1, d.width), CentreBounds(icon.top, icon.bottom + 1, d.height));
+		}
+		Rect text = inner.Indent(ScaleGUITrad(ICON) + ScaleGUITrad(10), rtl);
+		int line = GetCharacterHeight(FontSize::Normal);
+		int small = GetCharacterHeight(FontSize::Small);
+		bool two = !e.description.empty();
+		int top = CentreBounds(r.top, r.bottom + 1, line + (two ? small : 0));
+		DrawString(text.left, text.right, top, e.name, name_colour);
+		if (two) DrawString(text.left, text.right, top + line, e.description, classic_select ? ExtendedTextColour{TextColour::Silver} : (e.highlight ? ExtendedTextColour{TextColour::White} : MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Grey)), AlignmentH::Start, false, FontSize::Small);
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
@@ -1409,29 +1572,22 @@ struct MobileBuildSheetWindow : Window {
 
 		Rect inner = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
 		int top = r.top + ScaleGUITrad(GAP) - this->vscroll->GetPosition();
-		std::vector<std::pair<int, StringID>> headers;
-		std::vector<Rect> rects = this->LayoutTiles(inner.Width(), &headers);
-		int line = GetCharacterHeight(FontSize::Normal);
-		for (const auto &[y, title] : headers) {
+		Layout l = this->LayoutEntries(inner.Width());
+		int small = GetCharacterHeight(FontSize::Small);
+		for (const auto &[y, title] : l.headers) {
 			int hy = top + y;
 			if (hy + ScaleGUITrad(HEADER_HEIGHT) < r.top || hy > r.bottom) continue;
-			DrawString(inner.left, inner.right, hy + ScaleGUITrad(HEADER_HEIGHT) - line - ScaleGUITrad(4), title, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Grey));
+			DrawString(inner.left, inner.right, hy + ScaleGUITrad(HEADER_HEIGHT) - small - ScaleGUITrad(6), title, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Grey), AlignmentH::Start, false, FontSize::Small);
 		}
-		for (size_t i = 0; i < this->tiles.size(); i++) {
-			const BuildSheetTile &t = this->tiles[i];
-			Rect tr = rects[i].Translate(inner.left, top);
+		for (const auto &[y, text] : l.notes) {
+			int ny = top + y;
+			if (ny > r.bottom) continue;
+			DrawString(inner.left, inner.right, ny, text, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Grey), AlignmentH::Start, false, FontSize::Small);
+		}
+		for (size_t i = 0; i < this->entries.size(); i++) {
+			Rect tr = l.rects[i].Translate(inner.left, top);
 			if (tr.bottom < r.top || tr.top > r.bottom) continue;
-			/* The last type used is highlighted, so it's one tap from the dock. */
-			bool last = t.name == _last_build_sheet_tile;
-			DrawFrameRect(tr, Colours::Grey, last ? FrameFlags{FrameFlag::Lowered} : FrameFlags{});
-			bool mono = !t.mono.empty() && IsMobileSkinned() && GetMobileSkin().mono_icons && HasMobileIcon(t.mono);
-			Dimension d = mono ? Dimension(ScaleGUITrad(24), ScaleGUITrad(24)) : GetSpriteSize(t.sprite);
-			int icon_top = tr.top + ScaleGUITrad(6);
-			int icon_left = CentreBounds(tr.left, tr.right + 1, d.width);
-			Rect icon{icon_left, icon_top, icon_left + static_cast<int>(d.width) - 1, icon_top + static_cast<int>(d.height) - 1};
-			if (!mono || !MobileSkinDrawMonoIcon(t.mono, icon, 24, last, !t.available)) DrawSprite(t.sprite, t.available ? PAL_NONE : PALETTE_TO_GREY, icon_left, icon_top);
-			Rect text = tr.Shrink(ScaleGUITrad(2), 0).WithY(icon_top + d.height + ScaleGUITrad(2), tr.bottom - ScaleGUITrad(2));
-			DrawStringMultiLineWithClipping(text, t.name, t.available ? TextColour::Black : TextColour::Grey, AlignmentH::Centre);
+			this->DrawEntry(this->entries[i], tr);
 		}
 	}
 
@@ -1443,46 +1599,52 @@ struct MobileBuildSheetWindow : Window {
 			return;
 		}
 		if (widget != WID_MBS_LIST) return;
-		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(WID_MBS_LIST);
-		Rect r = nwid->GetCurrentRect();
+		Rect r = this->GetWidget<NWidgetBase>(WID_MBS_LIST)->GetCurrentRect();
 		Rect inner = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
 		int top = r.top + ScaleGUITrad(GAP) - this->vscroll->GetPosition();
-		std::vector<Rect> rects = this->LayoutTiles(inner.Width());
-		for (size_t i = 0; i < this->tiles.size(); i++) {
-			if (!rects[i].Translate(inner.left, top).Contains(pt)) continue;
-			BuildSheetTile t = this->tiles[i];
-			if (!t.available) return;
-			OpenBuildSheetTile(t);
+		Layout l = this->LayoutEntries(inner.Width());
+		for (size_t i = 0; i < this->entries.size(); i++) {
+			if (!l.rects[i].Translate(inner.left, top).Contains(pt)) continue;
+			OpenBuildSheetEntry(this->entries[i]);
 			return;
 		}
 	}
 
 	/**
-	 * Open what a tile stands for: its toolbar, with its type and tool. Closes the sheet.
-	 * @param t The tile.
+	 * Open what an entry stands for: its toolbar, with its type and tool. Closes the sheet.
+	 * @param e The entry.
 	 */
-	static void OpenBuildSheetTile(const BuildSheetTile &t)
+	static void OpenBuildSheetEntry(const BuildSheetEntry &e)
 	{
-		_last_build_sheet_tile = t.name;
-		switch (t.category) {
-			case BuildCategory::Rail: if (t.type >= 0) _last_built_railtype = static_cast<RailType>(t.type); break;
-			case BuildCategory::Road: if (t.type >= 0) _last_built_roadtype = static_cast<RoadType>(t.type); break;
-			case BuildCategory::Tram: if (t.type >= 0) _last_built_tramtype = static_cast<RoadType>(t.type); break;
+		switch (e.category) {
+			case BuildCategory::Rail: if (e.type >= 0) _last_built_railtype = static_cast<RailType>(e.type); break;
+			case BuildCategory::Road: if (e.type >= 0) _last_built_roadtype = static_cast<RoadType>(e.type); break;
+			case BuildCategory::Tram: if (e.type >= 0) _last_built_tramtype = static_cast<RoadType>(e.type); break;
 			default: break;
 		}
-		OpenBuildCategory(t.category);
-		if (t.tool == INVALID_WIDGET) return;
-		if (Window *toolbar = GetMobileConstructionToolbar(); toolbar != nullptr) toolbar->OnClick({}, t.tool, 1);
+		BuildSheetEntry copy = e; // The sheet closes, and with it this entry.
+		OpenBuildCategory(copy.category);
+		if (copy.tool == INVALID_WIDGET) return;
+		if (Window *toolbar = GetMobileConstructionToolbar(); toolbar != nullptr) toolbar->OnClick({}, copy.tool, 1);
 	}
 
 	const IntervalTimer<TimerWindow> refresh = {std::chrono::seconds(2), [this](auto) {
 		/* New types become available as the years go by. */
-		size_t before = this->tiles.size();
-		this->BuildTiles();
-		if (this->tiles.size() != before) this->vscroll->SetCount(this->GetContentHeight());
+		this->BuildEntries();
+		this->vscroll->SetCount(this->GetContentHeight());
 		this->SetDirty();
 	}};
 };
+
+/**
+ * The height a Build sheet wants (portrait: as tall as its content, round 9 design, 4).
+ * @param w The Build sheet.
+ * @return The height in pixels.
+ */
+static int GetBuildSheetWantedHeight(const Window *w)
+{
+	return static_cast<const MobileBuildSheetWindow *>(w)->GetWantedHeight();
+}
 
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_build_sheet_widgets = {
 	NWidget(NWID_HORIZONTAL),
@@ -1502,13 +1664,12 @@ static WindowDesc _mobile_build_sheet_desc(
 	_nested_mobile_build_sheet_widgets
 );
 
-/** Open the Build sheet: full height in portrait, in the side panel in landscape (round 8 design, 1.1). */
+/** Open the Build sheet: as tall as its content in portrait, in the side panel in landscape (round 9 design, 4). */
 void ShowMobileBuildSheet()
 {
 	CloseMobileFlyouts();
 	CloseMobileSheet();
 	CloseConstructionToolbars();
-	_sheet.full = true;
 	MobileShowInSheet(new MobileBuildSheetWindow(_mobile_build_sheet_desc));
 	SetWindowDirty(WindowClass::MobileDock, 0);
 }

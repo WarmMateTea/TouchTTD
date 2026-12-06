@@ -1595,18 +1595,27 @@ STR_MOBILE_CHIP_RAIL_WHAT_MONO                                  :monorail trains
 STR_MOBILE_CHIP_RAIL_WHAT_MGLV                                  :maglev trains only
 STR_MOBILE_CHIP_SOMETHING_ELSE                                  :Something else...
 STR_MOBILE_BUILD_SHEET_TITLE                                    :What do you want to build?
-STR_MOBILE_BUILD_SHEET_RAIL                                     :Rail
-STR_MOBILE_BUILD_SHEET_ROAD                                     :Road and tram
 STR_MOBILE_BUILD_SHEET_WATER                                    :Water
-STR_MOBILE_BUILD_SHEET_AIR                                      :Air
-STR_MOBILE_BUILD_SHEET_LAND                                     :Land
-STR_MOBILE_BUILD_SHEET_CANAL                                    :Canals
-STR_MOBILE_BUILD_SHEET_LOCK                                     :Locks
-STR_MOBILE_BUILD_SHEET_DOCK                                     :Docks
 STR_MOBILE_BUILD_SHEET_AIRPORT                                  :Airports
 STR_MOBILE_BUILD_SHEET_LANDSCAPING                              :Landscaping
 STR_MOBILE_BUILD_SHEET_TREES                                    :Trees
-STR_MOBILE_BUILD_SHEET_SIGN                                     :Signs
+STR_MOBILE_BUILD_SHEET_H_RECENT                                 :RECENT
+STR_MOBILE_BUILD_SHEET_H_RAIL                                   :RAIL
+STR_MOBILE_BUILD_SHEET_H_ROAD                                   :ROAD AND TRAM
+STR_MOBILE_BUILD_SHEET_H_OTHER                                  :WATER, AIR, LAND
+STR_MOBILE_BUILD_SHEET_RECENT_ITEM                              :{RAW_STRING} · {STRING}
+STR_MOBILE_BUILD_SHEET_LAST_USED                                :Last used
+STR_MOBILE_BUILD_SHEET_NOT_YET                                  :Not yet available: {RAW_STRING}
+STR_MOBILE_BUILD_SHEET_DESC_RAIL                                :Steam and diesel trains
+STR_MOBILE_BUILD_SHEET_DESC_ELRL                                :Every train on Railway, plus electric trains
+STR_MOBILE_BUILD_SHEET_DESC_MONO                                :Monorail trains only
+STR_MOBILE_BUILD_SHEET_DESC_MGLV                                :Maglev trains only
+STR_MOBILE_BUILD_SHEET_DESC_ROAD                                :Buses and lorries
+STR_MOBILE_BUILD_SHEET_DESC_TRAM                                :Trams
+STR_MOBILE_BUILD_SHEET_DESC_WATER                               :Canals, locks, docks, buoys
+STR_MOBILE_BUILD_SHEET_DESC_AIRPORTS                            :Airports and heliports
+STR_MOBILE_BUILD_SHEET_DESC_LANDSCAPING                         :Raise, lower, buy land, signs
+STR_MOBILE_BUILD_SHEET_DESC_TREES                               :Plant trees
 STR_MOBILE_CARD_STOPS                                           :{COMMA} stop{P "" s}
 STR_MOBILE_CARD_TIMETABLE_NOT_SET                               :not set
 STR_MOBILE_CARD_TIMETABLE_ON_TIME                               :on time

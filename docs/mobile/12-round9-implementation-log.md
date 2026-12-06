@@ -21,7 +21,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 2 | Every-skin fixes (§3) | Built (parts B–F); grabber drag not yet |
 | 3 | Skin fixes: Classic, Classic dark (replaces Slate), Flat rework, Night (§2) | Built (part G); Night weight 600 and mono ▸ ▾, Classic 2× hub sprites and rows without bevels not yet |
 | 4 | Rounded corners and capsules (b), open shell items (§8) | Built (part H) |
-| 5 | Build sheet v2 (§4) | Not started |
+| 5 | Build sheet v2 (§4) | Built (part I) |
 | 6 | Track piece cycling (§5) | Not started |
 | 7 | Bridges while laying track (§6) | Not started |
 | 8 | Queue while paused (§7) | Not started |
@@ -209,3 +209,30 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Screenshots: `screenshots/round9/L-night-shell-capsules-knobs.png`, `L-aa-corners-zoom.png` (3× zoom).
+
+## Part I: Build sheet v2 (§4)
+
+### Steps
+
+1. **`MobileBuildSheetWindow` rewritten** (`mobile_gui.cpp`) with `BuildSheetEntry` rows instead of tiles:
+   - 48 tall, 2 per row in portrait and 1 in landscape;
+   - an icon box (24) on the start side, then the name and a line on what it is for (small font, `text.secondary`).
+2. **Sections:**
+   - **Recent:** the last two type + tool pairs, e.g. "Railway · Track" (`STR_MOBILE_BUILD_SHEET_RECENT_ITEM`). The newest says "Last used" and is in the selection colour. In Classic, which has no selection token, it is a #3A3A3A fill with white text.
+   - **Rail** and **Road and tram:** only the types the company can build. The rest go into one line, "Not yet available: Electrified railway, Monorail, Maglev", shown only when something is missing.
+   - **Water, air, land:** Water, Airports, Landscaping, Trees. Water's tools (canals, locks, docks, buoys, aqueducts) are inside its toolbar; signs moved into Landscaping.
+3. **Recent tools:** `NoteMobileRecentTool(toolbar, tool)` records a type + tool pair whenever a toolbar's hint shows a picked tool: rail and road in `UpdateMobileHint`, the generic toolbars in `MobileToolbarWindow::UpdateMobileHint`. The list keeps two, newest first, and lasts for the session.
+4. **Icons:**
+   - Flat, Night and Glass use the mono icons: `railway`, `electrified`, `monorail`, `maglev`, `road`, `tram`, `canal`, `airport`, `raise`, `trees`.
+   - Classic and Classic dark use the type's own autorail / build-road sprite.
+   - NewGRF types keep their sprite.
+   - **Classic at 2×:** at 300 % the GUI already draws at the highest sprite zoom (`ZoomLevel::Min`), so the sprite can't be drawn larger. It is centred in the 24 box at its normal size.
+5. **Height:**
+   - Portrait: the sheet is as tall as its content (`GetBuildSheetWantedHeight` in `GetSheetSlot`), no longer full height.
+   - Landscape: the side panel, scrolling.
+6. **Removed:** the strings of the old tile names (Canals, Locks, Docks, Signs, the section titles in mixed case).
+
+### Tips
+
+- Headless: Build → Railway → Track → the chip's "Something else…" reopens the sheet with Recent filled.
+- Screenshot: `screenshots/round9/P-build-sheet-v2-classic-night.png`.
