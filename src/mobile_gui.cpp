@@ -1165,6 +1165,13 @@ struct MobileBuildSheetWindow : Window {
 		this->vscroll->SetStepSize(GetCharacterHeight(FontSize::Normal));
 	}
 
+	void Close(int data = 0) override
+	{
+		/* The sheet is full height only for this window: the picker that follows (a station's) must leave the map. */
+		_sheet.full = false;
+		this->Window::Close(data);
+	}
+
 	/** List the tiles: the types the desktop's dropdowns list for this year, and the other kinds of construction. */
 	void BuildTiles()
 	{
