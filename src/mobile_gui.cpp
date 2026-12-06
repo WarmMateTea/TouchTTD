@@ -740,6 +740,13 @@ struct MobileStatusWindow : Window {
 		}
 	}
 
+	void OnPaint() override
+	{
+		/* Glass and Night: round pause and fast-forward, the date and money in a capsule (round 8 design, 4.1). */
+		AutoRestoreBackup capsule(_mobile_skin_capsule, MobileSkinFloatingShell());
+		this->DrawWidgets();
+	}
+
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override;
 
 	/** Keep the toggles in sync with the game, and the money up to date. */
@@ -1610,6 +1617,21 @@ void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size)
  * @param widget The widget.
  * @return \c true for such a widget.
  */
+/**
+ * Is a widget the construction toolbars' Build: a capsule with ✓ in Glass and Night (round 8 design, 4.1)?
+ * @param w The window.
+ * @param widget The widget.
+ * @return \c true for Build.
+ */
+bool IsMobileCapsuleWidget(const Window *w, WidgetID widget)
+{
+	if (w == nullptr || !MobileSkinFloatingShell()) return false;
+	if (w->window_class != WindowClass::BuildToolbar && w->window_class != WindowClass::ScenarioGenerateLandscape) return false;
+	if (w->window_number == TransportType::Rail && widget == WID_RAT_CONFIRM) return true;
+	if (w->window_number == TransportType::Road && widget == WID_ROT_CONFIRM) return true;
+	return widget == WID_MTB_CONFIRM;
+}
+
 bool IsMobileGhostWidget(const Window *w, WidgetID widget)
 {
 	if (w == nullptr || !MobileSkinFloatingShell()) return false;
@@ -2128,6 +2150,13 @@ struct MobileMinimapWindow : Window {
 	{
 		this->InitNested(0);
 		this->flags.Reset(WindowFlag::WhiteBorder);
+	}
+
+	void OnPaint() override
+	{
+		/* Glass and Night: a round button (round 8 design, 4.1). */
+		AutoRestoreBackup capsule(_mobile_skin_capsule, MobileSkinFloatingShell());
+		this->DrawWidgets();
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override

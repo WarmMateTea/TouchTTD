@@ -131,6 +131,7 @@ void MobileSkinTextAt(int left, int right, int top)
 
 bool _mobile_skin_ghost_buttons = false;
 bool _mobile_skin_lowered_select = false;
+bool _mobile_skin_capsule = false;
 
 MobileSkinSurfaceScope::MobileSkinSurfaceScope(MobileSkinSurface surface) : previous(_mobile_skin_scope)
 {
@@ -485,12 +486,26 @@ static void FillRoundedRect(const Rect &r, int radius, PixelColour colour, int p
 		FillToken(r, colour, passes);
 		return;
 	}
+	/* Exact colours: the edge pixel of each corner row is blended by how much of it the circle covers (round 9
+	 * design, 1 b). The darkening passes of a palette screen can't be blended. */
+	bool aa = UseExactColours() && passes <= 0;
+	Colour edge = _cur_palette.palette[colour.p];
+	uint8_t alpha = passes < 0 ? static_cast<uint8_t>(-passes) : 255;
 	for (int y = 0; y < radius; y++) {
-		/* Distance of this row's middle from the circle's centre. */
+		/* Where this row's middle crosses the circle, measured from the rectangle's side. */
 		double dy = radius - y - 0.5;
-		int inset = radius - static_cast<int>(std::lround(std::sqrt(std::max(0.0, static_cast<double>(radius) * radius - dy * dy))));
-		FillToken({r.left + inset, r.top + y, r.right - inset, r.top + y}, colour, passes);
-		if (r.bottom - y != r.top + y) FillToken({r.left + inset, r.bottom - y, r.right - inset, r.bottom - y}, colour, passes);
+		double x = radius - std::sqrt(std::max(0.0, static_cast<double>(radius) * radius - dy * dy));
+		int inset = aa ? static_cast<int>(std::ceil(x)) : static_cast<int>(std::lround(x));
+		for (int row : {r.top + y, r.bottom - y}) {
+			FillToken({r.left + inset, row, r.right - inset, row}, colour, passes);
+			if (aa && inset > 0) {
+				Colour c = edge;
+				c.a = static_cast<uint8_t>(alpha * (inset - x));
+				GfxFillRectRGBA({r.left + inset - 1, row, r.left + inset - 1, row}, c);
+				GfxFillRectRGBA({r.right - inset + 1, row, r.right - inset + 1, row}, c);
+			}
+			if (r.bottom - y == r.top + y) break;
+		}
 	}
 	if (r.top + radius <= r.bottom - radius) FillToken({r.left, r.top + radius, r.right, r.bottom - radius}, colour, passes);
 }
@@ -567,6 +582,8 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	/* Rounded corners: panels and titles take the panel radius, buttons and wells the button radius. */
 	bool panel = s == MobileSkinSurface::Panel || s == MobileSkinSurface::Title;
 	int radius = std::min({ScaleGUITrad(panel ? skin.radius : skin.button_radius), r.Width() / 2, r.Height() / 2});
+	/* Capsules and round buttons: Build, the minimap button, the pill (round 8 design, 4.1). */
+	if (_mobile_skin_capsule) radius = std::min(r.Width(), r.Height()) / 2;
 	/* A translucent panel inside one already darkened in this window (a title panel in a sheet): darken only once. */
 	if (bg_passes != 0 && _cur_dpi != nullptr) {
 		Rect screen{left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
@@ -936,7 +953,10 @@ void MobileSkinBeginWindowPaint()
 /** @return Whether the skin's panels are translucent over the map (Glass): the map is drawn under every window. */
 bool MobileSkinSeeThrough()
 {
-	return IsMobileSkinned() && GetMobileSkin().colours.panel_bg.alpha != 255;
+	if (!IsMobileSkinned()) return false;
+	/* Translucent panels show the map; rounded windows show it in their corners (round 9 design, 2.4.3). */
+	const MobileSkinDesc &skin = GetMobileSkin();
+	return skin.colours.panel_bg.alpha != 255 || skin.radius > 0 || skin.button_radius > 0;
 }
 
 /** @return The skin's extra gap around floating chrome, in GUI pixels at 1x (Glass). */
@@ -1155,4 +1175,44 @@ void DrawMobileGrabber(const Rect &r)
 	int passes;
 	PixelColour colour = ResolveToken({t.text_secondary.rgb, 153}, t.title_bg, passes);
 	FillRoundedRect(r, r.Height() / 2, colour, passes);
+}
+
+/**
+ * Draw a filled circle with exact colours, its edge anti-aliased per row.
+ * @param cx Centre x.
+ * @param cy Centre y.
+ * @param radius Radius in pixels.
+ * @param colour The colour.
+ */
+static void FillCircleRGBA(int cx, int cy, double radius, Colour colour)
+{
+	int r = static_cast<int>(std::ceil(radius));
+	for (int y = -r; y < r; y++) {
+		double dy = y + 0.5;
+		if (std::abs(dy) >= radius) continue;
+		double half = std::sqrt(radius * radius - dy * dy);
+		int solid = static_cast<int>(std::floor(half));
+		if (solid > 0) GfxFillRectRGBA({cx - solid, cy + y, cx + solid - 1, cy + y}, colour);
+		Colour edge = colour;
+		edge.a = static_cast<uint8_t>(colour.a * (half - solid));
+		GfxFillRectRGBA({cx - solid - 1, cy + y, cx - solid - 1, cy + y}, edge);
+		GfxFillRectRGBA({cx + solid, cy + y, cx + solid, cy + y}, edge);
+	}
+}
+
+/**
+ * Draw a selection handle's knob on the map: in Glass and Night a round white knob with a 3 px ring in `select.bg`
+ * (round 8 design, 4.1).
+ * @param cx Centre x, in the current DrawPixelInfo.
+ * @param cy Centre y.
+ * @return \c true when the skin drew it; \c false to draw the classic square knob.
+ */
+bool MobileSkinDrawHandleKnob(int cx, int cy)
+{
+	if (!MobileSkinFloatingShell() || BlitterFactory::GetCurrentBlitter()->GetScreenDepth() != 32) return false;
+	uint32_t ring = GetMobileSkin().colours.select_bg.rgb;
+	double outer = ScaleGUITrad(7);
+	FillCircleRGBA(cx, cy, outer, Colour(static_cast<uint8_t>(ring >> 16), static_cast<uint8_t>(ring >> 8), static_cast<uint8_t>(ring)));
+	FillCircleRGBA(cx, cy, outer - ScaleGUITrad(3), Colour(0xFF, 0xFF, 0xFF));
+	return true;
 }

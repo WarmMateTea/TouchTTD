@@ -3117,10 +3117,26 @@ void NWidgetLeaf::Draw(const Window *w)
 		case WWT_TEXTBTN:
 		case WWT_PUSHTXTBTN:
 		case WWT_TEXTBTN_2: {
+			bool capsule = IsMobileCapsuleWidget(w, this->index);
 			{
-				/* Glass and Night: an unselected tab has no fill (round 9 design, 2.4). */
+				/* Glass and Night: an unselected tab has no fill (round 9 design, 2.4); Build is a capsule. */
 				AutoRestoreBackup ghost(_mobile_skin_ghost_buttons, _mobile_skin_ghost_buttons || (!clicked && IsMobileGhostWidget(w, this->index)));
+				AutoRestoreBackup round(_mobile_skin_capsule, _mobile_skin_capsule || capsule);
 				DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+			}
+			if (capsule && HasMobileIcon("check")) {
+				/* The ✓ icon before the label, both centred. */
+				std::string text = GetStringForWidget(w, this);
+				int icon = ScaleGUITrad(16);
+				int gap = ScaleGUITrad(6);
+				int width = icon + gap + GetStringBoundingBox(text, this->text_size).width;
+				int left = CentreBounds(r.left, r.right + 1, width);
+				bool rtl = _current_text_dir == TD_RTL;
+				Rect icon_rect = Rect{left, r.top, left + width - 1, r.bottom}.WithWidth(icon, rtl);
+				DrawMobileIconCentred("check", icon_rect, icon, MobileSkinTextPixelColour(this->IsDisabled() ? MobileSkinText::ButtonDisabled : MobileSkinText::Button));
+				Rect text_rect = Rect{left, r.top, left + width - 1, r.bottom}.Indent(icon + gap, rtl);
+				DrawString(text_rect.left, text_rect.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(this->text_size)), text, this->text_colour, AlignmentH::Centre, false, this->text_size);
+				break;
 			}
 			/* Mobile layout: text at the start or end of a button (menu items) keeps the inset of list rows. */
 			Rect label = r;
