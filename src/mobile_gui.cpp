@@ -550,6 +550,28 @@ static bool IsSheetPicker(WindowClass cls)
  * Get the rectangle of the sheet slot for the current orientation.
  * @return The slot, including the tab window at its top.
  */
+/**
+ * How tall a sheet's content would like to be: its smallest height, with its vertical list grown or shrunk to its
+ * rows (round 9 design, 3.5: a short list leaves no blank well).
+ * @param w The content window.
+ * @return The height in pixels, or 0 when it has no list to go by.
+ */
+static int GetContentPreferredHeight(const Window *w)
+{
+	for (const auto &[index, nwid] : w->widget_lookup) {
+		const NWidgetCore *list = dynamic_cast<const NWidgetCore *>(nwid);
+		if (list == nullptr || list->type == NWID_VSCROLLBAR || list->GetScrollbarIndex() == INVALID_WIDGET) continue;
+		const NWidgetScrollbar *sb = w->GetWidget<NWidgetScrollbar>(list->GetScrollbarIndex());
+		if (sb == nullptr || sb->type != NWID_VSCROLLBAR) continue;
+		/* Lists resize by rows (their count is rows) or by pixels (their count is pixels). */
+		int step = std::max<int>(1, list->resize_y);
+		int rows = std::max<int>(1, sb->GetCount());
+		int want = rows * step + static_cast<int>(list->smallest_y % step); // The list's padding stays.
+		return static_cast<int>(w->nested_root->smallest_y) - static_cast<int>(list->smallest_y) + want;
+	}
+	return 0;
+}
+
 static Rect GetSheetSlot()
 {
 	const Window *dock = FindWindowById(WindowClass::MobileDock, 0);
@@ -576,6 +598,16 @@ static Rect GetSheetSlot()
 	 * (round 6 design §1.7). Lists keep the half sheet: their smallest height is a few rows. */
 	if (const Window *content = GetSheetContent(); content != nullptr && !_sheet.full && FindWindowById(WindowClass::MobileHubTabs, 0) == nullptr && IsSheetPicker(content->window_class)) {
 		height = std::min(height, static_cast<int>(content->nested_root->smallest_y));
+	}
+	/* A list shorter than the half sheet: the sheet is only as tall as its rows (round 9 design, 3.5). */
+	if (const Window *content = GetSheetContent(); content != nullptr && !_sheet.full && GetSheetOverlay() == nullptr) {
+		if (int want = GetContentPreferredHeight(content); want > 0) {
+			const Window *tabs = FindWindowById(WindowClass::MobileHubTabs, 0);
+			int tabs_height = tabs != nullptr ? tabs->height : 0;
+			/* Never below what the window can shrink to, or it would hang over the dock. */
+			want = std::max(want, static_cast<int>(content->nested_root->smallest_y));
+			height = std::min(height, want + tabs_height);
+		}
 	}
 	/* A vehicle's card is a short sheet that leaves the map visible (round 8 design, 3.4). */
 	if (const Window *content = GetSheetContent(); content != nullptr && IsMobileVehicleCard(content)) {
@@ -783,17 +815,31 @@ struct MobileHubTabsWindow : Window {
 		this->flags.Reset(WindowFlag::WhiteBorder);
 	}
 
+	bool portrait = false; ///< Laid out for portrait: the title row has the grabber.
+
 	/**
-	 * Show the expand button in portrait only.
+	 * Lay the title row out for the orientation: in portrait a grabber above the title, which a tap expands or
+	 * collapses; no ▲ button any more (round 9 design, 3.4).
 	 * @param reinit Whether the window is already initialised and needs re-initialising.
 	 */
 	void UpdateOrientation(bool reinit)
 	{
-		int plane = IsLandscape() ? SZSP_NONE : 0;
-		NWidgetStacked *sel = this->GetWidget<NWidgetStacked>(WID_MHUB_SEL_EXPAND);
-		if (sel->shown_plane == plane) return;
-		sel->SetDisplayedPlane(plane);
+		this->GetWidget<NWidgetStacked>(WID_MHUB_SEL_EXPAND)->SetDisplayedPlane(SZSP_NONE);
+		bool portrait = !IsLandscape();
+		if (portrait == this->portrait) return;
+		this->portrait = portrait;
 		if (reinit) this->ReInit();
+	}
+
+	/** @return Height of the grabber's strip above the title in portrait, in pixels. */
+	static int GetGrabberStrip()
+	{
+		return ScaleGUITrad(10);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		if (widget == WID_MHUB_CAPTION && this->portrait) size.height += GetGrabberStrip();
 	}
 
 	void Close(int data = 0) override
@@ -805,9 +851,20 @@ struct MobileHubTabsWindow : Window {
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		switch (widget) {
-			case WID_MHUB_CAPTION:
-				DrawMobileTitle(r, GetString(_hubs[to_underlying(this->hub)].caption));
+			case WID_MHUB_CAPTION: {
+				Rect title = r;
+				if (this->portrait) {
+					/* The grabber: 32x4, radius 2, centred above the title. */
+					int w = ScaleGUITrad(32);
+					int h = std::max(1, ScaleGUITrad(4));
+					int x = CentreBounds(r.left, r.right + 1, w);
+					int y = r.top + ScaleGUITrad(4);
+					DrawMobileGrabber({x, y, x + w - 1, y + h - 1});
+					title.top += GetGrabberStrip();
+				}
+				DrawMobileTitle(title, GetString(_hubs[to_underlying(this->hub)].caption));
 				break;
+			}
 
 			case WID_MHUB_EXPAND: {
 				SpriteID sprite = _sheet.full ? SPR_ARROW_DOWN : SPR_ARROW_UP;
@@ -835,6 +892,10 @@ struct MobileHubTabsWindow : Window {
 				this->Close();
 				break;
 
+			case WID_MHUB_CAPTION:
+				/* Portrait: a tap on the title row expands or collapses the sheet. */
+				if (!this->portrait) break;
+				[[fallthrough]];
 			case WID_MHUB_EXPAND:
 				_sheet.full = !_sheet.full;
 				RelocateMobileWindows();

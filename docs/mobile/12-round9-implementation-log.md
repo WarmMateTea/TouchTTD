@@ -18,7 +18,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | # | Item | State |
 |---|---|---|
 | 1 | Exact colours (a) for every skin (§1) | Built (part A) |
-| 2 | Every-skin fixes (§3) | One-line pill, pointer, footer strip (part B); type sizes, rows without "i", search row, title row, sheet heights next |
+| 2 | Every-skin fixes (§3) | One-line pill, pointer, footer strip (B); rows without "i" (C); title row and sheet heights (D); type sizes and the search row next |
 | 3 | Skin fixes: Classic, Classic dark (replaces Slate), Flat rework, Night (§2) | Not started |
 | 4 | Rounded corners and capsules (b), open shell items (§8) | Not started |
 | 5 | Build sheet v2 (§4) | Not started |
@@ -92,3 +92,30 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 - The long press can't be tested headless: xdotool has no touch input.
 - Screenshot: `screenshots/round9/L-town-rows-without-info.png`.
+
+## Part D: the sheet's title row (§3.4) and sheet heights (§3.5)
+
+### Steps
+
+1. **No ▲ button:** `MobileHubTabsWindow::UpdateOrientation` always hides `WID_MHUB_SEL_EXPAND`.
+2. **Portrait grabber:**
+   - The caption grows by 10 (`UpdateWidgetSize`) and draws a 32×4 bar with radius 2 above the title.
+   - The bar is drawn by `DrawMobileGrabber` (`mobile_skin.cpp`): `text.secondary` at 60 % in the skins, dark grey in Classic.
+   - A tap on the title row toggles half and full height (`OnClick` on `WID_MHUB_CAPTION`). Dragging the grabber is not built yet.
+3. **Sheet heights:**
+   - `GetContentPreferredHeight(w)` finds the content's vertical list from its scrollbar and computes the window's height with exactly the list's rows: the count times the row step, or the count in pixels for lists that scroll by pixel.
+   - `GetSheetSlot` shrinks a half sheet to that height plus the tabs. It never goes below the window's own minimum, or the window would hang over the dock.
+   - A full sheet stays full.
+
+### Findings
+
+- Many mobile lists scroll by pixel (resize step 1): their scrollbar count is in pixels, not rows.
+
+### Not yet
+
+- Dragging the grabber.
+- Windows whose minimum height is already taller than their content (e.g. Subsidies with "None") still show some empty well. Their minimums would need lowering one by one.
+
+### Tips
+
+- Screenshot: `screenshots/round9/P-grabber-and-short-sheet.png`.
