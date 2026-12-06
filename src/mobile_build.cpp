@@ -195,9 +195,11 @@ static constexpr std::chrono::seconds UNDO_OFFER_TIME{8};
 
 static void SetMobileBuildDirty()
 {
-	/* The toolbar updates its buttons on invalidation, not just on redraw (the landscape toolbar has its own class). */
-	InvalidateWindowClassesData(WindowClass::BuildToolbar, 0, true);
-	InvalidateWindowClassesData(WindowClass::ScenarioGenerateLandscape, 0, true);
+	/* The toolbar updates its buttons on invalidation, not just on redraw (the landscape toolbar has its own class).
+	 * Queued, not run now: this is also reached from the game loop (the yearly finances closing the toolbars), where
+	 * _current_company is OWNER_NONE and the toolbar's checks of the company's rail types would fail an assertion. */
+	InvalidateWindowClassesData(WindowClass::BuildToolbar, 0, false);
+	InvalidateWindowClassesData(WindowClass::ScenarioGenerateLandscape, 0, false);
 }
 
 /**
