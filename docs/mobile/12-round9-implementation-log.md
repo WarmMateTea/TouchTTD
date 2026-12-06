@@ -20,7 +20,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 1 | Exact colours (a) for every skin (§1) | Built (part A) |
 | 2 | Every-skin fixes (§3) | Built (parts B–F); grabber drag not yet |
 | 3 | Skin fixes: Classic, Classic dark (replaces Slate), Flat rework, Night (§2) | Built (part G); Night weight 600 and mono ▸ ▾, Classic 2× hub sprites and rows without bevels not yet |
-| 4 | Rounded corners and capsules (b), open shell items (§8) | Not started |
+| 4 | Rounded corners and capsules (b), open shell items (§8) | Built (part H) |
 | 5 | Build sheet v2 (§4) | Not started |
 | 6 | Track piece cycling (§5) | Not started |
 | 7 | Bridges while laying track (§6) | Not started |
@@ -192,3 +192,20 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Tips
 
 - Screenshots: `screenshots/round9/L-classic-dark-flat-night.png`, `L-classic-tab-flat-hub.png`.
+
+## Part H: rounded corners, capsules and the shell's open items (§1 b, §8)
+
+### Steps
+
+1. **Rounded windows** (§2.4.3): `MobileSkinSeeThrough()` is now also true for any skin with rounded corners (Flat, Night, Glass). The map is drawn under those windows, so the pixels outside a window's rounded panel show the live map instead of a stale one. Like Glass, the map under them has no signs (part S of round 8).
+2. **Anti-aliased corners:** in 32 bpp, `FillRoundedRect` finds where each corner row crosses the circle. It fills up to the next whole pixel and blends the edge pixel by the share the circle covers (`GfxFillRectRGBA`). Palette screens keep the old corners.
+3. **Capsules and round buttons:** `_mobile_skin_capsule` makes `MobileSkinDrawFrame` use half the shorter side as the radius. In Glass and Night:
+   - the minimap button is round (`MobileMinimapWindow::OnPaint`);
+   - pause and fast-forward are round, and the date and money form a capsule (`MobileStatusWindow::OnPaint`);
+   - Build is a capsule. `IsMobileCapsuleWidget` covers `WID_RAT_CONFIRM`, `WID_ROT_CONFIRM` and `WID_MTB_CONFIRM`, and `NWidgetLeaf::Draw` draws the `check` icon before its label.
+4. **Round map handles:** `MobileSkinDrawHandleKnob` (called from `ViewportDoDraw`) draws a white knob with a 3 px ring in `select.bg`. `FillCircleRGBA` gives anti-aliased row ends. 32 bpp only; elsewhere the square knob stays.
+5. **Dropdowns:** an unavailable row no longer gets the checker in the panel colour in the skins (it drew tan bands on dark skins). The greyed text is enough.
+
+### Tips
+
+- Screenshots: `screenshots/round9/L-night-shell-capsules-knobs.png`, `L-aa-corners-zoom.png` (3× zoom).

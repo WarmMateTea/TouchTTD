@@ -1939,6 +1939,7 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 		for (const Point &pt : _vd.handle_knobs) {
 			int cx = UnScaleByZoom(pt.x, zoom);
 			int cy = UnScaleByZoom(pt.y, zoom);
+			if (MobileSkinDrawHandleKnob(cx, cy)) continue;
 			GfxFillRect(cx - half - border, cy - half - border, cx + half + border - 1, cy + half + border - 1, PC_WHITE);
 			GfxFillRect(cx - half, cy - half, cx + half - 1, cy + half - 1, PC_LIGHT_BLUE);
 		}

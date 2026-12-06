@@ -14,6 +14,7 @@
 #include "stringfilter_type.h"
 #include "window_type.h"
 #include "gfx_func.h"
+#include "mobile_skin.h"
 #include "gfx_type.h"
 #include "palette_func.h"
 #include "window_gui.h"
@@ -76,7 +77,8 @@ public:
 	 */
 	virtual void Draw(const Rect &full, [[maybe_unused]] const Rect &r, [[maybe_unused]] bool sel, [[maybe_unused]] int click_result, Colours bg_colour) const
 	{
-		if (this->masked) GfxFillRect(full, GetColourGradient(bg_colour, Shade::Light), FillRectMode::Checker);
+		/* The skins grey the text of an unavailable row; the checker in the panel colour draws bands on them. */
+		if (this->masked && !IsMobileSkinned()) GfxFillRect(full, GetColourGradient(bg_colour, Shade::Light), FillRectMode::Checker);
 	}
 
 	/**

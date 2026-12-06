@@ -127,6 +127,7 @@ struct MobileSkinSurfaceScope {
 
 extern bool _mobile_skin_viewport;
 extern bool _mobile_skin_ghost_buttons; ///< Plain button frames draw nothing while set (the floating dock).
+extern bool _mobile_skin_capsule; ///< Frames are capsules or circles (radius half their shorter side).
 extern bool _mobile_skin_lowered_select; ///< Lowered panels inside the window are the selection (the dock's active hub).
 
 const MobileSkinDesc &GetMobileSkin();
@@ -154,6 +155,7 @@ bool MobileSkinDrawClearButton(const Rect &r, bool empty, bool lowered);
 void DrawMobileRowLine(int left, int right, int y);
 std::string_view MobileMonoIcon(SpriteID sprite);
 bool MobileSkinFloatingShell();
+bool MobileSkinDrawHandleKnob(int cx, int cy);
 void MobileSkinPrintTokens();
 void MobileSkinRestorePalette();
 int MobileSkinShellGap();
