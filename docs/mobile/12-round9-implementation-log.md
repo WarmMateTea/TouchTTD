@@ -509,3 +509,9 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
   - **Same test after:** 97 blurs (5 for the map moving, 92 timed refreshes) and 1,126 plain-tint draws. The pan costs about as much as Night's panels. The blur comes back about 0.2 s after the finger stops.
   - Not measured on the phone: it dropped off Tailscale.
   - **Headless caveat:** a mouse press counts as a tap (`IsTouchTapPress` is true without touch), so a mouse drag that starts on the map closes a panel. Only touch tells a tap from a drag.
+- **On the phone, 7 Dec:**
+  - **Drag from a sign:** a drag starting on the "Little Munningwell Ridge" sign panned the map and opened nothing (`c617a33dbf`).
+  - **Glass while panning, `c617a33dbf`:** with the plain tint during the pan, 3,952 plain-tint draws and only 12 blurs for the map moving, but **2,312 partial blurs**. After each swipe the map settles and the screen repaints the panels in pieces; with no valid cache, each piece blurred (about 65 ms a second). Screenshot: `PHONE-frosted-stats-panning.png`.
+  - **Fix (`f9a281b6f5`):** a piece without a usable cache gets the plain tint and marks the whole panel dirty, so the following whole-panel paint blurs once.
+  - **Glass while panning, `f9a281b6f5`, 10 swipes:** 163 blurs (12 for the map moving, 151 timed refreshes, 0 pieces), 0.82 ms average, and 3,668 plain-tint draws. About 13 ms of blur per second, **about 0.45 ms per frame at 30 fps**, down from about 3.7 ms. Screenshot: `PHONE-frosted-stats-panning-after.png`.
+  - **Finding:** after an install the app starts at the main menu, not in the game. The install stops it in the foreground, so no resume save is written. Continue brings the game back.
