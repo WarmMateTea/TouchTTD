@@ -2317,6 +2317,24 @@ void ClearMobileBuildQueue()
 }
 
 /**
+ * Is a tile part of a queued construction (its outline and badge on the map, round 9 design, 7)?
+ * @param tile The tile.
+ * @param[out] badge Whether the item's number badge goes on this tile (the middle of its area).
+ * @return The item's number, 1-based, or 0 when the tile isn't queued.
+ */
+int GetMobileQueueTile(TileIndex tile, bool &badge)
+{
+	badge = false;
+	for (size_t i = 0; i < _mobile_build_queue.size(); i++) {
+		TileArea ta = _mobile_build_queue[i].sel.Area();
+		if (!ta.Contains(tile)) continue;
+		badge = tile == TileAddXY(ta.tile, ta.w / 2, ta.h / 2);
+		return static_cast<int>(i + 1);
+	}
+	return 0;
+}
+
+/**
  * A queued construction, for the queue sheet.
  * @param index Which.
  * @param[out] text What it is.

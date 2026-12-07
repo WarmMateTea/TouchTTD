@@ -24,7 +24,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 5 | Build sheet v2 (§4) | Built (part I) |
 | 6 | Track piece cycling (§5) | Built (part J); the long-press menu is a later step |
 | 7 | Bridges while laying track (§6) | Built (K, L, V): Bridge tool by taps, water bridged, chips with a picker per span, road and rail crossings offered, last pick remembered; red spans and road lines not yet |
-| 8 | Queue while paused (§7) | Built (parts M, W): queue, Queue button, status tap resumes, pill count, queue sheet, discard prompt, run on resume with a banner; map badges and one Undo for the queue not yet |
+| 8 | Queue while paused (§7) | Built (parts M, W): queue, Queue button, status tap resumes, pill count, queue sheet, discard prompt, run on resume with a banner, map outlines and badges (X); one Undo for the queue not yet |
 | 9 | Frosted prototype (c)+(d) | Built (part P): blur + tint + cache on every Glass panel; headless numbers, phone number to take |
 | 10 | Rest of §8 | Built (parts Q, R) except bold totals and weight 600 (font limits, see part R) |
 | + | Tree toggle button (user, above) | Built (part N) |
@@ -582,3 +582,10 @@ At 2714×1222, 300 %, Classic, Demolish goes into More and the status line has r
 ### Tips
 
 - Screenshots: `screenshots/round9/L-queue-sheet.png`, `L-queue-remove-resume.png`.
+
+## Part X: queued constructions on the map (§7)
+
+- **Lookup:** `GetMobileQueueTile(tile, badge)` (`mobile_build.cpp`) returns the 1-based number of the queued item whose area holds the tile, and whether the item's badge goes there (the middle of the area).
+- **Outline:** `DrawTileSelectionArea`'s mobile hook (`viewport.cpp`) outlines queued tiles in the selection blue, like handles. It collects badge points in `_vd.queue_badges`, which `ViewportDoDraw` draws after the knobs with `DrawMobileQueueBadge`: a round `select.bg` badge (the design's blue in Classic) with a white ring and the number.
+- **Limit:** the outline covers each item's rectangle. For a diagonal line that is wider than the track itself. The design's dashed outline at 28 % isn't reproduced.
+- Screenshot: `screenshots/round9/L-queue-map-badges.png`.
