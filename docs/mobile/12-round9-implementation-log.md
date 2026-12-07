@@ -489,3 +489,14 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 - **Phone estimate from those counts:** about 30 blurs a second of about 105 kpixels each, at the phone's measured speed of roughly 0.45 ms each. That is about 14 ms of blur per second, **about 0.45 ms per frame at 30 fps**, within the design's 2 ms.
 - **Not measured yet:** the second phone measurement with the fixed build. The phone's screen locked during it.
 - **Still open:** while the map scrolls, every panel blurs every frame. At the phone's speed, a portrait half-sheet (1.5 Mpixels) would take about 6 ms.
+
+## Part T: phone pass for Frosted Glass, and panning with a panel open (7 Dec)
+
+- **Frosted Glass on the phone**, with the fix (`1782f543ef`), portrait, Company sheet open, about 13 s of the game running:
+  - 494 blurs (13 new panels, 481 timed refreshes, 0 parts), **0.76 ms average** for 121 kpixels, 5.9 ms worst;
+  - 792 cache draws, 0.057 ms each.
+  
+  That's about 29 ms of blur per second, **about 1 ms per frame at 30 fps**, within the design's 2 ms. Scrolling with Glass panels open is still unmeasured: every panel blurs every frame then.
+- **Bug (the user):** "I couldn't pan with any menu open."
+  - The touch layer starts a drag with a press at the start point. "Tap the map to close panels" handled that press in `HandleViewportClicked`: it closed the sheet and consumed the press, so the viewport never started scrolling.
+  - **Fix:** the close only runs for a tap (`IsTouchTapPress()`). A drag pans and leaves the panel open; a tap still closes it.
