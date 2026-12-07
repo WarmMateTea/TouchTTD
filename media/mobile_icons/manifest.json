@@ -418,5 +418,35 @@
   "id": "sign",
   "label": "Sign",
   "group": "Landscape"
+ },
+ {
+  "id": "piece_x",
+  "label": "Piece: straight \u2197",
+  "group": "Track pieces"
+ },
+ {
+  "id": "piece_y",
+  "label": "Piece: straight \u2198",
+  "group": "Track pieces"
+ },
+ {
+  "id": "piece_n",
+  "label": "Piece: top corner",
+  "group": "Track pieces"
+ },
+ {
+  "id": "piece_e",
+  "label": "Piece: right corner",
+  "group": "Track pieces"
+ },
+ {
+  "id": "piece_s",
+  "label": "Piece: bottom corner",
+  "group": "Track pieces"
+ },
+ {
+  "id": "piece_w",
+  "label": "Piece: left corner",
+  "group": "Track pieces"
  }
 ]

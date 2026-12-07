@@ -17,6 +17,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 | [`10-round7-implementation-log.md`](10-round7-implementation-log.md) | Round 7: the device pass, skin corrections, review fixes |
 | [`11-round8-implementation-log.md`](11-round8-implementation-log.md) | Round 8: the Build sheet and labelled toolbars, the vehicle window, Night and Glass, mono icons, tables |
 | [`12-round9-implementation-log.md`](12-round9-implementation-log.md) | Round 9: exact skin colours, every skin reviewed (Classic dark replaces Slate, Flat rework), Build sheet v2, track pieces, bridges while laying, queue while paused, tree toggle |
+| [`13-round10-implementation-log.md`](13-round10-implementation-log.md) | Round 10: one surface per window, the pilot shell, toolbar and More, anchored dropdowns, station picker, queue preview, bold weight |
 | [`backlog.md`](backlog.md) | Things for later steps, with context |
 | [`teaching-resume.md`](teaching-resume.md) | Where the learning stands and how to continue it with the new code |
 | `handoffs/` | Documents passed between sessions (mentor, design, implementation), numbered in order |
@@ -51,6 +52,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 18. `17-impl-to-design-round9.md`: round 8 report to design: what was built against the ranked list, the Night and Glass palette tables (as drawn), the Frosted Glass estimate, and new requests from the user's phone session (Build sheet review, cycling track pieces, autobridge, queueing while paused)
 19. `18-design-to-impl-round9.md`: design round 9: exact RGB colours and anti-aliased corners, a ranked problem list per skin (Slate becomes Classic dark, Flat reworked), every-skin fixes (type sizes, rows without the "i" column, search row, sheet heights), Build sheet v2, track piece cycling, bridges offered while laying track, a build queue while paused. Its boards are in `handoffs/round9-boards/`
 20. `19-impl-to-design-round10.md`: round 9 report to design: everything built against the ranked list, the Frosted Glass numbers from the phone, cap heights, the skins for a critical pass, and the decisions needed (font weight, piece icons, queue outlines, grabber gap, tab swipes)
+21. `20-design-to-impl-round10.md`: design round 10: one surface per window in the TrueType skins, the pill as one capsule, World and list sheets, the toolbar and More, the station picker redesign, dropdowns anchored at their row, the queue drawn as ghosts, bold as a second weight, piece icons. Concepts in `handoffs/round10-concepts/`
 
 ## Code map
 
