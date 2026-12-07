@@ -113,7 +113,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 ### Not yet
 
-- Dragging the grabber.
+- Dragging the grabber: built in part Z.
 - Windows whose minimum height is already taller than their content (e.g. Subsidies with "None") still show some empty well. Their minimums would need lowering one by one.
 
 ### Tips
@@ -598,3 +598,12 @@ At 2714×1222, 300 %, Classic, Demolish goes into More and the status line has r
 - **The touch layer's `ShowLongPress`** asks it first, before the rule that turns long press off while building. Everywhere else, long press stays land info.
 - **Differences from the design:** a list rather than the 3×2 grid of 75×59 cells with each piece drawn; that would need the `piece_*` icons the designer offered.
 - **Not tested headless:** xdotool has no long press, so this waits for the phone.
+
+## Part Z: dragging the grabber (§3.4)
+
+- In portrait, a drag that starts on the hub sheet's title row is taken by `MobileHubTabsWindow::OnDragStart` (the touch layer's hook). When the finger lifts (`OnLongPressEnd`), the distance it moved decides:
+  - up more than 40: full height;
+  - down more than 40 from full: half;
+  - down more than 40 from half: the sheet closes.
+- The sheet doesn't follow the finger while it moves; it snaps on release.
+- Not tested headless (touch only).

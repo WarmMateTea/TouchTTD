@@ -901,6 +901,39 @@ struct MobileHubTabsWindow : Window {
 		}
 	}
 
+	int drag_start_y = 0; ///< Where a drag of the title row began (window coordinates).
+
+	bool OnDragStart(Point pt, WidgetID widget) override
+	{
+		/* Portrait: the grabber row follows the finger (round 9 design, 3.4). */
+		if (!this->portrait || widget != WID_MHUB_CAPTION) return false;
+		this->drag_start_y = pt.y;
+		return true;
+	}
+
+	void OnLongPressEnd(Point pt, bool cancelled) override
+	{
+		if (cancelled) return;
+		int moved = pt.y - this->drag_start_y;
+		int step = ScaleGUITrad(40);
+		if (moved < -step) {
+			/* Up: the full sheet. */
+			_sheet.full = true;
+		} else if (moved > step && _sheet.full) {
+			/* Down from full: the half sheet. */
+			_sheet.full = false;
+		} else if (moved > step) {
+			/* Down from half: away. */
+			this->Close();
+			RelocateMobileWindows();
+			return;
+		} else {
+			return;
+		}
+		RelocateMobileWindows();
+		this->SetDirty();
+	}
+
 	void OnPaint() override
 	{
 		uint8_t current = _last_hub_tab[to_underlying(this->hub)];
