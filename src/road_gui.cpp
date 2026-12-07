@@ -529,12 +529,42 @@ struct BuildRoadToolbarWindow : Window {
 	 */
 	std::span<const WidgetID> GetMoreTools() const
 	{
-		if (RoadTypeIsRoad(this->roadtype)) {
-			if (this->landscape) return more_road_landscape;
-			return more_road_portrait;
+		if (this->landscape) {
+			std::span<const WidgetID> base = RoadTypeIsRoad(this->roadtype) ? std::span<const WidgetID>(more_road_landscape) : std::span<const WidgetID>(more_tram_landscape);
+			if (this->optional_hidden == 0) return base;
+			static constexpr WidgetID tools[] = {WID_ROT_BUILD_BRIDGE, WID_ROT_BUILD_TUNNEL, WID_ROT_DEMOLISH};
+			this->more_landscape_now.assign(std::end(tools) - this->optional_hidden, std::end(tools));
+			this->more_landscape_now.insert(this->more_landscape_now.end(), base.begin(), base.end());
+			return this->more_landscape_now;
 		}
-		if (this->landscape) return more_tram_landscape;
+		if (RoadTypeIsRoad(this->roadtype)) return more_road_portrait;
 		return more_tram_portrait;
+	}
+
+	uint optional_hidden = 0; ///< Landscape: how many of Bridge, Tunnel, Demolish are in More (from the end).
+	mutable std::vector<WidgetID> more_landscape_now; ///< Landscape: More's tools now.
+
+	/**
+	 * Landscape: move Demolish, Tunnel, then Bridge into More until the toolbar fits a width with the status line
+	 * at least 140 wide (round 8 design, 1.2).
+	 * @param width The width the toolbar gets.
+	 */
+	void FitMobileTools(int width)
+	{
+		if (!this->mobile || !this->landscape) return;
+		static constexpr WidgetID selections[] = {WID_ROT_SEL_OPT_BRIDGE, WID_ROT_SEL_OPT_TUNNEL, WID_ROT_SEL_OPT_DEMOLISH};
+		uint hidden = 0;
+		for (; hidden <= std::size(selections); hidden++) {
+			for (uint i = 0; i < std::size(selections); i++) {
+				this->GetWidget<NWidgetStacked>(selections[i])->SetDisplayedPlane(i + hidden >= std::size(selections) ? SZSP_NONE : 0);
+			}
+			this->nested_root->SetupSmallestSize(this);
+			if (static_cast<int>(this->nested_root->smallest_x) <= width || hidden == std::size(selections)) break;
+		}
+		if (hidden == this->optional_hidden) return;
+		this->optional_hidden = hidden;
+		CloseWindowById(WindowClass::MobileRailMore, 0);
+		this->ReInit();
 	}
 
 	/**
@@ -1405,7 +1435,7 @@ struct BuildRoadToolbarWindow : Window {
 
 /** The status line, Rotate, Cancel and Build of the mobile road toolbar. */
 #define MOBILE_ROAD_CONFIRM_PARTS \
-	NWidget(WWT_INSET, Colours::Grey, WID_ROT_STATUS), SetMinimalSize(120, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(), \
+	NWidget(WWT_INSET, Colours::Grey, WID_ROT_STATUS), SetMinimalSize(140, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(), \
 	NWidget(NWID_SELECTION, Colours::Invalid, WID_ROT_SEL_ROTATE), \
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_ROT_ROTATE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_BUILD_ROTATE, STR_MOBILE_BUILD_ROTATE_TOOLTIP), \
 	EndContainer(), \
@@ -1431,9 +1461,16 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_landscap
 					MOBILE_ROAD_TOOL(WID_ROT_BUS_STATION, SPR_IMG_BUS_STATION, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_BUS_STATION),
 					MOBILE_ROAD_TOOL(WID_ROT_TRUCK_STATION, SPR_IMG_TRUCK_BAY, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_TRUCK_LOADING_BAY),
 					MOBILE_ROAD_TOOL(WID_ROT_DEPOT, SPR_IMG_ROAD_DEPOT, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_VEHICLE_DEPOT),
-					MOBILE_ROAD_TOOL(WID_ROT_BUILD_BRIDGE, SPR_IMG_BRIDGE, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_BRIDGE),
-					MOBILE_ROAD_TOOL(WID_ROT_BUILD_TUNNEL, SPR_IMG_ROAD_TUNNEL, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_TUNNEL),
-					MOBILE_ROAD_TOOL(WID_ROT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
+					/* These move into More, from the end, when the status line would be narrower than 140 (round 8 design, 1.2). */
+					NWidget(NWID_SELECTION, Colours::Invalid, WID_ROT_SEL_OPT_BRIDGE),
+						MOBILE_ROAD_TOOL(WID_ROT_BUILD_BRIDGE, SPR_IMG_BRIDGE, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_BRIDGE),
+					EndContainer(),
+					NWidget(NWID_SELECTION, Colours::Invalid, WID_ROT_SEL_OPT_TUNNEL),
+						MOBILE_ROAD_TOOL(WID_ROT_BUILD_TUNNEL, SPR_IMG_ROAD_TUNNEL, STR_ROAD_TOOLBAR_TOOLTIP_BUILD_ROAD_TUNNEL),
+					EndContainer(),
+					NWidget(NWID_SELECTION, Colours::Invalid, WID_ROT_SEL_OPT_DEMOLISH),
+						MOBILE_ROAD_TOOL(WID_ROT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
+					EndContainer(),
 					NWidget(WWT_PANEL, Colours::Grey, WID_ROT_MORE), SetMinimalSize(46, 56), SetToolTip(STR_MOBILE_ROAD_MORE_TOOLTIP), EndContainer(),
 				EndContainer(),
 			EndContainer(),
@@ -1617,6 +1654,16 @@ bool IsMobileRoadToolbarLandscape(const Window *w)
  * Let the mobile road toolbar re-plan which of its parts show, e.g. after a sheet opened beside it.
  * @param w The mobile road toolbar.
  */
+/**
+ * Landscape: fit the mobile road toolbar's tools to a width, moving the last ones into More.
+ * @param w The toolbar.
+ * @param width The width it gets.
+ */
+void FitMobileRoadToolbarTools(Window *w, int width)
+{
+	if (BuildRoadToolbarWindow *toolbar = dynamic_cast<BuildRoadToolbarWindow *>(w); toolbar != nullptr) toolbar->FitMobileTools(width);
+}
+
 void UpdateMobileRoadToolbarPlanes(Window *w)
 {
 	if (BuildRoadToolbarWindow *toolbar = dynamic_cast<BuildRoadToolbarWindow *>(w); toolbar != nullptr && toolbar->mobile) toolbar->UpdateMobileWidgets();

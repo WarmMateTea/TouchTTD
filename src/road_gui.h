@@ -34,5 +34,6 @@ struct Window *GetMobileRoadToolbar();
 bool IsMobileRoadToolbarLandscape(const struct Window *w);
 void RecreateMobileRoadToolbar();
 void UpdateMobileRoadToolbarPlanes(struct Window *w);
+void FitMobileRoadToolbarTools(struct Window *w, int width);
 
 #endif /* ROAD_GUI_H */

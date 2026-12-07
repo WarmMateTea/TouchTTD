@@ -2796,7 +2796,9 @@ void RelocateMobileWindows()
 		UpdateMobileRailToolbarPlanes(toolbar);
 		UpdateMobileRoadToolbarPlanes(toolbar);
 		if (MobileToolbarWindow *t = dynamic_cast<MobileToolbarWindow *>(toolbar); t != nullptr) t->UpdateMobileWidgets();
-		/* Along the bottom of the map, between the dock and the sheet. */
+		/* Along the bottom of the map, between the dock and the sheet; tools that don't fit go into More. */
+		FitMobileRailToolbarTools(toolbar, map_right - map_left - 2 * gap);
+		FitMobileRoadToolbarTools(toolbar, map_right - map_left - 2 * gap);
 		FitWindowTo(toolbar, map_right - map_left - 2 * gap, toolbar->height);
 		MoveWindowTo(toolbar, map_left + gap, (floating ? safe.bottom + 1 - gap : _screen.height) - toolbar->height);
 	}
