@@ -1089,6 +1089,16 @@ STR_MOBILE_BUILD_STATUS_PAUSED_QUEUE                            :Paused · Queue
 STR_MOBILE_BUILD_CONFIRM_QUEUE                                  :{WHITE}Queue
 STR_MOBILE_BUILD_QUEUE_DONE                                     :{NUM} built · {CURRENCY_LONG}
 STR_MOBILE_BUILD_QUEUE_PARTLY                                   :{NUM} of {NUM} built · {NUM} failed: {RAW_STRING}
+STR_MOBILE_QUEUE_TITLE                                          :Queued while paused · {NUM}
+STR_MOBILE_QUEUE_NOTE                                           :Built in this order when the game resumes. Total {CURRENCY_LONG} (you have {CURRENCY_LONG}). Money is not set aside: if something costs more by then, it may fail.
+STR_MOBILE_QUEUE_CLEAR                                          :{RED}Clear all...
+STR_MOBILE_QUEUE_RESUME                                         :{WHITE}Resume and build
+STR_MOBILE_QUEUE_CLEAR_CAPTION                                  :{WHITE}Clear the queue
+STR_MOBILE_QUEUE_CLEAR_QUERY                                    :{YELLOW}Drop the {NUM} queued construction{P "" s}? Nothing has been spent on them.
+STR_MOBILE_QUEUE_CLEAR_VERB                                     :Clear all
+STR_MOBILE_QUEUE_DISCARD_CAPTION                                :{WHITE}Queued constructions
+STR_MOBILE_QUEUE_DISCARD_QUERY                                  :{YELLOW}Discard {NUM} queued item{P "" s}? The queue isn't saved with the game.
+STR_MOBILE_QUEUE_DISCARD_VERB                                   :Discard
 STR_MOBILE_STATUS_PAUSED_QUEUED                                 :Paused · {NUM} queued
 STR_MOBILE_MENU_CONTINUE                                        :Continue
 STR_MOBILE_MENU_CONTINUE_COMPANY                                :Continue · {RAW_STRING}

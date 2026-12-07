@@ -102,6 +102,17 @@ enum MobileMinimapWidgets : WidgetID {
 	WID_MMB_BUTTON, ///< Opens the map of the world.
 };
 
+/** Widgets of the queue sheet (#MobileBuildQueueWindow). */
+enum MobileBuildQueueWidgets : WidgetID {
+	WID_MBQ_TITLE, ///< The title, with the number of queued constructions.
+	WID_MBQ_CLOSE, ///< Close the sheet.
+	WID_MBQ_LIST, ///< The queued constructions.
+	WID_MBQ_SCROLL, ///< Its scrollbar.
+	WID_MBQ_NOTE, ///< The total and what happens on resume.
+	WID_MBQ_CLEAR, ///< Clear all (asks first).
+	WID_MBQ_RESUME, ///< Resume the game, which builds the queue.
+};
+
 /** Widgets of a bridge chip (#MobileBridgeChipWindow). */
 enum MobileBridgeChipWidgets : WidgetID {
 	WID_MBC_CHIP, ///< The chip: opens the span's list of bridges.

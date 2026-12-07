@@ -171,7 +171,13 @@ struct BuildResult {
 };
 
 /** Constructions confirmed while paused, built in order when the game runs again (round 9 design, 7). */
-static std::vector<PendingSelection> _mobile_build_queue;
+/** A construction waiting in the queue. */
+struct QueuedConstruction {
+	PendingSelection sel; ///< What to build.
+	Money cost; ///< Its estimate when it was queued.
+	std::string text; ///< What it is, as the status line said ("Track: 9 tiles · £810").
+};
+static std::vector<QueuedConstruction> _mobile_build_queue;
 static constexpr size_t MOBILE_BUILD_QUEUE_MAX = 20; ///< At most this many waiting constructions.
 static Money _mobile_build_queue_cost = 0; ///< The estimates of the queued constructions, summed.
 
@@ -1838,8 +1844,11 @@ void MobileBuildConfirm()
 
 	if (MobileBuildCanQueue()) {
 		/* Paused: the construction waits; nothing is spent yet (round 9 design, 7). */
-		_mobile_build_queue.push_back(_mb.sel);
+		std::string text = GetSelectionCostText(_mb.sel, _mb.estimate.cost);
+		if (_mb.tool_name != STR_NULL) text = GetString(STR_MOBILE_BUILD_STATUS_TOOL, _mb.tool_name, text);
+		_mobile_build_queue.push_back({_mb.sel, _mb.estimate.cost, std::move(text)});
 		_mobile_build_queue_cost += _mb.estimate.cost;
+		SetWindowDirty(WindowClass::MobileBuildQueue, 0);
 		ReleaseHighlight();
 		_mb.estimate = {};
 		SetState(MobileBuildState::Idle);
@@ -2304,18 +2313,51 @@ void ClearMobileBuildQueue()
 	_mobile_build_queue.clear();
 	_mobile_build_queue_cost = 0;
 	SetWindowDirty(WindowClass::MobileStatus, 0);
+	CloseWindowById(WindowClass::MobileBuildQueue, 0);
+}
+
+/**
+ * A queued construction, for the queue sheet.
+ * @param index Which.
+ * @param[out] text What it is.
+ * @param[out] cost Its estimate.
+ * @return \c false when there is no such item.
+ */
+bool GetMobileBuildQueueItem(size_t index, std::string &text, Money &cost)
+{
+	if (index >= _mobile_build_queue.size()) return false;
+	text = _mobile_build_queue[index].text;
+	cost = _mobile_build_queue[index].cost;
+	return true;
+}
+
+/**
+ * Take a construction out of the queue.
+ * @param index Which.
+ */
+void RemoveMobileBuildQueueItem(size_t index)
+{
+	if (index >= _mobile_build_queue.size()) return;
+	_mobile_build_queue_cost -= _mobile_build_queue[index].cost;
+	_mobile_build_queue.erase(_mobile_build_queue.begin() + index);
+	SetWindowDirty(WindowClass::MobileStatus, 0);
+	if (_mobile_build_queue.empty()) {
+		CloseWindowById(WindowClass::MobileBuildQueue, 0);
+	} else {
+		SetWindowDirty(WindowClass::MobileBuildQueue, 0);
+	}
 }
 
 /** The game runs again: build the queued constructions in order, and say how it went (round 9 design, 7). */
 static void RunMobileBuildQueue()
 {
-	std::vector<PendingSelection> queue = std::move(_mobile_build_queue);
+	std::vector<QueuedConstruction> queue = std::move(_mobile_build_queue);
 	ClearMobileBuildQueue();
 	uint built = 0;
 	Money cost = 0;
 	std::string first_error;
-	for (const PendingSelection &sel : queue) {
-		BuildResult result = TrySelection(sel, false);
+	for (const QueuedConstruction &item : queue) {
+		BuildResult result = TrySelection(item.sel, false);
 		if (result.failed) {
 			if (first_error.empty()) first_error = result.error;
 			continue;

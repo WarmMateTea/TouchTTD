@@ -887,6 +887,12 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileBridgeChip,
 
+	/**
+	 * Mobile layout: the constructions queued while paused (round 9 design, 7); %Window numbers:
+	 *   - 0 = #MobileBuildQueueWidgets
+	 */
+	MobileBuildQueue,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 
