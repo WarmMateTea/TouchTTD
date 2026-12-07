@@ -272,6 +272,7 @@ static struct {
 	uint64_t map_moved = 0; ///< Whole-panel blurs because the map scrolled or zoomed.
 	uint64_t refresh = 0; ///< Whole-panel blurs for the timed refresh.
 	uint64_t parts = 0; ///< Blurs of a part, with nothing cached.
+	uint64_t tint_only = 0; ///< Panels drawn with the plain tint while the map moved.
 } _frosted;
 
 /** A blurred and tinted panel, reused while the map under it hasn't scrolled or zoomed (round 9 design, 4.3 e). */
@@ -295,8 +296,19 @@ static std::tuple<int, int, ZoomLevel> GetMainViewportState()
 	return {w->viewport->virtual_left, w->viewport->virtual_top, w->viewport->zoom};
 }
 
+/** While the map scrolls or zooms the panels show the plain tint; they blur again once it has been still this long. */
+static constexpr auto FROSTED_SETTLE = std::chrono::milliseconds(200);
+static std::tuple<int, int, ZoomLevel> _frosted_last_view{}; ///< The main viewport when a panel was last drawn.
+static std::chrono::steady_clock::time_point _frosted_last_move{}; ///< When the map last scrolled or zoomed.
+static bool _frosted_settle_pending = false; ///< Panels were drawn without blur while the map moved.
+
 /** Refresh cached panels that were drawn stale: blurred content hides a short lag (round 9 design, 4.3 e). */
 static const IntervalTimer<TimerWindow> _frosted_refresh = {FROSTED_REFRESH, [](auto) {
+	/* The map stopped moving: blur the panels again. */
+	if (_frosted_settle_pending && std::chrono::steady_clock::now() - _frosted_last_move >= FROSTED_SETTLE) {
+		_frosted_settle_pending = false;
+		MarkWholeScreenDirty();
+	}
 	for (FrostedCache &c : _frosted_cache) {
 		if (!c.stale_used) continue;
 		c.stale_used = false;
@@ -347,6 +359,17 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint)
 	Rect screen{r.left + sx, r.top + sy, r.right + sx, r.bottom + sy};
 	auto [vp_left, vp_top, zoom] = GetMainViewportState();
 	auto now = std::chrono::steady_clock::now();
+	/* Panning or zooming: every panel would blur every frame (about 3.7 ms a frame on the phone, round 9 log part T).
+	 * Show the plain tint until the map has been still for a moment (round 9 design, 4.3 e). */
+	if (std::make_tuple(vp_left, vp_top, zoom) != _frosted_last_view) {
+		_frosted_last_view = {vp_left, vp_top, zoom};
+		_frosted_last_move = now;
+	}
+	if (now - _frosted_last_move < FROSTED_SETTLE) {
+		_frosted_settle_pending = true;
+		_frosted.tint_only++;
+		return false;
+	}
 	auto it = std::ranges::find_if(_frosted_cache, [&screen](const FrostedCache &c) { return c.screen.left == screen.left && c.screen.top == screen.top && c.screen.right == screen.right && c.screen.bottom == screen.bottom; });
 	bool same_map = it != _frosted_cache.end() && it->vp_left == vp_left && it->vp_top == vp_top && it->zoom == zoom;
 	bool fresh = same_map && it->made != std::chrono::steady_clock::time_point{};
@@ -410,13 +433,13 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint)
 void MobileSkinPrintFrostedStats()
 {
 	using ms = std::chrono::duration<double, std::milli>;
-	if (_frosted.blurs + _frosted.copies == 0) {
+	if (_frosted.blurs + _frosted.copies + _frosted.tint_only == 0) {
 		IConsolePrint(CC_INFO, "Frosted Glass: nothing drawn yet (it runs in the Glass skin on a 32 bpp screen).");
 		return;
 	}
 	if (_frosted.blurs > 0) IConsolePrint(CC_INFO, "Frosted Glass: {} blurs, {:.3f} ms average, {:.3f} ms worst, {:.0f} kpixels average", _frosted.blurs, ms(_frosted.blur_time).count() / _frosted.blurs, ms(_frosted.worst).count(), _frosted.pixels / 1000.0 / _frosted.blurs);
 	if (_frosted.copies > 0) IConsolePrint(CC_INFO, "Frosted Glass: {} drawn from the cache, {:.3f} ms average", _frosted.copies, ms(_frosted.copy_time).count() / _frosted.copies);
-	IConsolePrint(CC_INFO, "Frosted Glass: blurs for a new panel {}, the map moved {}, refresh {}, parts {}; {} panels cached", _frosted.new_panel, _frosted.map_moved, _frosted.refresh, _frosted.parts, _frosted_cache.size());
+	IConsolePrint(CC_INFO, "Frosted Glass: blurs for a new panel {}, the map moved {}, refresh {}, parts {}; {} panels cached; {} drawn with the plain tint while the map moved", _frosted.new_panel, _frosted.map_moved, _frosted.refresh, _frosted.parts, _frosted_cache.size(), _frosted.tint_only);
 	_frosted = {};
 }
 
