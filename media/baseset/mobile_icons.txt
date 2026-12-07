@@ -82,3 +82,9 @@ level
 trees
 buyland
 sign
+piece_x
+piece_y
+piece_n
+piece_e
+piece_s
+piece_w
