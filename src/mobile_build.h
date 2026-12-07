@@ -114,6 +114,8 @@ std::vector<Point> GetMobileHandleScreenPoints();
 std::string GetMobileBridgeSpanDetail(size_t index);
 bool MobileBuildCanQueue();
 void MobileBuildStatusClicked();
+bool MobileBuildShowPieceMenu(TileIndex tile);
+void MobileBuildSetTrackPiece(int index);
 void StyleMobileBuildConfirm(class NWidgetCore *confirm, MobileBuildKind kind);
 size_t GetMobileBuildQueueSize();
 Money GetMobileBuildQueueCost();

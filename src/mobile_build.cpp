@@ -42,6 +42,7 @@
 #include "openttd.h"
 #include "rail_map.h"
 #include "misc_cmd.h"
+#include "widgets/rail_widget.h"
 #include "core/geometry_func.hpp"
 #include "dropdown_common_type.h"
 #include "engine_func.h"
@@ -1279,6 +1280,41 @@ static void CycleTrackPiece(PendingSelection &sel)
 		sel.drawstyle = (sel.drawstyle & ~HT_DIR_MASK) | dir;
 		return;
 	}
+}
+
+/**
+ * A long press on a single pending track piece: a menu of the six pieces, anchored to the toolbar's status line
+ * (round 9 design, 5; "a later step").
+ * @param tile The tile under the finger.
+ * @return \c true when the menu opened.
+ */
+bool MobileBuildShowPieceMenu(TileIndex tile)
+{
+	if (_mb.state != MobileBuildState::Pending || !IsSingleTrackPiece(_mb.sel) || tile != _mb.sel.StartTile()) return false;
+	Window *toolbar = GetSelectionToolbar(_mb.sel);
+	if (toolbar == nullptr) return false;
+	static const StringID names[] = {STR_MOBILE_PIECE_X, STR_MOBILE_PIECE_Y, STR_MOBILE_PIECE_TOP, STR_MOBILE_PIECE_RIGHT, STR_MOBILE_PIECE_BOTTOM, STR_MOBILE_PIECE_LEFT};
+	DropDownList list;
+	for (uint i = 0; i < std::size(TRACK_PIECE_CYCLE); i++) {
+		Track track = static_cast<Track>(TRACK_PIECE_CYCLE[i]);
+		bool there = IsPlainRailTile(tile) && HasTrack(tile, track);
+		list.push_back(MakeDropDownListStringItem(names[i], static_cast<int>(i), there));
+	}
+	ShowDropDownList(toolbar, std::move(list), static_cast<int>(GetTrackPieceIndex(_mb.sel)), WID_RAT_STATUS);
+	return true;
+}
+
+/**
+ * The player picked a piece from the long-press menu.
+ * @param index Its place in the cycle.
+ */
+void MobileBuildSetTrackPiece(int index)
+{
+	if (_mb.state != MobileBuildState::Pending || !IsSingleTrackPiece(_mb.sel) || index < 0 || index >= static_cast<int>(std::size(TRACK_PIECE_CYCLE))) return;
+	_mb.sel.drawstyle = (_mb.sel.drawstyle & ~HT_DIR_MASK) | TRACK_PIECE_CYCLE[index];
+	ShowFrozen(_mb.sel);
+	_mb.estimate = TrySelection(_mb.sel, true);
+	SetState(MobileBuildState::Pending);
 }
 
 /**

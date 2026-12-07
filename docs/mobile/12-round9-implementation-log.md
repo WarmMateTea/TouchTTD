@@ -589,3 +589,12 @@ At 2714×1222, 300 %, Classic, Demolish goes into More and the status line has r
 - **Outline:** `DrawTileSelectionArea`'s mobile hook (`viewport.cpp`) outlines queued tiles in the selection blue, like handles. It collects badge points in `_vd.queue_badges`, which `ViewportDoDraw` draws after the knobs with `DrawMobileQueueBadge`: a round `select.bg` badge (the design's blue in Classic) with a white ring and the number.
 - **Limit:** the outline covers each item's rectangle. For a diagonal line that is wider than the track itself. The design's dashed outline at 28 % isn't reproduced.
 - Screenshot: `screenshots/round9/L-queue-map-badges.png`.
+
+## Part Y: the long-press menu of track pieces (§5, "a later step")
+
+- **`MobileBuildShowPieceMenu(tile)`** (`mobile_build.cpp`): a long press on the tile of a single pending track piece opens a touch dropdown of the six pieces, anchored to the toolbar's status line, the current one ticked. Pieces already on the tile are greyed.
+  - Names: Straight NE-SW, Straight NW-SE, Top, Right, Bottom, Left corner. The compass names match the toolbar's track tools; the design's ↗ ↘ may be missing from the sprite font.
+- **`MobileBuildSetTrackPiece(index)`** sets the piece and estimates again. It is called from the rail toolbar's `OnDropdownSelect` for `WID_RAT_STATUS`.
+- **The touch layer's `ShowLongPress`** asks it first, before the rule that turns long press off while building. Everywhere else, long press stays land info.
+- **Differences from the design:** a list rather than the 3×2 grid of 75×59 cells with each piece drawn; that would need the `piece_*` icons the designer offered.
+- **Not tested headless:** xdotool has no long press, so this waits for the phone.
