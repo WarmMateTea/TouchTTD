@@ -503,3 +503,9 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 - **Bug (the user, 7 Dec):** a drag didn't pan when it began on something a tap opens: a sign, a station, an industry or a vehicle. The press opened it and was consumed.
   - **Fix:** `HandleViewportClicked` returns at once ("not handled", so the map scrolls) for a drag press (`!IsTouchTapPress()`) when no construction tool is active. It runs after `MobileBuildOnViewportClick`, so handles and moves in review still work.
   - The tap check in the close rule moved up into this one place.
+- **Glass while panning (7 Dec):**
+  - **Measured headless**, portrait, 20 pans in about 18 s: 1,067 blurs, of which 990 because the map moved, averaging 49 kpixels. Every Glass panel (about 12) blurs again on every scroll step, about 590 kpixels per frame. At the phone's measured 6.3 ns per pixel that is **about 3.7 ms per frame**, over the design's 2 ms.
+  - **Fix:** while the map scrolls or zooms, and for 200 ms after (`FROSTED_SETTLE`), `DrawFrostedPanel` returns false and the panel draws the plain tint (one blend pass). When the map stops, the refresh timer repaints the screen once and the panels blur again.
+  - **Same test after:** 97 blurs (5 for the map moving, 92 timed refreshes) and 1,126 plain-tint draws. The pan costs about as much as Night's panels. The blur comes back about 0.2 s after the finger stops.
+  - Not measured on the phone: it dropped off Tailscale.
+  - **Headless caveat:** a mouse press counts as a tap (`IsTouchTapPress` is true without touch), so a mouse drag that starts on the map closes a panel. Only touch tells a tap from a drag.
