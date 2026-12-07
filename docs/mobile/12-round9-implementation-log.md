@@ -607,3 +607,11 @@ At 2714×1222, 300 %, Classic, Demolish goes into More and the status line has r
   - down more than 40 from half: the sheet closes.
 - The sheet doesn't follow the finger while it moves; it snaps on release.
 - Not tested headless (touch only).
+
+## Part AA: phone pass of the touch-only features (7 Dec, `defba2fd8c`)
+
+- **Grabber drag:** up from the half sheet gives the full sheet; down from full gives half; down from half closes it. Screenshot: `PHONE-grabber-drag.png`.
+  - **Finding:** at full height the grabber sits just below the status pill, so a drag that starts a few pixels too high lands on the pill and opens the Company sheet. Worth a bigger gap or a taller grab area.
+  - **Finding:** a swipe that starts on a tab activates the tab.
+- **Long-press piece menu:** opened on the pending piece with the current piece ticked; picking a row changed the piece. Screenshot: `PHONE-piece-menu-long-press.png`.
+- **The game resumed in place after this install,** unlike the last install. That one stopped the app at the main menu.
