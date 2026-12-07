@@ -615,3 +615,8 @@ At 2714×1222, 300 %, Classic, Demolish goes into More and the status line has r
   - **Finding:** a swipe that starts on a tab activates the tab.
 - **Long-press piece menu:** opened on the pending piece with the current piece ticked; picking a row changed the piece. Screenshot: `PHONE-piece-menu-long-press.png`.
 - **The game resumed in place after this install,** unlike the last install. That one stopped the app at the main menu.
+
+## Part AB: an accident on the phone (7 Dec)
+
+- **What happened:** a screenshot script for the designer's report was run while the rail toolbar was open in portrait, covering the dock. Its taps landed on toolbar buttons and, in effect, unpaused the user's game. The user's own queue ran ("2 built · £165": two pieces at a junction), and the game ran about six weeks (13 May → 23 Jun 1951) before it was paused again. Nothing else was built.
+- **Lesson:** never drive the user's own game with a blind script. Check the screen state before every step, or use a throwaway game. Phone screenshots for reports now come from a separate save, or headless.
