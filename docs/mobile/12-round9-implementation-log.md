@@ -24,7 +24,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 5 | Build sheet v2 (§4) | Built (part I) |
 | 6 | Track piece cycling (§5) | Built (part J); the long-press menu is a later step |
 | 7 | Bridges while laying track (§6) | Built (K, L, V): Bridge tool by taps, water bridged, chips with a picker per span, road and rail crossings offered, last pick remembered; red spans and road lines not yet |
-| 8 | Queue while paused (§7) | Built (part M): queue, Queue button, status tap resumes, pill count, run on resume with a banner; map outlines, queue sheet, save prompt not yet |
+| 8 | Queue while paused (§7) | Built (parts M, W): queue, Queue button, status tap resumes, pill count, queue sheet, discard prompt, run on resume with a banner; map badges and one Undo for the queue not yet |
 | 9 | Frosted prototype (c)+(d) | Built (part P): blur + tint + cache on every Glass panel; headless numbers, phone number to take |
 | 10 | Rest of §8 | Built (parts Q, R) except bold totals and weight 600 (font limits, see part R) |
 | + | Tree toggle button (user, above) | Built (part N) |
@@ -560,3 +560,25 @@ At 2714×1222, 300 %, Classic, Demolish goes into More and the status line has r
 - Red spans for "too long" or "something in the way".
 - The span outline colours on the map.
 - Road lines.
+
+## Part W: the queue sheet and the discard prompt (§7)
+
+### Steps
+
+1. **Queue items** (`QueuedConstruction`, `mobile_build.cpp`) keep, besides the selection, the estimate and the status line text with the tool's name ("Track: 9 tiles · £810"). `GetMobileBuildQueueItem` and `RemoveMobileBuildQueueItem` serve the sheet.
+2. **The queue sheet** (`MobileBuildQueueWindow`, `mobile_gui.cpp`; `WindowClass::MobileBuildQueue` appended; `WID_MBQ_*`, new prefix) opens in the sheet slot:
+   - the title "Queued while paused · 2";
+   - rows 52 tall: a number badge, the text, and ✕ to take the item out;
+   - the design's note in small `text.secondary`: the total, the player's money, and that money isn't set aside;
+   - "Clear all..." (red text; it asks first);
+   - "Resume and build" (go), which unpauses, so the queue runs.
+3. **The pill:** while items are queued, a tap on its date and money opens the queue sheet instead of the Company hub.
+4. **Exit to main menu and Quit** ask "Discard 2 queued items? The queue isn't saved with the game." first. Saving needs no prompt: the queue survives a save, and only leaving the game drops it.
+
+### Findings
+
+- The script API generator (`script_window.hpp`) parses widget enum comments. A comment with `"…·…"` or `"Clear all..."` in quotes broke the generated header. Keep widget doc comments free of quoted strings with special characters.
+
+### Tips
+
+- Screenshots: `screenshots/round9/L-queue-sheet.png`, `L-queue-remove-resume.png`.

@@ -28,6 +28,7 @@
 #include "mobile_icons.h"
 #include "transparency.h"
 #include "bridge.h"
+#include "textbuf_gui.h"
 #include "gui.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -1051,6 +1052,8 @@ bool MobileShowFinancesInHub()
 	return true;
 }
 
+void ShowMobileBuildQueue();
+
 void MobileStatusWindow::OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count)
 {
 	switch (widget) {
@@ -1064,6 +1067,11 @@ void MobileStatusWindow::OnClick([[maybe_unused]] Point pt, WidgetID widget, [[m
 			break;
 
 		case WID_MS_INFO:
+			/* While constructions wait, the pill shows them (round 9 design, 7). */
+			if (GetMobileBuildQueueSize() > 0) {
+				ShowMobileBuildQueue();
+				break;
+			}
 			if (_local_company != COMPANY_SPECTATOR) ShowMobileHubTab(MobileHub::Company, 0);
 			break;
 	}
@@ -1972,8 +1980,29 @@ struct MobileMenuWindow : Window {
 			case WID_MM_MUSIC: ShowMusicWindow(); break;
 			case WID_MM_HELP: ShowHelpWindow(); break;
 			case WID_MM_ABOUT: ShowAboutWindow(); break;
-			case WID_MM_QUIT: AskExitToGameMenu(); break;
-			case WID_MM_QUIT_GAME: AskExitGame(); break;
+			case WID_MM_QUIT:
+			case WID_MM_QUIT_GAME:
+				/* The queue isn't saved: say so first (round 9 design, 7). */
+				if (GetMobileBuildQueueSize() > 0) {
+					static WidgetID pending;
+					pending = widget;
+					ShowQuery(GetEncodedString(STR_MOBILE_QUEUE_DISCARD_CAPTION), GetEncodedString(STR_MOBILE_QUEUE_DISCARD_QUERY, GetMobileBuildQueueSize()), nullptr, [](Window *, bool yes) {
+						if (!yes) return;
+						ClearMobileBuildQueue();
+						if (pending == WID_MM_QUIT) {
+							AskExitToGameMenu();
+						} else {
+							AskExitGame();
+						}
+					}, false, STR_MOBILE_QUEUE_DISCARD_VERB);
+					break;
+				}
+				if (widget == WID_MM_QUIT) {
+					AskExitToGameMenu();
+				} else {
+					AskExitGame();
+				}
+				break;
 		}
 	}
 
@@ -2428,6 +2457,158 @@ static Window *UpdateMobileTreeButton()
 		if (_mobile_trees_hidden_by_button) SetTreesHidden(false);
 	}
 	return w;
+}
+
+/* --- Build queue --- */
+
+/** The constructions queued while paused, in the sheet slot (round 9 design, 7). */
+struct MobileBuildQueueWindow : Window {
+	static constexpr int ROW = 52; ///< Height of a row.
+	Scrollbar *vscroll = nullptr;
+
+	MobileBuildQueueWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->CreateNestedTree();
+		this->vscroll = this->GetScrollbar(WID_MBQ_SCROLL);
+		this->FinishInitNested(0);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
+	{
+		switch (widget) {
+			case WID_MBQ_LIST:
+				fill.height = resize.height = ScaleGUITrad(ROW);
+				size.height = ScaleGUITrad(ROW) * 3;
+				break;
+			case WID_MBQ_NOTE:
+				size.height = GetCharacterHeight(FontSize::Small) * 3 + ScaleGUITrad(8);
+				break;
+		}
+	}
+
+	void OnPaint() override
+	{
+		this->vscroll->SetCount(GetMobileBuildQueueSize());
+		this->DrawWidgets();
+	}
+
+	void OnResize() override
+	{
+		this->vscroll->SetCapacityFromWidget(this, WID_MBQ_LIST);
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		if (widget == WID_MBQ_TITLE) return GetString(STR_MOBILE_QUEUE_TITLE, GetMobileBuildQueueSize());
+		return this->Window::GetWidgetString(widget, stringid);
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		switch (widget) {
+			case WID_MBQ_TITLE:
+				DrawMobileTitle(r, this->GetWidgetString(widget, STR_NULL));
+				break;
+
+			case WID_MBQ_LIST: {
+				bool rtl = _current_text_dir == TD_RTL;
+				int line = GetCharacterHeight(FontSize::Normal);
+				Rect row = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0).WithHeight(ScaleGUITrad(ROW));
+				for (size_t i = this->vscroll->GetPosition(); i < GetMobileBuildQueueSize() && row.top <= r.bottom; i++) {
+					std::string text;
+					Money cost;
+					GetMobileBuildQueueItem(i, text, cost);
+					/* The badge with the order, the construction, and ✕ to take it out. */
+					int badge = ScaleGUITrad(24);
+					Rect b = row.WithWidth(badge, rtl).WithY(CentreBounds(row.top, row.bottom + 1, badge), CentreBounds(row.top, row.bottom + 1, badge) + badge - 1);
+					DrawMobileRowHighlight(b);
+					DrawString(b.left, b.right, CentreBounds(b.top, b.bottom + 1, line), GetString(STR_JUST_INT, i + 1), TextColour::Black, AlignmentH::Centre);
+					Rect x = row.WithWidth(ScaleGUITrad(40), !rtl);
+					if (!DrawMobileIconCentred("close", x, ScaleGUITrad(16), IsMobileSkinned() ? MobileSkinTextPixelColour(MobileSkinText::Secondary) : PC_BLACK)) {
+						DrawString(x.left, x.right, CentreBounds(x.top, x.bottom + 1, line), STR_MOBILE_CROSS, TextColour::Black, AlignmentH::Centre);
+					}
+					Rect tr = row.Indent(badge + ScaleGUITrad(10), rtl).Indent(ScaleGUITrad(44), !rtl);
+					DrawString(tr.left, tr.right, CentreBounds(row.top, row.bottom + 1, line), text, TextColour::Black);
+					DrawMobileRowLine(r.left, r.right, row.bottom);
+					row = row.Translate(0, ScaleGUITrad(ROW));
+				}
+				break;
+			}
+
+			case WID_MBQ_NOTE: {
+				const Company *c = Company::GetIfValid(_local_company);
+				std::string note = GetString(STR_MOBILE_QUEUE_NOTE, GetMobileBuildQueueCost(), c != nullptr ? c->money : Money(0));
+				DrawStringMultiLine(r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), ScaleGUITrad(4)), note, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black), AlignmentH::Start, false, FontSize::Small);
+				break;
+			}
+		}
+	}
+
+	void OnClick(Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		switch (widget) {
+			case WID_MBQ_CLOSE:
+				CloseMobileSheet();
+				RelocateMobileWindows();
+				break;
+
+			case WID_MBQ_LIST: {
+				/* The ✕ at the end of a row takes it out. */
+				Rect r = this->GetWidget<NWidgetBase>(WID_MBQ_LIST)->GetCurrentRect();
+				size_t index = this->vscroll->GetPosition() + (pt.y - r.top) / ScaleGUITrad(ROW);
+				Rect x = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0).WithWidth(ScaleGUITrad(48), _current_text_dir != TD_RTL);
+				if (pt.x >= x.left && pt.x <= x.right) RemoveMobileBuildQueueItem(index);
+				break;
+			}
+
+			case WID_MBQ_CLEAR:
+				ShowQuery(GetEncodedString(STR_MOBILE_QUEUE_CLEAR_CAPTION), GetEncodedString(STR_MOBILE_QUEUE_CLEAR_QUERY, GetMobileBuildQueueSize()), this, [](Window *, bool yes) {
+					if (yes) ClearMobileBuildQueue();
+				}, false, STR_MOBILE_QUEUE_CLEAR_VERB);
+				break;
+
+			case WID_MBQ_RESUME:
+				/* The queue runs as soon as the game is unpaused. */
+				if (_pause_mode.Test(PauseMode::Normal)) Command<Commands::Pause>::Post(PauseMode::Normal, false);
+				break;
+		}
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_build_queue_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MBQ_TITLE), SetMinimalSize(0, 44), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MBQ_CLOSE), SetMinimalSize(44, 44), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MBQ_LIST), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MBQ_SCROLL), EndContainer(),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MBQ_SCROLL),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_MBQ_NOTE), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey), SetResize(0, 1),
+		NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MBQ_CLEAR), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_QUEUE_CLEAR),
+			NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_MBQ_RESUME), SetMinimalSize(60, 44), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_QUEUE_RESUME),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_build_queue_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::MobileBuildQueue, WindowClass::None,
+	{},
+	_nested_mobile_build_queue_widgets
+);
+
+/** Open the queue sheet (from the pill while constructions wait, round 9 design, 7). */
+void ShowMobileBuildQueue()
+{
+	if (GetMobileBuildQueueSize() == 0) return;
+	if (Window *w = FindWindowById(WindowClass::MobileBuildQueue, 0); w != nullptr) {
+		w->SetDirty();
+		return;
+	}
+	MobileShowInSheet(new MobileBuildQueueWindow(_mobile_build_queue_desc));
 }
 
 /* --- Bridge chips --- */
