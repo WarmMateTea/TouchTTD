@@ -50,6 +50,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 17. `16-design-to-impl-round8.md`: design round 8: the Build sheet and labelled toolbars with a type chip, second-tap laying, "tap the map to close panels", the vehicle window rebuilt (list, page, card, orders drag), Night skin and the Glass/Night shell, the Frosted Glass estimate, tables and scrolling tokens, the mono icon sheet (84 icons, `media/mobile_icons/`), answers and smaller fixes
 18. `17-impl-to-design-round9.md`: round 8 report to design: what was built against the ranked list, the Night and Glass palette tables (as drawn), the Frosted Glass estimate, and new requests from the user's phone session (Build sheet review, cycling track pieces, autobridge, queueing while paused)
 19. `18-design-to-impl-round9.md`: design round 9: exact RGB colours and anti-aliased corners, a ranked problem list per skin (Slate becomes Classic dark, Flat reworked), every-skin fixes (type sizes, rows without the "i" column, search row, sheet heights), Build sheet v2, track piece cycling, bridges offered while laying track, a build queue while paused. Its boards are in `handoffs/round9-boards/`
+20. `19-impl-to-design-round10.md`: round 9 report to design: everything built against the ranked list, the Frosted Glass numbers from the phone, cap heights, the skins for a critical pass, and the decisions needed (font weight, piece icons, queue outlines, grabber gap, tab swipes)
 
 ## Code map
 
