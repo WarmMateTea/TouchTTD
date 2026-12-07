@@ -500,3 +500,6 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 - **Bug (the user):** "I couldn't pan with any menu open."
   - The touch layer starts a drag with a press at the start point. "Tap the map to close panels" handled that press in `HandleViewportClicked`: it closed the sheet and consumed the press, so the viewport never started scrolling.
   - **Fix:** the close only runs for a tap (`IsTouchTapPress()`). A drag pans and leaves the panel open; a tap still closes it.
+- **Bug (the user, 7 Dec):** a drag didn't pan when it began on something a tap opens: a sign, a station, an industry or a vehicle. The press opened it and was consumed.
+  - **Fix:** `HandleViewportClicked` returns at once ("not handled", so the map scrolls) for a drag press (`!IsTouchTapPress()`) when no construction tool is active. It runs after `MobileBuildOnViewportClick`, so handles and moves in review still work.
+  - The tap check in the close rule moved up into this one place.

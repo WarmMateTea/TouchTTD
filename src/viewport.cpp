@@ -2611,6 +2611,10 @@ bool HandleViewportClicked(const Viewport &vp, int x, int y)
 		case MobileViewportClick::NotHandled: break;
 	}
 
+	/* Touch: a drag starts with a press where the finger came down. Without a tool it pans the map, even when it
+	 * starts on a sign, a station or a vehicle; only a tap opens them (the user, 7 Dec). */
+	if (!IsTouchTapPress() && (_thd.place_mode & HT_DRAG_MASK) == HT_NONE) return false;
+
 	const Vehicle *v = CheckClickOnVehicle(vp, x, y);
 
 	if (_thd.place_mode & HT_VEHICLE) {
@@ -2629,9 +2633,8 @@ bool HandleViewportClicked(const Viewport &vp, int x, int y)
 	if (CheckClickOnViewportSign(vp, x, y)) return true;
 	bool result = CheckClickOnLandscape(vp, x, y);
 
-	/* Mobile layout: a tap on the map that did nothing else closes the open panel. Only a tap: a drag starts with a
-	 * press too, and consuming it would stop the map from panning (the user, 7 Dec). */
-	if (v == nullptr && !result && IsTouchTapPress() && MobileCloseOnMapTap()) return true;
+	/* Mobile layout: a tap on the map that did nothing else closes the open panel (a drag returned above). */
+	if (v == nullptr && !result && MobileCloseOnMapTap()) return true;
 
 	if (v != nullptr) {
 		Debug(Facility::Misc, Severity::Warning, "Vehicle {} (index {}) at {}", v->unitnumber, v->index, fmt::ptr(v));
