@@ -27,6 +27,7 @@
 #include "debug.h"
 #include "timer/timer_window.h"
 #include "timer/timer.h"
+#include "core/backup_type.hpp"
 #include "blitter/factory.hpp"
 #include "console_func.h"
 #include <cmath>
@@ -1418,4 +1419,26 @@ bool MobileSkinDrawHandleKnob(int cx, int cy)
 	FillCircleRGBA(cx, cy, outer, Colour(static_cast<uint8_t>(ring >> 16), static_cast<uint8_t>(ring >> 8), static_cast<uint8_t>(ring)));
 	FillCircleRGBA(cx, cy, outer - ScaleGUITrad(3), Colour(0xFF, 0xFF, 0xFF));
 	return true;
+}
+
+/**
+ * Draw a queued construction's number badge on the map (round 9 design, 7): a round badge in `select.bg` (the
+ * design's blue in Classic) with the number in white.
+ * @param cx Centre x, in the current DrawPixelInfo.
+ * @param cy Centre y.
+ * @param number The item's place in the queue.
+ */
+void DrawMobileQueueBadge(int cx, int cy, int number)
+{
+	uint32_t rgb = IsMobileSkinned() ? GetMobileSkin().colours.select_bg.rgb : 0x2F6FE0;
+	int radius = ScaleGUITrad(11);
+	if (BlitterFactory::GetCurrentBlitter()->GetScreenDepth() == 32) {
+		FillCircleRGBA(cx, cy, radius + ScaleGUITrad(2), Colour(0xFF, 0xFF, 0xFF));
+		FillCircleRGBA(cx, cy, radius, Colour(static_cast<uint8_t>(rgb >> 16), static_cast<uint8_t>(rgb >> 8), static_cast<uint8_t>(rgb)));
+	} else {
+		GfxFillRect(cx - radius, cy - radius, cx + radius, cy + radius, PC_DARK_BLUE);
+	}
+	int line = GetCharacterHeight(FontSize::Normal);
+	AutoRestoreBackup viewport(_mobile_skin_viewport, false);
+	DrawString(cx - radius, cx + radius, cy - line / 2, GetString(STR_JUST_INT, number), TextColour::White, AlignmentH::Centre);
 }

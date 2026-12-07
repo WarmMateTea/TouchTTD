@@ -181,6 +181,7 @@ struct ViewportDrawer {
 	TileSpriteToDrawVector tile_sprites_to_draw;
 	TileSpriteToDrawVector handle_sprites_to_draw; ///< Mobile layout: handle outlines, drawn after all other tile sprites.
 	std::vector<Point> handle_knobs; ///< Mobile layout: centres of handle tiles (remapped coordinates), for their knobs.
+	std::vector<std::pair<Point, int>> queue_badges; ///< Mobile layout: queued constructions' badges (remapped centre, number).
 	bool adding_handles = false; ///< AddTileSpriteToDraw() adds to #handle_sprites_to_draw.
 	ParentSpriteToDrawVector parent_sprites_to_draw;
 	ParentSpriteToSortVector parent_sprites_to_sort; ///< Parent sprite pointer array used for sorting
@@ -1169,6 +1170,14 @@ static void DrawTileSelection(const TileInfo *ti)
 		_vd.handle_knobs.push_back(RemapCoords(ti->x + TILE_SIZE / 2, ti->y + TILE_SIZE / 2, ti->z + GetPartialPixelZ(TILE_SIZE / 2, TILE_SIZE / 2, ti->tileh)));
 	}
 	if (DiagDirection dir; GetMobileBuildDepotArrow(ti->tile, dir)) DrawMobileDepotArrow(ti, dir);
+
+	/* Constructions queued while paused: outlined, with their number in the middle (round 9 design, 7). */
+	bool badge;
+	if (int number = GetMobileQueueTile(ti->tile, badge); number > 0) {
+		AutoRestoreBackup adding(_vd.adding_handles, true);
+		DrawTileSelectionRect(ti, PALETTE_SEL_TILE_BLUE);
+		if (badge) _vd.queue_badges.push_back({RemapCoords(ti->x + TILE_SIZE / 2, ti->y + TILE_SIZE / 2, ti->z + GetPartialPixelZ(TILE_SIZE / 2, TILE_SIZE / 2, ti->tileh)), number});
+	}
 }
 
 /**
@@ -1945,6 +1954,12 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 		}
 	}
 
+	if (!_vd.queue_badges.empty()) {
+		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
+		dp.top = UnScaleByZoom(_vd.dpi.top, zoom);
+		for (const auto &[pt, number] : _vd.queue_badges) DrawMobileQueueBadge(UnScaleByZoom(pt.x, zoom), UnScaleByZoom(pt.y, zoom), number);
+	}
+
 	if (!_vd.string_sprites_to_draw.empty() && !_viewport_hide_strings) {
 		/* translate to world coordinates */
 		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
@@ -1956,6 +1971,7 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 	_vd.tile_sprites_to_draw.clear();
 	_vd.handle_sprites_to_draw.clear();
 	_vd.handle_knobs.clear();
+	_vd.queue_badges.clear();
 	_vd.parent_sprites_to_draw.clear();
 	_vd.parent_sprites_to_sort.clear();
 	_vd.child_screen_sprites_to_draw.clear();
