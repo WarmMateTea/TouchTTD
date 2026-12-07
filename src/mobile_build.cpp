@@ -42,6 +42,8 @@
 #include "openttd.h"
 #include "rail_map.h"
 #include "misc_cmd.h"
+#include "core/geometry_func.hpp"
+#include "dropdown_common_type.h"
 #include "engine_func.h"
 #include "engine_base.h"
 #include "bridge.h"
@@ -93,7 +95,8 @@ struct PendingSelection {
 	bool depot_faces_track = false; ///< The direction was found from track next to the depot.
 	Point fract{}; ///< Where in its tile a single tile was tapped (#_tile_fract_coords): which track and side a signal goes on.
 	uint8_t cycles = 1; ///< Turning a signal, or a one-way road: how many times to turn it (each tap on the pending selection adds one).
-	std::vector<MobileLinePart> line_parts; ///< A track line with bridges offered over water: its parts; empty for a plain line.
+	std::vector<MobileLinePart> line_parts; ///< A track line with bridges in it: its parts; empty for a plain line.
+	std::vector<MobileBridgeSpan> spans; ///< The stretches of a track line that a bridge can cross (round 9 design, 6).
 	bool one_way = false; ///< The road toolbar's one-way tool: toggles the direction of existing road.
 
 	void (*tap_post)(TileIndex tile) = nullptr; ///< A tapped thing (lock, buoy, dock, aqueduct, airport): posts it at #tap_tile.
@@ -214,6 +217,7 @@ static void SetMobileBuildDirty()
 	 * _current_company is OWNER_NONE and the toolbar's checks of the company's rail types would fail an assertion. */
 	InvalidateWindowClassesData(WindowClass::BuildToolbar, 0, false);
 	InvalidateWindowClassesData(WindowClass::ScenarioGenerateLandscape, 0, false);
+	UpdateMobileBridgeChips();
 }
 
 /**
@@ -412,10 +416,13 @@ static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 	return result;
 }
 
+/** The bridge the player last picked from a chip, per rail type: the default next time (round 9 design, 6). */
+static std::array<int, RAILTYPE_END> _last_bridge_pick = [] { std::array<int, RAILTYPE_END> a; a.fill(-1); return a; }();
+
 /**
- * The bridge the mobile layout offers over a gap: the cheapest available one that isn't slower than the rail type
- * (or, for a rail type without a limit, than its fastest available engine); if none is that fast, the fastest
- * (round 9 design, 6).
+ * The bridge the mobile layout offers over a gap: the player's last pick for the rail type when it fits; else the
+ * cheapest available one that isn't slower than the rail type (or, for a rail type without a limit, than its fastest
+ * available engine); if none is that fast, the fastest (round 9 design, 6).
  * @param length The bridge's length, without its heads.
  * @param railtype The rail type.
  * @param[out] type The bridge.
@@ -423,6 +430,10 @@ static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
  */
 static bool PickOfferedBridge(uint length, RailType railtype, BridgeType &type)
 {
+	if (int last = _last_bridge_pick[railtype]; last >= 0 && CheckBridgeAvailability(last, length).Succeeded()) {
+		type = last;
+		return true;
+	}
 	uint need = GetRailTypeInfo(railtype)->max_speed;
 	if (need == 0) {
 		for (const Engine *e : Engine::IterateType(VehicleType::Train)) {
@@ -446,12 +457,37 @@ static bool PickOfferedBridge(uint length, RailType railtype, BridgeType &type)
 }
 
 /**
- * A straight track line that crosses water gets bridges over it: split the line into plain parts and bridges, whose
- * heads are the land tiles either side of each stretch of water (round 9 design, 6: water must be bridged).
- * @param sel The selection; its line parts are set, or cleared when no bridge is offered.
+ * Split a track line into plain parts and the bridges of its used spans.
+ * @param sel The selection; its line parts are set, or cleared when no span is bridged.
+ */
+static void RebuildLineParts(PendingSelection &sel)
+{
+	sel.line_parts.clear();
+	if (std::ranges::none_of(sel.spans, [](const MobileBridgeSpan &s) { return s.used; })) return;
+	TileIndex start = sel.StartTile();
+	TileIndex end = sel.EndTile();
+	TileIndexDiff step = TileX(start) != TileX(end) ? TileDiffXY(TileX(end) > TileX(start) ? 1 : -1, 0) : TileDiffXY(0, TileY(end) > TileY(start) ? 1 : -1);
+	TileIndex part_start = start;
+	for (const MobileBridgeSpan &s : sel.spans) {
+		if (!s.used) continue;
+		if (s.from != part_start) sel.line_parts.push_back({part_start, s.from - step});
+		sel.line_parts.push_back({s.from, s.to, true, s.bridge_type});
+		part_start = s.to == end ? INVALID_TILE : s.to + step;
+	}
+	if (part_start != INVALID_TILE) sel.line_parts.push_back({part_start, end});
+}
+
+/**
+ * Find what a straight track line crosses that a bridge could span (round 9 design, 6):
+ * - water, bridged by default from the land tile before it to the first land tile after it;
+ * - a road or a track across ours, offered ("tap to bridge instead") from the tile before to the tile after.
+ * Choices made on the chips are kept for spans that are still there.
+ * @param sel The selection; its spans and line parts are set.
  */
 static void AddOfferedBridges(PendingSelection &sel)
 {
+	std::vector<MobileBridgeSpan> old = std::move(sel.spans);
+	sel.spans.clear();
 	sel.line_parts.clear();
 	if (!_settings_client.gui.mobile_offer_bridges || !sel.IsRail() || sel.proc != DDSP_PLACE_RAIL || sel.remove) return;
 	if ((sel.drawstyle & HT_DRAG_MASK) != HT_LINE) return;
@@ -460,35 +496,46 @@ static void AddOfferedBridges(PendingSelection &sel)
 	TileIndex start = sel.StartTile();
 	TileIndex end = sel.EndTile();
 	if (start == end) return;
-	TileIndexDiff step = (dir == HT_DIR_X) ? TileDiffXY(TileX(end) > TileX(start) ? 1 : -1, 0) : TileDiffXY(0, TileY(end) > TileY(start) ? 1 : -1);
 	if (TileX(start) != TileX(end) && TileY(start) != TileY(end)) return;
+	TileIndexDiff step = (dir == HT_DIR_X) ? TileDiffXY(TileX(end) > TileX(start) ? 1 : -1, 0) : TileDiffXY(0, TileY(end) > TileY(start) ? 1 : -1);
+	Track ours = dir == HT_DIR_X ? Track::X : Track::Y;
 
 	RailType railtype = static_cast<RailType>(GetMobileRailToolbarType());
-	std::vector<MobileLinePart> parts;
-	TileIndex part_start = start;
-	for (TileIndex t = start; ; t += step) {
-		if (IsWaterTile(t) && t != start) {
-			/* A stretch of water: the bridge goes from the tile before it to the first land tile after it. */
-			TileIndex head_a = t - step;
-			TileIndex head_b = t;
-			while (head_b != end && IsWaterTile(head_b)) head_b += step;
-			BridgeType type = 0;
-			uint length = DistanceManhattan(head_a, head_b) - 1;
-			if (IsWaterTile(head_b) || !PickOfferedBridge(length, railtype, type)) return; // No bridge: the plain line shows the error.
-			if (head_a != part_start) parts.push_back({part_start, head_a - step});
-			parts.push_back({head_a, head_b, true, type});
-			if (head_b == end) {
-				part_start = INVALID_TILE;
-				break;
-			}
-			part_start = head_b + step;
-			t = head_b;
+	for (TileIndex t = start + step; t != end; t += step) {
+		MobileBridgeSpan span{t - step, INVALID_TILE, MobileCrossing::Water};
+		if (IsWaterTile(t)) {
+			TileIndex head = t;
+			while (head != end && IsWaterTile(head)) head += step;
+			if (IsWaterTile(head)) break; // Water to the end: no land for the far head; the plain line shows the error.
+			span.to = head;
+			span.used = true;
+		} else if (IsTileType(t, TileType::Road) && IsNormalRoad(t)) {
+			span.to = t + step;
+			span.crossing = MobileCrossing::Road;
+		} else if (IsPlainRailTile(t) && !HasTrack(t, ours)) {
+			span.to = t + step;
+			span.crossing = MobileCrossing::Rail;
+		} else {
+			continue;
 		}
-		if (t == end) break;
+		BridgeType type = 0;
+		if (!PickOfferedBridge(DistanceManhattan(span.from, span.to) - 1, railtype, type)) {
+			t = span.to - step;
+			continue;
+		}
+		span.bridge_type = type;
+		/* A choice made on the chip stays while the span is there. */
+		for (const MobileBridgeSpan &o : old) {
+			if (o.from == span.from && o.to == span.to) {
+				span.used = o.used;
+				span.bridge_type = o.bridge_type;
+			}
+		}
+		sel.spans.push_back(span);
+		if (span.to == end) break;
+		t = span.to - step; // Go on from the far head: the loop steps onto it next.
 	}
-	if (parts.empty()) return;
-	if (part_start != INVALID_TILE) parts.push_back({part_start, end});
-	sel.line_parts = std::move(parts);
+	RebuildLineParts(sel);
 }
 
 /**
@@ -2112,6 +2159,124 @@ void StyleMobileBuildConfirm(NWidgetCore *confirm, MobileBuildKind kind)
 	confirm->colour = !MobileBuildCanConfirm() ? Colours::Grey : ((kind == MobileBuildKind::Build || kind == MobileBuildKind::Change) ? Colours::Green : Colours::Red);
 	static const StringID labels[] = {STR_MOBILE_BUILD_CONFIRM_BUILD, STR_MOBILE_BUILD_CONFIRM_REMOVE, STR_MOBILE_BUILD_CONFIRM_DEMOLISH, STR_MOBILE_BUILD_CONFIRM_CONVERT, STR_MOBILE_BUILD_CONFIRM_CHANGE};
 	confirm->SetString(labels[to_underlying(kind)]);
+}
+
+/** @return How many spans of the pending track line a bridge can cross (each has a chip on the map). */
+size_t GetMobileBridgeSpanCount()
+{
+	return _mb.state == MobileBuildState::Pending ? _mb.sel.spans.size() : 0;
+}
+
+/**
+ * A span of the pending track line.
+ * @param index Which.
+ * @return The span, or \c nullptr.
+ */
+const MobileBridgeSpan *GetMobileBridgeSpan(size_t index)
+{
+	return index < GetMobileBridgeSpanCount() ? &_mb.sel.spans[index] : nullptr;
+}
+
+/**
+ * Where a span's chip goes: the screen point above the middle of the span.
+ * @param index The span.
+ * @param[out] pt The point.
+ * @return \c false when the span or the main viewport isn't there.
+ */
+bool GetMobileBridgeSpanScreenPoint(size_t index, Point &pt)
+{
+	const MobileBridgeSpan *span = GetMobileBridgeSpan(index);
+	const Window *main = GetMainWindow();
+	if (span == nullptr || main == nullptr || main->viewport == nullptr) return false;
+	TileIndex middle = TileXY((TileX(span->from) + TileX(span->to)) / 2, (TileY(span->from) + TileY(span->to)) / 2);
+	pt = TileCentreOnScreen(*main->viewport, middle);
+	return true;
+}
+
+/** @return Where the handles of the selection in review are on the screen (chips keep clear of them). */
+std::vector<Point> GetMobileHandleScreenPoints()
+{
+	std::vector<Point> points;
+	const Window *main = GetMainWindow();
+	if (_mb.state != MobileBuildState::Pending || main == nullptr || main->viewport == nullptr) return points;
+	for (TileIndex tile : GetHandles()) points.push_back(TileCentreOnScreen(*main->viewport, tile));
+	return points;
+}
+
+/**
+ * A bridge's cost over a span, as the build would charge it (an estimate of the command).
+ * @param span The span.
+ * @param type The bridge.
+ * @return The cost, or -1 when it can't be built.
+ */
+static Money EstimateSpanBridge(const MobileBridgeSpan &span, BridgeType type)
+{
+	CommandResultCapture capture(true);
+	MobileLinePart part{span.from, span.to, true, type};
+	PostMobileRailLine({&part, 1}, 0, false);
+	return capture.failed ? Money(-1) : capture.cost;
+}
+
+/**
+ * The second line of a span's chip: the bridge's length, speed and cost, or the offer.
+ * @param index The span.
+ * @return The text.
+ */
+std::string GetMobileBridgeSpanDetail(size_t index)
+{
+	const MobileBridgeSpan *span = GetMobileBridgeSpan(index);
+	if (span == nullptr) return {};
+	if (!span->used) return GetString(STR_MOBILE_BRIDGE_CHIP_OFFER_DETAIL);
+	const BridgeSpec *spec = GetBridgeSpec(span->bridge_type);
+	return GetString(STR_MOBILE_BRIDGE_CHIP_DETAIL, DistanceManhattan(span->from, span->to) + 1, PackVelocity(spec->speed, VehicleType::Train), std::max<Money>(0, EstimateSpanBridge(*span, span->bridge_type)));
+}
+
+/**
+ * Open a chip's list: the bridges that fit the span, with their speed and cost, then "No bridge here"
+ * (round 9 design, 6).
+ * @param chip The chip's window.
+ * @param widget The chip.
+ * @param index The span.
+ */
+void ShowMobileBridgeSpanList(Window *chip, int widget, size_t index)
+{
+	const MobileBridgeSpan *span = GetMobileBridgeSpan(index);
+	if (span == nullptr) return;
+	uint length = DistanceManhattan(span->from, span->to) - 1;
+	DropDownList list;
+	Dimension icon{};
+	for (BridgeType bt = 0; bt < MAX_BRIDGES; bt++) {
+		if (CheckBridgeAvailability(bt, length).Succeeded()) icon = maxdim(icon, GetSpriteSize(GetBridgeSpec(bt)->sprite));
+	}
+	for (BridgeType bt = 0; bt < MAX_BRIDGES; bt++) {
+		if (CheckBridgeAvailability(bt, length).Failed()) continue;
+		const BridgeSpec *spec = GetBridgeSpec(bt);
+		Money cost = EstimateSpanBridge(*span, bt);
+		if (cost < 0) continue;
+		list.push_back(std::make_unique<DropDownListIconItem>(icon, spec->sprite, spec->pal, GetString(STR_MOBILE_BRIDGE_CHIP_ITEM, spec->material, PackVelocity(spec->speed, VehicleType::Train), cost), bt, false));
+	}
+	list.push_back(MakeDropDownListStringItem(span->crossing == MobileCrossing::Water ? STR_MOBILE_BRIDGE_CHIP_NONE : (span->crossing == MobileCrossing::Road ? STR_MOBILE_BRIDGE_CHIP_LEVEL_CROSSING : STR_MOBILE_BRIDGE_CHIP_FLAT_CROSSING), -1));
+	ShowDropDownList(chip, std::move(list), span->used ? static_cast<int>(span->bridge_type) : -1, widget);
+}
+
+/**
+ * The player picked a bridge for a span, or none: build the line again with it, and remember the pick for the rail
+ * type (round 9 design, 6).
+ * @param index The span.
+ * @param bridge_type The bridge, or -1 for none.
+ */
+void MobileBuildSetSpanBridge(size_t index, int bridge_type)
+{
+	if (index >= GetMobileBridgeSpanCount()) return;
+	MobileBridgeSpan &span = _mb.sel.spans[index];
+	span.used = bridge_type >= 0;
+	if (span.used) {
+		span.bridge_type = bridge_type;
+		_last_bridge_pick[GetMobileRailToolbarType()] = bridge_type;
+	}
+	RebuildLineParts(_mb.sel);
+	_mb.estimate = TrySelection(_mb.sel, true);
+	SetState(MobileBuildState::Pending);
 }
 
 /** The toolbar's status line was tapped: while paused, that resumes the game (round 9 design, 7; the user's request). */

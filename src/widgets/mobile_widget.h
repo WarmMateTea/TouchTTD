@@ -102,6 +102,11 @@ enum MobileMinimapWidgets : WidgetID {
 	WID_MMB_BUTTON, ///< Opens the map of the world.
 };
 
+/** Widgets of a bridge chip (#MobileBridgeChipWindow). */
+enum MobileBridgeChipWidgets : WidgetID {
+	WID_MBC_CHIP, ///< The chip: opens the span's list of bridges.
+};
+
 /** Widgets of the tree button (#MobileTreeButtonWindow). */
 enum MobileTreeButtonWidgets : WidgetID {
 	WID_MTRE_BUTTON, ///< Hides or shows the trees.

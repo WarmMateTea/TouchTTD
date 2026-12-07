@@ -919,7 +919,16 @@ STR_MOBILE_TOWN_SORT_RATING_ASC                                 :Worst rating fi
 STR_MOBILE_BUILD_HINT_PICK_TOOL                                 :Pick a tool
 STR_MOBILE_BUILD_STATUS_TOOL                                    :{STRING}: {RAW_STRING}
 STR_MOBILE_BUILD_STATUS_TAP_OTHER_END                           :{RAW_STRING}. Tap the other end
-STR_MOBILE_BUILD_STATUS_TRACK_BRIDGES                           :{NUM} tile{P "" s} + {NUM} bridge{P "" s} ({NUM} tiles) · {RAW_STRING}{}Bridges picked for you
+STR_MOBILE_BUILD_STATUS_TRACK_BRIDGES                           :{NUM} tile{P "" s} + {NUM} bridge{P "" s} ({NUM} tiles) · {RAW_STRING}{}Tap a bridge on the map to change it
+STR_MOBILE_BRIDGE_CHIP_ITEM                                     :{STRING} · {VELOCITY} · {CURRENCY_LONG}
+STR_MOBILE_BRIDGE_CHIP_NONE                                     :No bridge here
+STR_MOBILE_BRIDGE_CHIP_LEVEL_CROSSING                           :Level crossing, no bridge
+STR_MOBILE_BRIDGE_CHIP_FLAT_CROSSING                            :Crossing, no bridge
+STR_MOBILE_BRIDGE_CHIP_TITLE                                    :{STRING}
+STR_MOBILE_BRIDGE_CHIP_DETAIL                                   :{NUM} tiles · {VELOCITY} · {CURRENCY_LONG}
+STR_MOBILE_BRIDGE_CHIP_OFFER_ROAD                               :Level crossing
+STR_MOBILE_BRIDGE_CHIP_OFFER_RAIL                               :Crossing
+STR_MOBILE_BRIDGE_CHIP_OFFER_DETAIL                             :Tap to bridge instead
 STR_MOBILE_BUILD_STATUS_TRACK_PIECE_QUEUE                       :Piece {NUM}/{NUM}{}Paused · Queue adds it
 STR_MOBILE_BUILD_STATUS_BRIDGE_OTHER_END                         :Tap the other end of the bridge
 STR_MOBILE_BUILD_STATUS_TRACK_PIECE                             :1 piece · {CURRENCY_LONG}{}{NUM} of {NUM} · tap again for the next

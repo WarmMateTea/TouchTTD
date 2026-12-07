@@ -56,6 +56,7 @@ void NoteMobileRecentTool(const Window *toolbar, WidgetID tool);
 StringID GetMobileToolLabel(const Window *w, WidgetID widget);
 void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size);
 bool IsMobileGhostWidget(const Window *w, WidgetID widget);
+void UpdateMobileBridgeChips();
 bool IsMobileCapsuleWidget(const Window *w, WidgetID widget);
 bool IsMobileTramToolbar();
 void DrawMobileMoreButton(const Rect &r);

@@ -27,6 +27,7 @@
 #include "group.h"
 #include "mobile_icons.h"
 #include "transparency.h"
+#include "bridge.h"
 #include "gui.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -222,6 +223,7 @@ bool IsMobileShellWindow(WindowClass cls)
 		case WindowClass::MobileDock:
 		case WindowClass::MobileMinimap:
 		case WindowClass::MobileTreeButton:
+		case WindowClass::MobileBridgeChip:
 		case WindowClass::MobileNews:
 		case WindowClass::MobileBuildMenu:
 		case WindowClass::MobileMenu:
@@ -2426,6 +2428,123 @@ static Window *UpdateMobileTreeButton()
 		if (_mobile_trees_hidden_by_button) SetTreesHidden(false);
 	}
 	return w;
+}
+
+/* --- Bridge chips --- */
+
+/** A chip on the map for a bridge offered on a track line (round 9 design, 6): what it is, and a tap to change it. */
+struct MobileBridgeChipWindow : Window {
+	std::string title; ///< The bridge's name, or the crossing.
+	std::string detail; ///< Its length, speed and cost, or "Tap to bridge instead".
+	bool used = false; ///< A bridge is built there.
+
+	MobileBridgeChipWindow(WindowDesc &desc, size_t index) : Window(desc)
+	{
+		this->InitNested(static_cast<WindowNumber>(index));
+		this->flags.Reset(WindowFlag::WhiteBorder);
+		this->Refresh();
+	}
+
+	/** Take the span's state again. */
+	void Refresh()
+	{
+		const MobileBridgeSpan *span = GetMobileBridgeSpan(this->window_number);
+		if (span == nullptr) return;
+		this->used = span->used;
+		if (span->used) {
+			this->title = GetString(GetBridgeSpec(span->bridge_type)->material);
+		} else {
+			this->title = GetString(span->crossing == MobileCrossing::Road ? STR_MOBILE_BRIDGE_CHIP_OFFER_ROAD : STR_MOBILE_BRIDGE_CHIP_OFFER_RAIL);
+		}
+		this->detail = GetMobileBridgeSpanDetail(this->window_number);
+		this->SetDirty();
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget != WID_MBC_CHIP) return;
+		/* White, with a border in the selection colour for a bridge, amber for an offer. */
+		int px = std::max(1, ScaleGUITrad(2));
+		GfxFillRect(r, this->used ? PixelColour{MobileClassicColourIndex(0x2F6FE0)} : PixelColour{MobileClassicColourIndex(0xF2A20C)});
+		GfxFillRect(r.Shrink(px), PC_WHITE);
+		Rect tr = r.Shrink(px + ScaleGUITrad(6), px);
+		int line = GetCharacterHeight(FontSize::Normal);
+		int small = GetCharacterHeight(FontSize::Small);
+		int top = CentreBounds(r.top, r.bottom + 1, line + small);
+		Rect icon = tr.WithWidth(ScaleGUITrad(16), _current_text_dir != TD_RTL);
+		DrawMobileIconCentred("dropdown", icon.WithY(top, top + line - 1), ScaleGUITrad(12), PixelColour{MobileClassicColourIndex(0x1B2230)});
+		tr = tr.Indent(ScaleGUITrad(18), _current_text_dir != TD_RTL);
+		DrawString(tr.left, tr.right, top, this->title, ExtendedTextColour{PixelColour{MobileClassicColourIndex(0x1B2230)}});
+		DrawString(tr.left, tr.right, top + line, this->detail, ExtendedTextColour{PixelColour{MobileClassicColourIndex(0x4A5566)}}, AlignmentH::Start, false, FontSize::Small);
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget == WID_MBC_CHIP) ShowMobileBridgeSpanList(this, WID_MBC_CHIP, this->window_number);
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget == WID_MBC_CHIP) MobileBuildSetSpanBridge(this->window_number, index);
+	}
+
+	/** Follow the span as the map moves. */
+	const IntervalTimer<TimerWindow> follow = {std::chrono::milliseconds(30), [this](auto) {
+		Point pt;
+		if (!GetMobileBridgeSpanScreenPoint(this->window_number, pt)) return;
+		/* Above the span, else the first place around it that keeps clear of the handles. */
+		int reach = ScaleGUITrad(20);
+		int gap = ScaleGUITrad(12);
+		std::vector<Point> handles = GetMobileHandleScreenPoints();
+		auto covers = [&](int cx, int cy) {
+			return std::ranges::any_of(handles, [&](const Point &h) {
+				return h.x + reach >= cx && h.x - reach < cx + this->width && h.y + reach >= cy && h.y - reach < cy + this->height;
+			});
+		};
+		int above = pt.y - this->height - gap;
+		int below = pt.y + gap;
+		int centre = pt.x - this->width / 2;
+		int side = this->width / 2 + reach;
+		const Point candidates[] = {{centre, above}, {centre, below}, {centre - side, above}, {centre + side, above}, {centre - side, below}, {centre + side, below}};
+		int x = centre;
+		int y = above;
+		for (const Point &c : candidates) {
+			if (covers(c.x, c.y)) continue;
+			x = c.x;
+			y = c.y;
+			break;
+		}
+		if (x != this->left || y != this->top) MoveWindowTo(this, x, y);
+	}};
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_bridge_chip_widgets = {
+	NWidget(WWT_EMPTY, Colours::Invalid, WID_MBC_CHIP), SetMinimalSize(170, 40),
+};
+
+static WindowDesc _mobile_bridge_chip_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::MobileBridgeChip, WindowClass::None,
+	{WindowDefaultFlag::NoFocus, WindowDefaultFlag::NoClose},
+	_nested_mobile_bridge_chip_widgets
+);
+
+/** Show a chip for each bridge span of the track line in review, and none otherwise (round 9 design, 6). */
+void UpdateMobileBridgeChips()
+{
+	size_t count = IsMobileLayout() ? GetMobileBridgeSpanCount() : 0;
+	std::vector<Window *> old;
+	for (Window *w : Window::Iterate()) {
+		if (w->window_class == WindowClass::MobileBridgeChip) old.push_back(w);
+	}
+	for (Window *w : old) {
+		if (static_cast<size_t>(w->window_number) >= count) w->Close();
+	}
+	for (size_t i = 0; i < count; i++) {
+		MobileBridgeChipWindow *w = dynamic_cast<MobileBridgeChipWindow *>(FindWindowById(WindowClass::MobileBridgeChip, static_cast<WindowNumber>(i)));
+		if (w == nullptr) w = new MobileBridgeChipWindow(_mobile_bridge_chip_desc, i);
+		w->Refresh();
+	}
 }
 
 /* --- News banner --- */
