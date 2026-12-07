@@ -860,6 +860,7 @@ struct BuildRailToolbarWindow : Window {
 	void OnDropdownSelect(WidgetID widget, int index, int) override
 	{
 		if (widget == WID_RAT_CATEGORY) OnMobileTypeChipSelect(index, false);
+		if (widget == WID_RAT_STATUS) MobileBuildSetTrackPiece(index); // The long-press piece menu.
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override

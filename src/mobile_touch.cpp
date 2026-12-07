@@ -493,9 +493,11 @@ static bool ShowLongPress(Point pt)
 	if (w == nullptr) return false;
 
 	if (w->window_class == WindowClass::MainWindow) {
+		Point tile = GetTileBelowCursor();
+		/* On a single pending track piece: the menu of pieces (round 9 design, 5). */
+		if (tile.x != -1 && MobileBuildShowPieceMenu(TileVirtXY(tile.x, tile.y))) return true;
 		/* Building: holding still and then moving is a drag, so the long press is off. */
 		if (_game_mode != GameMode::Normal || (_thd.place_mode & HT_DRAG_MASK) != HT_NONE) return false;
-		Point tile = GetTileBelowCursor();
 		if (tile.x == -1) return false;
 		ShowLandInfo(TileVirtXY(tile.x, tile.y));
 		return true;

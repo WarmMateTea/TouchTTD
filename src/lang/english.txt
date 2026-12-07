@@ -930,6 +930,12 @@ STR_MOBILE_BRIDGE_CHIP_OFFER_ROAD                               :Level crossing
 STR_MOBILE_BRIDGE_CHIP_OFFER_RAIL                               :Crossing
 STR_MOBILE_BRIDGE_CHIP_OFFER_DETAIL                             :Tap to bridge instead
 STR_MOBILE_BUILD_STATUS_TRACK_PIECE_QUEUE                       :Piece {NUM}/{NUM}{}Paused · Queue adds it
+STR_MOBILE_PIECE_X                                              :Straight NE-SW
+STR_MOBILE_PIECE_Y                                              :Straight NW-SE
+STR_MOBILE_PIECE_TOP                                            :Top corner
+STR_MOBILE_PIECE_RIGHT                                          :Right corner
+STR_MOBILE_PIECE_BOTTOM                                         :Bottom corner
+STR_MOBILE_PIECE_LEFT                                           :Left corner
 STR_MOBILE_BUILD_STATUS_BRIDGE_OTHER_END                         :Tap the other end of the bridge
 STR_MOBILE_BUILD_STATUS_TRACK_PIECE                             :1 piece · {CURRENCY_LONG}{}{NUM} of {NUM} · tap again for the next
 STR_MOBILE_BUILD_HINT_TRACK                                     :Drag to lay track
