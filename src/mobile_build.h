@@ -88,7 +88,30 @@ struct MobileLinePart {
 	uint bridge_type = 0; ///< The bridge's type.
 };
 
+/** What a span of a laid line crosses (round 9 design, 6). */
+enum class MobileCrossing : uint8_t {
+	Water, ///< Sea, river or canal: bridged by default.
+	Road, ///< A road: a level crossing by default.
+	Rail, ///< A track across ours: a flat crossing by default.
+};
+
+/** A stretch of a laid line that a bridge can cross: water, a road or a track (round 9 design, 6). */
+struct MobileBridgeSpan {
+	TileIndex from; ///< The bridge's first head.
+	TileIndex to; ///< Its other head.
+	MobileCrossing crossing; ///< What lies between.
+	bool used = false; ///< A bridge is built here.
+	uint bridge_type = 0; ///< Which.
+};
+
 void PostMobileRailLine(std::span<const MobileLinePart> parts, uint8_t track, bool remove);
+size_t GetMobileBridgeSpanCount();
+const MobileBridgeSpan *GetMobileBridgeSpan(size_t index);
+void ShowMobileBridgeSpanList(class Window *chip, int widget, size_t index);
+void MobileBuildSetSpanBridge(size_t index, int bridge_type);
+bool GetMobileBridgeSpanScreenPoint(size_t index, Point &pt);
+std::vector<Point> GetMobileHandleScreenPoints();
+std::string GetMobileBridgeSpanDetail(size_t index);
 bool MobileBuildCanQueue();
 void MobileBuildStatusClicked();
 void StyleMobileBuildConfirm(class NWidgetCore *confirm, MobileBuildKind kind);

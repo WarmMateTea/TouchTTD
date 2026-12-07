@@ -23,7 +23,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 | 4 | Rounded corners and capsules (b), open shell items (§8) | Built (part H) |
 | 5 | Build sheet v2 (§4) | Built (part I) |
 | 6 | Track piece cycling (§5) | Built (part J); the long-press menu is a later step |
-| 7 | Bridges while laying track (§6) | Bridge tool by two taps (K); bridges offered over water, built and undone with the line (L); chips, picker per span, optional crossings and red spans not yet |
+| 7 | Bridges while laying track (§6) | Built (K, L, V): Bridge tool by taps, water bridged, chips with a picker per span, road and rail crossings offered, last pick remembered; red spans and road lines not yet |
 | 8 | Queue while paused (§7) | Built (part M): queue, Queue button, status tap resumes, pill count, run on resume with a banner; map outlines, queue sheet, save prompt not yet |
 | 9 | Frosted prototype (c)+(d) | Built (part P): blur + tint + cache on every Glass panel; headless numbers, phone number to take |
 | 10 | Rest of §8 | Built (parts Q, R) except bold totals and weight 600 (font limits, see part R) |
@@ -528,3 +528,35 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 ### Result
 
 At 2714×1222, 300 %, Classic, Demolish goes into More and the status line has room for two full lines ("Track: 1 piece · £90 / 1 of 6 · tap again for the next"). Screenshot: `screenshots/round9/L-status-140-demolish-in-more.png`.
+
+## Part V: bridge chips, crossings offered, the last pick (§6)
+
+### Steps
+
+1. **Spans** (`MobileBridgeSpan`, `mobile_build.h`): `AddOfferedBridges` (rewritten) lists what a straight track line crosses:
+   - **water:** used by default, heads on the land either side;
+   - **a road** (`IsNormalRoad`): a level crossing by default, offered as a bridge from the tile before to the tile after;
+   - **a track across ours** (`IsPlainRailTile` without our track): a flat crossing by default, offered likewise.
+   
+   Spans with no available bridge are left out. Choices made on a chip stay while the span is there (old spans are matched by heads). `RebuildLineParts` turns the used spans into `line_parts` for the build.
+2. **The default bridge** (`PickOfferedBridge`): the player's last pick for the rail type (`_last_bridge_pick`) when it fits; else the cheapest that isn't slower than the track; else the fastest.
+3. **Chips** (`MobileBridgeChipWindow`, `mobile_gui.cpp`; `WindowClass::MobileBridgeChip` appended to the enum, window number = span index; `WID_MBC_CHIP`, new prefix):
+   - 170×40, white, with a blue border for a bridge (`Girder, Steel` / "3 tiles · 257 km/h · £834") or amber for an offer ("Level crossing" / "Tap to bridge instead"), and the `dropdown` icon.
+   - Colours are the design's exact values through `MobileClassicColourIndex`.
+   - `UpdateMobileBridgeChips()` (from `SetMobileBuildDirty`) creates, refreshes and closes them as the selection changes.
+   - A 30 ms timer keeps each chip on its span as the map moves. It goes above the span's middle, or the first of five other places that keeps clear of the handles.
+4. **The picker:** `ShowMobileBridgeSpanList` is a touch dropdown of the bridges that fit, each with its icon, speed and cost (an estimate of the bridge command for that span), the current one ticked. The last row is "No bridge here", "Level crossing, no bridge" or "Crossing, no bridge". `MobileBuildSetSpanBridge` rebuilds the line, estimates it again, and remembers a bridge pick for the rail type.
+5. **Status:** "Track: 4 tiles + 1 bridge (3 tiles) · £1,194", then "Tap a bridge on the map to change it".
+
+### Tested headless
+
+- Canal: the default steel girder (257 km/h); picking Wooden built a wooden bridge.
+- Road near Bondinghead: the level crossing was offered; picking the girder built a bridge over the road.
+- Screenshots in `screenshots/round9/`: `L-bridge-chip-picker.png`, `L-bridge-chip-wooden-built.png`, `L-bridge-chip-level-crossing-offer.png`, `L-bridge-over-road-built.png`, `L-bridge-chip-clear-of-handles.png`.
+
+### Not yet
+
+- Valleys ("follows the ground").
+- Red spans for "too long" or "something in the way".
+- The span outline colours on the map.
+- Road lines.

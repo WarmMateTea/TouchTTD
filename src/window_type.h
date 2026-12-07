@@ -881,6 +881,12 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileTreeButton,
 
+	/**
+	 * Mobile layout: a chip on the map for a bridge offered on a track line (round 9 design, 6); %Window numbers:
+	 *   - the span's index = #MobileBridgeChipWidgets
+	 */
+	MobileBridgeChip,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 
