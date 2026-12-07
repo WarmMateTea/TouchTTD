@@ -35,6 +35,7 @@ struct Window *GetMobileRailToolbar();
 bool IsMobileRailToolbarLandscape(const struct Window *w);
 void RecreateMobileRailToolbar();
 void UpdateMobileRailToolbarPlanes(struct Window *w);
+void FitMobileRailToolbarTools(struct Window *w, int width);
 
 /** Settings for which signals are shown by the signal GUI. */
 enum SignalGUISettings : uint8_t {

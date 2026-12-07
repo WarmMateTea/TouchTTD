@@ -642,8 +642,37 @@ struct BuildRailToolbarWindow : Window {
 	 */
 	std::span<const WidgetID> GetMoreTools() const
 	{
-		if (this->landscape) return more_tools_landscape;
+		if (this->landscape) return this->more_landscape_now;
 		return more_tools_portrait;
+	}
+
+	uint optional_hidden = 0; ///< Landscape: how many of Bridge, Tunnel, Demolish are in More (from the end).
+	std::vector<WidgetID> more_landscape_now{std::begin(more_tools_landscape), std::end(more_tools_landscape)}; ///< Landscape: More's tools now.
+
+	/**
+	 * Landscape: move Demolish, Tunnel, then Bridge into More until the toolbar fits a width with the status line
+	 * at least 140 wide (round 8 design, 1.2).
+	 * @param width The width the toolbar gets.
+	 */
+	void FitMobileTools(int width)
+	{
+		if (!this->mobile || !this->landscape) return;
+		static constexpr WidgetID selections[] = {WID_RAT_SEL_OPT_BRIDGE, WID_RAT_SEL_OPT_TUNNEL, WID_RAT_SEL_OPT_DEMOLISH};
+		static constexpr WidgetID tools[] = {WID_RAT_BUILD_BRIDGE, WID_RAT_BUILD_TUNNEL, WID_RAT_DEMOLISH};
+		uint hidden = 0;
+		for (; hidden <= std::size(selections); hidden++) {
+			for (uint i = 0; i < std::size(selections); i++) {
+				this->GetWidget<NWidgetStacked>(selections[i])->SetDisplayedPlane(i + hidden >= std::size(selections) ? SZSP_NONE : 0);
+			}
+			this->nested_root->SetupSmallestSize(this);
+			if (static_cast<int>(this->nested_root->smallest_x) <= width || hidden == std::size(selections)) break;
+		}
+		if (hidden == this->optional_hidden) return;
+		this->optional_hidden = hidden;
+		this->more_landscape_now.assign(std::end(tools) - hidden, std::end(tools));
+		this->more_landscape_now.insert(this->more_landscape_now.end(), std::begin(more_tools_landscape), std::end(more_tools_landscape));
+		CloseWindowById(WindowClass::MobileRailMore, 0);
+		this->ReInit();
 	}
 
 	/**
@@ -1370,13 +1399,20 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_landscap
 					MOBILE_RAIL_TOOL(WID_RAT_BUILD_STATION, SPR_IMG_RAIL_STATION, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_STATION),
 					MOBILE_RAIL_TOOL(WID_RAT_BUILD_SIGNALS, SPR_IMG_RAIL_SIGNALS, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_SIGNALS),
 					MOBILE_RAIL_TOOL(WID_RAT_BUILD_DEPOT, SPR_IMG_DEPOT_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_TRAIN_DEPOT_FOR_BUILDING),
-					MOBILE_RAIL_TOOL(WID_RAT_BUILD_BRIDGE, SPR_IMG_BRIDGE, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_BRIDGE),
-					MOBILE_RAIL_TOOL(WID_RAT_BUILD_TUNNEL, SPR_IMG_TUNNEL_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_TUNNEL),
-					MOBILE_RAIL_TOOL(WID_RAT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
+					/* These move into More, from the end, when the status line would be narrower than 140 (round 8 design, 1.2). */
+					NWidget(NWID_SELECTION, Colours::Invalid, WID_RAT_SEL_OPT_BRIDGE),
+						MOBILE_RAIL_TOOL(WID_RAT_BUILD_BRIDGE, SPR_IMG_BRIDGE, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_BRIDGE),
+					EndContainer(),
+					NWidget(NWID_SELECTION, Colours::Invalid, WID_RAT_SEL_OPT_TUNNEL),
+						MOBILE_RAIL_TOOL(WID_RAT_BUILD_TUNNEL, SPR_IMG_TUNNEL_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_TUNNEL),
+					EndContainer(),
+					NWidget(NWID_SELECTION, Colours::Invalid, WID_RAT_SEL_OPT_DEMOLISH),
+						MOBILE_RAIL_TOOL(WID_RAT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
+					EndContainer(),
 					NWidget(WWT_PANEL, Colours::Grey, WID_RAT_MORE), SetMinimalSize(46, 56), SetToolTip(STR_MOBILE_RAIL_MORE_TOOLTIP), EndContainer(),
 				EndContainer(),
 			EndContainer(),
-			NWidget(WWT_INSET, Colours::Grey, WID_RAT_STATUS), SetMinimalSize(120, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+			NWidget(WWT_INSET, Colours::Grey, WID_RAT_STATUS), SetMinimalSize(140, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_RAT_SEL_ROTATE),
 				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_RAT_ROTATE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_BUILD_ROTATE, STR_MOBILE_BUILD_ROTATE_TOOLTIP),
 			EndContainer(),
@@ -1546,6 +1582,16 @@ static WindowDesc _mobile_rail_more_desc(
  * Unlike invalidating the window, this doesn't touch company state, so the layout pass may call it at any time.
  * @param w The mobile rail toolbar.
  */
+/**
+ * Landscape: fit the mobile rail toolbar's tools to a width, moving the last ones into More.
+ * @param w The toolbar.
+ * @param width The width it gets.
+ */
+void FitMobileRailToolbarTools(Window *w, int width)
+{
+	if (BuildRailToolbarWindow *toolbar = dynamic_cast<BuildRailToolbarWindow *>(w); toolbar != nullptr) toolbar->FitMobileTools(width);
+}
+
 void UpdateMobileRailToolbarPlanes(Window *w)
 {
 	if (BuildRailToolbarWindow *toolbar = dynamic_cast<BuildRailToolbarWindow *>(w); toolbar != nullptr && toolbar->mobile) toolbar->UpdateMobileWidgets();

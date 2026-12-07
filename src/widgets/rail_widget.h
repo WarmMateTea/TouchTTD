@@ -43,6 +43,9 @@ enum RailToolbarWidgets : WidgetID {
 	WID_RAT_GAP_BOTTOM,     ///< Mobile layout: spacer filling the screen edge's inset at the bottom.
 	WID_RAT_SEL_CANCEL,     ///< Mobile layout: selection hiding Cancel while the tools are hidden by a sheet.
 	WID_RAT_SHOW_TOOLS,     ///< Mobile layout: closes the sheet that hides the tools.
+	WID_RAT_SEL_OPT_BRIDGE, ///< Mobile layout, landscape: hides Bridge (into More) when the status line would be too narrow.
+	WID_RAT_SEL_OPT_TUNNEL, ///< Mobile layout, landscape: hides Tunnel likewise.
+	WID_RAT_SEL_OPT_DEMOLISH, ///< Mobile layout, landscape: hides Demolish likewise.
 };
 
 /** Widgets of the mobile layout's More flyout of the rail toolbar. */

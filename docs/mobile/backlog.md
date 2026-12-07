@@ -133,7 +133,7 @@ The user also added a tree visibility toggle button to the plan.
 
 While paused, a pending single track piece shows "Paused · Queue adds it" instead of "n of 6 · tap again for the next" (`GetMobileBuildStatusText`, `mobile_build.cpp`: the failed or paused branch runs first). Show both lines: the piece line, then the queue hint.
 
-## Landscape status line too narrow (round 9)
+## Landscape status line too narrow (round 9): DONE (round 9 log, part U)
 
 With the labelled cells widened to fit their labels (round 9 part E), the landscape rail toolbar leaves the status line only about 80 GUI px. The round 8 design (§1.2) wants at least 140, with tools moving behind More when they don't fit, so long statuses wrap and their second line is cut off.
 

@@ -515,3 +515,16 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
   - **Fix (`f9a281b6f5`):** a piece without a usable cache gets the plain tint and marks the whole panel dirty, so the following whole-panel paint blurs once.
   - **Glass while panning, `f9a281b6f5`, 10 swipes:** 163 blurs (12 for the map moving, 151 timed refreshes, 0 pieces), 0.82 ms average, and 3,668 plain-tint draws. About 13 ms of blur per second, **about 0.45 ms per frame at 30 fps**, down from about 3.7 ms. Screenshot: `PHONE-frosted-stats-panning-after.png`.
   - **Finding:** after an install the app starts at the main menu, not in the game. The install stops it in the foreground, so no resume save is written. Continue brings the game back.
+
+## Part U: the landscape status line keeps 140 (round 8 design, 1.2)
+
+### Steps
+
+1. **Status width:** `WID_RAT_STATUS` and `WID_ROT_STATUS` have a minimum width of 140 (was 120).
+2. **Optional tools:** in the landscape layouts, Bridge, Tunnel and Demolish each sit in a selection: `WID_RAT_SEL_OPT_BRIDGE/TUNNEL/DEMOLISH` and `WID_ROT_SEL_OPT_*`, new at the end of their enums. Hidden, the widgets still exist, so the toolbar code that lowers and enables them is unchanged.
+3. **`FitMobileTools(width)`** (rail and road toolbars) hides them from the end, Demolish first, until the toolbar's smallest width fits. It tries each count with `SetupSmallestSize`, and calls `ReInit` only when the count changes. The hidden ones go at the front of More (`GetMoreTools`).
+4. **`RelocateMobileWindows`** calls it (`FitMobileRailToolbarTools` / `FitMobileRoadToolbarTools`) before fitting the landscape toolbar between the rail and the sheet.
+
+### Result
+
+At 2714×1222, 300 %, Classic, Demolish goes into More and the status line has room for two full lines ("Track: 1 piece · £90 / 1 of 6 · tap again for the next"). Screenshot: `screenshots/round9/L-status-140-demolish-in-more.png`.
