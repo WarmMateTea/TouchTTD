@@ -412,15 +412,12 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint)
 		_frosted.blurs++;
 		_frosted.pixels += static_cast<uint64_t>(cw) * ch;
 	} else {
-		/* A part, with nothing usable cached: blur the part, and repaint the whole panel next to fill the cache. */
+		/* A part, with nothing usable cached (the map just settled, the screen repaints in pieces): the plain tint
+		 * for now, and one whole-panel paint next that blurs. Blurring each piece cost about 65 ms a second on the
+		 * phone (round 9 log, part T). */
 		_frosted.parts++;
-		blitter->BlurRect(video, cw, ch, tint, nullptr);
-		auto time = std::chrono::steady_clock::now() - start;
-		_frosted.blur_time += time;
-		_frosted.worst = std::max(_frosted.worst, time);
-		_frosted.blurs++;
-		_frosted.pixels += static_cast<uint64_t>(cw) * ch;
 		AddDirtyBlock(screen.left, screen.top, screen.right + 1, screen.bottom + 1);
+		return false;
 	}
 
 	for (const auto &[pt, data] : corners) {
