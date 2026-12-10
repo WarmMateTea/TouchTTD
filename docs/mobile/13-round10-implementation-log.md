@@ -46,3 +46,14 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 - Layout: new empty widgets `WID_MS_PAD_LEFT/TOP/BOTTOM` (end of the enum) give the 4 px inner padding only in the floating skins; pause and fast-forward are 32×32 there and the capsule is 40 tall. Other skins are unchanged (pads 0).
 - `MobileSkinBeginWindowPaint(nullptr)` marks the surface as drawn, so the first container doesn't add a second one.
 - Screenshot: `screenshots/round10/P-pill-one-capsule-night.png` (normal, paused, fast-forward).
+
+## Part D: the queue chip, the round map buttons (§2)
+
+- Glass and Night: while constructions are queued, `MobileStatusWindow::DrawWidget(WID_MS_INFO)` draws a chip "N queued" right after the money (`DrawMobileQueueChip` in `mobile_skin.cpp`: select at 35 %, radius = half its 24 px height, white text) instead of "Paused · N queued". The other skins keep the text.
+- `UpdateWidgetSize` adds the chip's width (sized for two digits, `GetParamMaxDigits(2)`) while the queue is non-empty; `refresh_interval` re-inits the pill and calls `RelocateMobileWindows` when the queue goes between empty and non-empty (`shown_queue`).
+- A tap on the chip opens the queue sheet (`queue_chip` remembers where it was drawn, in window coordinates); a tap elsewhere on the info opens the Company hub, as without a queue.
+- Minimap and tree buttons: 6 from the right edge in the floating skins (was the 8 px chrome margin, also the screen-corner clamp), the tree button 6 below the minimap. They are already 40 and round there (capsule).
+- New string `STR_MOBILE_STATUS_QUEUED_CHIP`.
+- Tested headless (Glass, portrait): pause, lay track, Queue → chip appears; tap it → queue sheet; remove the item → the pill shrinks back. Screenshot: `screenshots/round10/P-pill-queue-chip-glass.png`.
+- **Tip:** `Rect` has no `IsEmpty()`; for "maybe a rectangle" use `std::optional<Rect>`. `DrawWidget` is `const`, so a rect remembered there for clicks must be `mutable`.
+- Still open in §2: the dock check on the phone.
