@@ -1,6 +1,6 @@
 # Session state (for resuming after a context reset)
 
-Last updated: 6 Dec 2026 (round 9 in progress). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
+Last updated: 10 Dec 2026 (round 10 in progress). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
 
 ## Where the project is
 
@@ -26,6 +26,8 @@ Last updated: 6 Dec 2026 (round 9 in progress). Read this first, then `README.md
     - **Crash:** the "vanishing" game was fixed (`f6e7ee13d5`): the year-end finances closed the toolbar with a construction pending, and the immediate invalidation asserted on `OWNER_NONE`. On Android the game now logs fatal errors with a backtrace (tag TouchTTD). Decode the offsets with the NDK's `llvm-addr2line` and that build's `libmain.so`, and keep a copy before the next build. Exit reasons are in `crash/exit-reasons.txt`.
     - **Round 9 (6 Dec):** `handoffs/18-design-to-impl-round9.md` (boards in `handoffs/round9-boards/`); log `12-round9-implementation-log.md` with a progress table. All ten ranked items and the user's tree button are built (parts A–R), with open sub-items listed in each part.
     - **APK:** the phone has `cec16a79d2` (round 9, items 1–8 and the tree button), checked on the phone (round 9 log, part O).
+
+    - **Round 10 (10 Dec, in progress):** `handoffs/20-design-to-impl-round10.md` (concepts in `handoffs/round10-concepts/`); log `13-round10-implementation-log.md` with a progress table. Items 1–3 built (one surface per window; pill capsule, queue chip, map buttons; segmented tabs, title row, list spacing in every World/Vehicles list, Finances, Glass Build rows), parts A–J. Item 6 (§8, the Build setting's default) is **not** done by the user's decision; tell the designer in the next handoff. Release `android-33459` is the latest pre-release; the phone has it. **Next:** the dock check on the phone, then item 4 (toolbar and More), 5 (dropdowns at their row), 7–11.
 
 ## Waiting on
 
