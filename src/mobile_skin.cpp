@@ -1562,3 +1562,15 @@ void DrawMobileSoftCircle(const Rect &r)
 	PixelColour c = ResolveToken(t.button_bg, t.panel_bg, passes);
 	FillRoundedRect(r, std::min(r.Width(), r.Height()) / 2, c, passes);
 }
+
+/**
+ * The queue chip in the pill (round 10 design, 2): select at 35 %, a full radius.
+ * @param r The chip.
+ */
+void DrawMobileQueueChip(const Rect &r)
+{
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	int passes;
+	PixelColour c = ResolveToken({t.select_bg.rgb, 89}, t.panel_bg, passes);
+	FillRoundedRect(r, r.Height() / 2, c, passes);
+}

@@ -721,7 +721,19 @@ struct MobileStatusWindow : Window {
 		Dimension money = GetStringBoundingBox(GetString(STR_JUST_CURRENCY_LONG, GetParamMaxDigits(10)));
 		/* Date and money side by side on one line, in every skin (round 9 design, 3.7). */
 		size.width = std::max<uint>(size.width, date.width + ScaleGUITrad(7) + money.width + ScaleGUITrad(7) + ScaleGUITrad(11));
+		/* Glass and Night: room for the "2 queued" chip while constructions wait (round 10 design, 2). */
+		if (capsule && GetMobileBuildQueueSize() > 0) size.width += GetQueueChipWidth() + ScaleGUITrad(8);
 	}
+
+	size_t shown_queue = 0; ///< The queue size the pill was laid out for (the chip comes and goes with it).
+
+	/** @return The width of the queue chip. */
+	static int GetQueueChipWidth()
+	{
+		return GetStringBoundingBox(GetString(STR_MOBILE_STATUS_QUEUED_CHIP, GetParamMaxDigits(2))).width + ScaleGUITrad(20);
+	}
+
+	mutable std::optional<Rect> queue_chip; ///< Where the queue chip was drawn, in window coordinates, if it was.
 
 	/**
 	 * The money line: the company's cash, or why there is none to show.
@@ -750,17 +762,29 @@ struct MobileStatusWindow : Window {
 		bool rtl = _current_text_dir == TD_RTL;
 		/* While paused the date reads "Paused", so a game left paused (e.g. by leaving the app) is obvious. */
 		std::string date = _pause_mode.Any() ? GetString(STR_MOBILE_STATUS_PAUSED) : GetString(STR_JUST_DATE_LONG, TimerGameCalendar::date);
-		/* Constructions waiting for the game to run (round 9 design, 7). */
-		if (_pause_mode.Any() && GetMobileBuildQueueSize() > 0) date = GetString(STR_MOBILE_STATUS_PAUSED_QUEUED, GetMobileBuildQueueSize());
+		/* Constructions waiting for the game to run (round 9 design, 7); Glass and Night show them as a chip. */
+		bool chip = MobileSkinFloatingShell() && GetMobileBuildQueueSize() > 0;
+		if (_pause_mode.Any() && GetMobileBuildQueueSize() > 0 && !chip) date = GetString(STR_MOBILE_STATUS_PAUSED_QUEUED, GetMobileBuildQueueSize());
 		ExtendedTextColour date_colour = _pause_mode.Any() ? ExtendedTextColour{TextColour::Yellow} : MobileSkinTextColour(MobileSkinText::Secondary, TextColour::White);
 		int end = DrawString(tr.left, tr.right, y, date, date_colour); // The far end of the date: its right edge, or its left one right to left.
 		ExtendedTextColour money_colour{TextColour::White};
 		std::string money = GetMoneyText(money_colour);
 		if (rtl) {
-			DrawString(tr.left, end - ScaleGUITrad(7), y, money, money_colour);
+			end = DrawString(tr.left, end - ScaleGUITrad(7), y, money, money_colour);
 		} else {
-			DrawString(end + ScaleGUITrad(7), tr.right, y, money, money_colour);
+			end = DrawString(end + ScaleGUITrad(7), tr.right, y, money, money_colour);
 		}
+
+		/* Glass and Night: the queue as a chip after the money (round 10 design, 2); tapping it opens the queue. */
+		this->queue_chip.reset();
+		if (!chip) return;
+		int h = ScaleGUITrad(24);
+		int w = GetQueueChipWidth();
+		int left = rtl ? end - ScaleGUITrad(8) - w : end + ScaleGUITrad(8);
+		Rect c{left, CentreBounds(r.top, r.bottom + 1, h), left + w - 1, CentreBounds(r.top, r.bottom + 1, h) + h - 1};
+		DrawMobileQueueChip(c);
+		DrawString(c.left, c.right, CentreBounds(c.top, c.bottom + 1, line_height), GetString(STR_MOBILE_STATUS_QUEUED_CHIP, GetMobileBuildQueueSize()), TextColour::White, AlignmentH::Centre);
+		this->queue_chip = c; // Widget rectangles are in window coordinates, as click points are.
 	}
 
 	void OnPaint() override
@@ -785,6 +809,13 @@ struct MobileStatusWindow : Window {
 
 	/** Keep the toggles in sync with the game, and the money up to date. */
 	const IntervalTimer<TimerWindow> refresh_interval = {std::chrono::milliseconds(30), [this](auto) {
+		/* The queue chip comes and goes: lay the pill out again. */
+		if ((GetMobileBuildQueueSize() > 0) != (this->shown_queue > 0) && MobileSkinFloatingShell()) {
+			this->shown_queue = GetMobileBuildQueueSize();
+			this->ReInit();
+			RelocateMobileWindows();
+		}
+		this->shown_queue = GetMobileBuildQueueSize();
 		if (this->IsWidgetLowered(WID_MS_PAUSE) != _pause_mode.Any()) {
 			this->ToggleWidgetLoweredState(WID_MS_PAUSE);
 			/* Paused, the button shows what tapping it does: play. */
@@ -1128,8 +1159,8 @@ void MobileStatusWindow::OnClick([[maybe_unused]] Point pt, WidgetID widget, [[m
 			break;
 
 		case WID_MS_INFO:
-			/* While constructions wait, the pill shows them (round 9 design, 7). */
-			if (GetMobileBuildQueueSize() > 0) {
+			/* While constructions wait, the pill shows them (round 9 design, 7); with a chip, only the chip does. */
+			if (GetMobileBuildQueueSize() > 0 && (!this->queue_chip.has_value() || this->queue_chip->Contains(pt))) {
 				ShowMobileBuildQueue();
 				break;
 			}
@@ -3180,10 +3211,12 @@ void RelocateMobileWindows()
 	}
 
 	if (Window *minimap = FindWindowById(WindowClass::MobileMinimap, 0); minimap != nullptr) {
-		int x = landscape ? map_right - minimap->width - margin : std::min(map_right - minimap->width - margin, _screen.width - corner - minimap->width);
+		/* Glass and Night: round buttons 6 from the right edge, the tree button 6 below (round 10 design, 2). */
+		int button_margin = floating ? ScaleGUITrad(6) : margin;
+		int x = landscape ? map_right - minimap->width - button_margin : std::min(map_right - minimap->width - button_margin, _screen.width - std::min(corner, button_margin) - minimap->width);
 		MoveWindowTo(minimap, x, GetTopChromeY(x, x + minimap->width - 1, safe));
 		/* The tree button sits under it. */
-		if (Window *trees = UpdateMobileTreeButton(); trees != nullptr) MoveWindowTo(trees, minimap->left + (minimap->width - trees->width) / 2, minimap->top + minimap->height + margin);
+		if (Window *trees = UpdateMobileTreeButton(); trees != nullptr) MoveWindowTo(trees, minimap->left + (minimap->width - trees->width) / 2, minimap->top + minimap->height + button_margin);
 	}
 
 	/* The banners stack in that place: news, an error, then a tip. Always below the pill, never over it (round 8 design, 7). */

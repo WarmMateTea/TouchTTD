@@ -1105,6 +1105,7 @@ STR_MOBILE_QUEUE_CLEAR_VERB                                     :Clear all
 STR_MOBILE_QUEUE_DISCARD_CAPTION                                :{WHITE}Queued constructions
 STR_MOBILE_QUEUE_DISCARD_QUERY                                  :{YELLOW}Discard {NUM} queued item{P "" s}? The queue isn't saved with the game.
 STR_MOBILE_QUEUE_DISCARD_VERB                                   :Discard
+STR_MOBILE_STATUS_QUEUED_CHIP                                   :{NUM} queued
 STR_MOBILE_STATUS_PAUSED_QUEUED                                 :Paused · {NUM} queued
 STR_MOBILE_MENU_CONTINUE                                        :Continue
 STR_MOBILE_MENU_CONTINUE_COMPANY                                :Continue · {RAW_STRING}
