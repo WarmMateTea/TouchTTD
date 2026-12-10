@@ -13,7 +13,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 |---|---|---|
 | 1 | One surface per window, footer strip in TrueType skins (§1) | Built (part A): one surface; controls keep shapes. Tab track, padding 12 not yet |
 | 2 | The pill as one capsule, minimap and tree buttons, dock without border (§2) | Built (parts C, D): pill, queue chip, buttons 6 from the edge; dock check on the phone left |
-| 3 | World and list sheets, Finances, Glass Build sheet rows (§3) | Part E: segmented tabs, town list, sheet fits its rows. Other lists, title row, Finances, Build rows to do |
+| 3 | World and list sheets, Finances, Glass Build sheet rows (§3) | Built (parts E–J): segmented tabs, title row, all World/Vehicles lists, Finances, Glass Build rows. Tab scrolling in landscape in the backlog |
 | 4 | Toolbar and More (§4) | Not started |
 | 5 | Dropdowns anchored at their row (§6) | Not started |
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision, above); the "Mobile layout:" prefix only |
@@ -130,3 +130,10 @@ Applies to the TrueType skins (`MobileSkinOneSurface()`: Flat, Glass, Night); Cl
 - Already right from round 8: the header in `text.secondary` with no band, Profit with a `row.total.line` above it, and the loan as plain text.
 - Bold Profit waits for item 9 (bold as its own font size).
 - Screenshot: `screenshots/round10/P-finances-night.png`.
+
+## Part J: Glass Build sheet rows (§3)
+
+- `MobileSkinDrawSoftRow(r)` (mobile_skin.cpp) draws a Glass row as a soft fill: white 10 %, radius 12. `MobileBuildSheetWindow::DrawEntry` uses it for every row except the highlighted (last used) one, which keeps its select frame. Night's cards are unchanged.
+- Screenshot: `screenshots/round10/P-build-sheet-glass-soft-rows.png`. Its ✕ is still the square one: the Build sheet is its own window, not the hub tabs window (left for item 4 with the other ✕ buttons).
+- **Tip:** a wait loop like `until ! pgrep -f "make -j8 openttd"; do sleep 10; done` never ends, because `pgrep -f` matches the loop's own shell, whose command line contains the same text. Run the build itself in the background and wait for its completion notice instead.
+- **Tip:** a change to `mobile_skin.h` or a `widgets/*.h` header rebuilds most of the game (over 10 minutes here). Run such builds in the background, not under a 10-minute foreground timeout.
