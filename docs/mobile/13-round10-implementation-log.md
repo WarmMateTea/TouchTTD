@@ -108,3 +108,14 @@ Applies to the TrueType skins (`MobileSkinOneSurface()`: Flat, Glass, Night); Cl
   - the brown classic separators are drawn only outside the TrueType skins.
 - Story is the game's own story book in the slot ("No story pages yet"), and it already reads right.
 - Screenshot: `screenshots/round10/P-industries-subsidies-night.png`.
+
+## Part H: the vehicle list (§3)
+
+- `MobileTrainListWindow` (all four vehicle types):
+  - the Group and Sort row gets the search-row padding;
+  - the footer buttons (Manage groups, Replace, + New train) are 12 from the sides and 8 above and below;
+  - rows are 16 in, with `row.line` only between rows;
+  - the empty text uses `GetMobileListTextRect`.
+- Rows stay 48, as they hold the vehicle strip and two lines.
+- Tested with the `b11test.sav` headless save (one train): `START=menu tools/mobile/run_headless.sh 1222 2714 300 true -g /tmp/ttd-headless/save/b11test.sav`.
+- Screenshot: `screenshots/round10/P-vehicle-list-night.png`.
