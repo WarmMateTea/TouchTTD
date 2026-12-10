@@ -3134,7 +3134,7 @@ void NWidgetLeaf::Draw(const Window *w)
 				AutoRestoreBackup segment(_mobile_skin_radius, IsMobileSegmentWidget(w, this->index) ? 7 : _mobile_skin_radius);
 				DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
 			}
-			if (capsule && HasMobileIcon("check")) {
+			if (capsule && this->GetString() != STR_MOBILE_CROSS && HasMobileIcon("check")) {
 				/* The ✓ icon before the label, both centred. */
 				std::string text = GetStringForWidget(w, this);
 				int icon = ScaleGUITrad(16);

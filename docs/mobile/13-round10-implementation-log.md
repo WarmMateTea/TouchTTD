@@ -84,3 +84,10 @@ Applies to the TrueType skins (`MobileSkinOneSurface()`: Flat, Glass, Night); Cl
 - **Tip:** a container's padding can be set from the window's `UpdateWidgetSize` of its first child: containers read their children's padding only after the children are sized.
 - Screenshots: `screenshots/round10/P-world-segmented-night-glass.png`, `P-world-segmented-flat.png`.
 - **Still to do in §3:** industries, subsidies, story, goals and vehicle lists to the same spacing; the title row (36, a round 36 ✕ inside); Finances; Glass Build sheet rows.
+
+## Part F: the sheet's title row (§3)
+
+- `MobileHubTabsWindow::UpdateWidgetSize` (TrueType skins): the title row is 36 tall, plus the grabber strip in portrait. The ✕ is 36×36, padded 8 from the right, and in portrait 10 from the top, so it lines up with the title under the grabber.
+- Glass and Night: the ✕ is round (`IsMobileCapsuleWidget` now also covers `WID_MHUB_CLOSE`). The capsule path in `widget.cpp` draws its ✓ only when the label isn't `STR_MOBILE_CROSS`.
+- `DrawMobileTitle` (shared by every sheet title): 16 from the side in the TrueType skins.
+- Screenshot: `screenshots/round10/P-sheet-title-row-night-flat-classic.png`.
