@@ -32,3 +32,10 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 - Also fixes the footer strip in the TrueType skins (no separate box any more).
 - Finding: a window can be a stack of containers with none behind them all (town list: search row, list, footer), so the surface is drawn for the window rect, not the first container's rect.
 - Screenshot: `screenshots/round10/P-one-surface-glass-night-flat.png`.
+
+## Part B: release and phone (10 Dec)
+
+- **Published** `android-33459` (`a55cb9d134`) as a GitHub pre-release: the first since round 4. New project rule (CLAUDE.md): publish an APK with every designer bundle and name it in the handoff.
+- **Phone:** the same build installed; World in landscape checked in Night and Glass (one surface, the tabs, the search row). Screenshot: `screenshots/round10/PHONE-world-night-glass-landscape.png`. The user's skin (Classic) was restored through Settings, and the phone was left on its home screen, as it was found (the new rule: leave the phone as found).
+- **Finding:** console commands typed with `adb input text` now fail on the phone: the soft keyboard capitalises the first letter ("Setting … not found"). Use the Settings screen instead, or type a lowercase command another way.
+- **Finding:** in Glass, the World sheet on a dark map looks nearly the same as Night: the blur + 62 % tint hides most of the map. Left for the designer.
