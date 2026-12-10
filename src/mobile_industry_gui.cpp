@@ -281,6 +281,9 @@ struct MobileIndustryDirectoryWindow : Window {
 	{
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_MIND_SCROLL);
+		ApplyMobileListSpacing(this, WID_MIND_PRODUCES, -1);
+		/* The TrueType skins: the Fund button 12 from the sheet's sides (round 10 design, 3). */
+		if (MobileSkinOneSurface()) this->GetWidget<NWidgetBase>(WID_MIND_FUND)->SetPadding(8, 12, 8, 12);
 		this->FinishInitNested(0);
 		this->BuildList();
 	}
@@ -359,7 +362,10 @@ struct MobileIndustryDirectoryWindow : Window {
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		if (widget != WID_MIND_LIST) return;
+		/* The TrueType skins: text 16 from the sides, `row.line` only between rows (round 10 design, 3). */
+		bool one_surface = MobileSkinOneSurface();
 		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		if (one_surface) tr = r.Shrink(ScaleGUITrad(MOBILE_LIST_INSET), WidgetDimensions::scaled.framerect.top, ScaleGUITrad(MOBILE_LIST_INSET), WidgetDimensions::scaled.framerect.bottom);
 		if (this->industries.empty()) {
 			DrawString(tr, STR_MOBILE_INDUSTRY_NONE, TextColour::Black);
 			return;
@@ -374,8 +380,12 @@ struct MobileIndustryDirectoryWindow : Window {
 			Rect text = DrawSwatch(rr, GetIndustrySpec(i->type)->map_colour);
 			int y = CentreBounds(rr.top, rr.bottom, 2 * line);
 			DrawString(text.left, text.right, y, GetString(STR_INDUSTRY_NAME, i->index), TextColour::Black);
-			DrawString(text.left, text.right, y + line, GetIndustryProductionSummary(i), TextColour::Black);
-			DrawMobileRowLine(r.left, r.right, rr.bottom);
+			DrawString(text.left, text.right, y + line, GetIndustryProductionSummary(i), one_surface ? MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black) : TextColour::Black);
+			if (!one_surface) {
+				DrawMobileRowLine(r.left, r.right, rr.bottom);
+			} else if (std::next(it) != last) {
+				DrawMobileRowLine(rr.left, rr.right, rr.bottom);
+			}
 			tr.top += row;
 		}
 	}

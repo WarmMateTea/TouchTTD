@@ -3863,3 +3863,15 @@ void DrawMobileListFooterLine(const Rect &r)
 	int inset = ScaleGUITrad(MOBILE_LIST_INSET);
 	DrawMobileRowLine(r.left - inset, r.right + inset, r.top);
 }
+
+/**
+ * Where a sheet list's text goes: 16 from the sides in the TrueType skins (round 10 design, 3), the frame and 8 in the
+ * others.
+ * @param r The list widget.
+ * @return The text area.
+ */
+Rect GetMobileListTextRect(const Rect &r)
+{
+	if (MobileSkinOneSurface()) return r.Shrink(ScaleGUITrad(MOBILE_LIST_INSET), WidgetDimensions::scaled.framerect.top, ScaleGUITrad(MOBILE_LIST_INSET), WidgetDimensions::scaled.framerect.bottom);
+	return r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+}

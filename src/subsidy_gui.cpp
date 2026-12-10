@@ -20,6 +20,7 @@
 #include "widgets/subsidy_widget.h"
 
 #include "mobile_gui.h"
+#include "mobile_skin.h"
 #include "zoom_func.h"
 #include "timer/timer_game_economy.h"
 #include "widgets/mobile_widget.h"
@@ -334,7 +335,9 @@ struct MobileSubsidiesWindow : Window {
 	 */
 	static int GetRowHeight(const Row &row)
 	{
-		return ScaleGUITrad(row.subsidy != nullptr ? 48 : 32);
+		if (row.subsidy != nullptr) return ScaleGUITrad(48);
+		/* The TrueType skins: "None" is a list row, 44 (round 10 design, 3); headers stay 32. */
+		return ScaleGUITrad(MobileSkinOneSurface() && row.header == STR_MOBILE_SUBSIDIES_NONE ? MOBILE_LIST_ROW : 32);
 	}
 
 	void UpdateCount()
@@ -387,7 +390,9 @@ struct MobileSubsidiesWindow : Window {
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		if (widget != WID_MWL_LIST) return;
-		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		Rect tr = GetMobileListTextRect(r);
+		bool one_surface = MobileSkinOneSurface();
+		bool after_item = false; ///< The row above was a subsidy or "None": a line goes between them (TrueType skins).
 		int line = GetCharacterHeight(FontSize::Normal);
 		const TimerGameEconomy::YearMonthDay ymd = TimerGameEconomy::ConvertDateToYMD(TimerGameEconomy::date);
 		int y = tr.top - this->vscroll->GetPosition();
@@ -399,8 +404,12 @@ struct MobileSubsidiesWindow : Window {
 			}
 			if (y >= r.bottom) break;
 			Rect rr = tr.WithY(y, y + h - 1);
+			bool header = row.subsidy == nullptr && row.header != STR_MOBILE_SUBSIDIES_NONE;
+			if (one_surface && !header && after_item) DrawMobileRowLine(rr.left, rr.right, rr.top);
+			after_item = !header;
 			if (row.subsidy == nullptr) {
-				DrawString(rr.left, rr.right, CentreBounds(rr.top, rr.bottom, line), row.header, TextColour::Black);
+				/* The TrueType skins: section headers in text.secondary (round 10 design, 3). */
+				DrawString(rr.left, rr.right, CentreBounds(rr.top, rr.bottom, line), row.header, header && one_surface ? MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black) : TextColour::Black);
 			} else {
 				const Subsidy *s = row.subsidy;
 				for (bool to : {false, true}) {
@@ -421,7 +430,7 @@ struct MobileSubsidiesWindow : Window {
 				}
 				DrawString(text.left, text.right, ty + line, when, TextColour::Black);
 			}
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Brown, Shade::Dark));
+			if (!one_surface) GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Brown, Shade::Dark));
 			y += h;
 		}
 	}
@@ -429,7 +438,7 @@ struct MobileSubsidiesWindow : Window {
 	void OnClick(Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		if (widget != WID_MWL_LIST) return;
-		Rect tr = this->GetWidget<NWidgetBase>(WID_MWL_LIST)->GetCurrentRect().Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		Rect tr = GetMobileListTextRect(this->GetWidget<NWidgetBase>(WID_MWL_LIST)->GetCurrentRect());
 		int y = tr.top - this->vscroll->GetPosition();
 		for (const Row &row : GetRows()) {
 			int h = GetRowHeight(row);

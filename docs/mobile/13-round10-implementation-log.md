@@ -91,3 +91,20 @@ Applies to the TrueType skins (`MobileSkinOneSurface()`: Flat, Glass, Night); Cl
 - Glass and Night: the ✕ is round (`IsMobileCapsuleWidget` now also covers `WID_MHUB_CLOSE`). The capsule path in `widget.cpp` draws its ✓ only when the label isn't `STR_MOBILE_CROSS`.
 - `DrawMobileTitle` (shared by every sheet title): 16 from the side in the TrueType skins.
 - Screenshot: `screenshots/round10/P-sheet-title-row-night-flat-classic.png`.
+
+## Part G: Industries, Subsidies and Goals to the list spacing (§3)
+
+- New helper `GetMobileListTextRect(r)` (mobile_gui.cpp): a sheet list's text area. In the TrueType skins it is 16 from the sides; in the other skins it keeps the frame plus 8. Use it in both `DrawWidget` and `OnClick`, so taps keep matching what is drawn.
+- **Industries** (`MobileIndustryDirectoryWindow`):
+  - the filter row gets the search-row padding (`ApplyMobileListSpacing`);
+  - text is 16 in, and the second line is in `text.secondary`;
+  - `row.line` only between rows;
+  - the Fund button is 12 from the sides and 8 above and below.
+  - Its rows stay 48 (two lines).
+- **Subsidies and Goals** (`MobileSubsidiesWindow`, `MobileGoalsWindow`):
+  - section headers ("Offered", "Global goals") in `text.secondary`, still 32 tall;
+  - "None" is a 44 row;
+  - `row.line` only between items, never under a header;
+  - the brown classic separators are drawn only outside the TrueType skins.
+- Story is the game's own story book in the slot ("No story pages yet"), and it already reads right.
+- Screenshot: `screenshots/round10/P-industries-subsidies-night.png`.
