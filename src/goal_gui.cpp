@@ -27,6 +27,7 @@
 #include "widgets/goal_widget.h"
 
 #include "mobile_gui.h"
+#include "mobile_skin.h"
 #include "zoom_func.h"
 #include "widgets/mobile_widget.h"
 
@@ -352,7 +353,9 @@ struct MobileGoalsWindow : Window {
 	 */
 	static int GetRowHeight(const Row &row)
 	{
-		return ScaleGUITrad(row.goal != nullptr ? 48 : 32);
+		if (row.goal != nullptr) return ScaleGUITrad(48);
+		/* The TrueType skins: "None" is a list row, 44 (round 10 design, 3); headers stay 32. */
+		return ScaleGUITrad(MobileSkinOneSurface() && row.header == STR_MOBILE_GOALS_NONE ? MOBILE_LIST_ROW : 32);
 	}
 
 	void UpdateCount()
@@ -398,7 +401,9 @@ struct MobileGoalsWindow : Window {
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		if (widget != WID_MWL_LIST) return;
-		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+		Rect tr = GetMobileListTextRect(r);
+		bool one_surface = MobileSkinOneSurface();
+		bool after_item = false; ///< The row above was a goal or "None": a line goes between them (TrueType skins).
 		int line = GetCharacterHeight(FontSize::Normal);
 		const ExtendedTextColour black{TextColour::Black, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}};
 		int y = tr.top - this->vscroll->GetPosition();
@@ -410,15 +415,19 @@ struct MobileGoalsWindow : Window {
 			}
 			if (y >= r.bottom) break;
 			Rect rr = tr.WithY(y, y + h - 1);
+			bool header = row.goal == nullptr && row.header != STR_MOBILE_GOALS_NONE;
+			if (one_surface && !header && after_item) DrawMobileRowLine(rr.left, rr.right, rr.top);
+			after_item = !header;
 			if (row.goal == nullptr) {
-				DrawString(rr.left, rr.right, CentreBounds(rr.top, rr.bottom, line), row.header, TextColour::Black);
+				/* The TrueType skins: section headers in text.secondary (round 10 design, 3). */
+				DrawString(rr.left, rr.right, CentreBounds(rr.top, rr.bottom, line), row.header, header && one_surface ? MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black) : TextColour::Black);
 			} else {
 				int ty = CentreBounds(rr.top, rr.bottom, 2 * line);
 				DrawString(rr.left, rr.right, ty, row.goal->text.GetDecodedString(), black);
 				std::string progress = row.goal->progress.GetDecodedString();
 				if (!progress.empty()) DrawString(rr.left, rr.right, ty + line, progress, row.goal->completed ? ExtendedTextColour{TextColour::DarkGreen, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}} : black);
 			}
-			GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Brown, Shade::Dark));
+			if (!one_surface) GfxFillRect(r.left, rr.bottom, r.right, rr.bottom, GetColourGradient(Colours::Brown, Shade::Dark));
 			y += h;
 		}
 	}
@@ -426,7 +435,7 @@ struct MobileGoalsWindow : Window {
 	void OnClick(Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		if (widget != WID_MWL_LIST) return;
-		Rect tr = this->GetWidget<NWidgetBase>(WID_MWL_LIST)->GetCurrentRect().Shrink(WidgetDimensions::scaled.framerect);
+		Rect tr = GetMobileListTextRect(this->GetWidget<NWidgetBase>(WID_MWL_LIST)->GetCurrentRect());
 		int y = tr.top - this->vscroll->GetPosition();
 		for (const Row &row : this->GetRows()) {
 			int h = GetRowHeight(row);

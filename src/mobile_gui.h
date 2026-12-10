@@ -27,6 +27,7 @@ static constexpr int MOBILE_LIST_FOOTER = 32;
 bool IsMobileLayout();
 void ApplyMobileListSpacing(Window *w, WidgetID search, WidgetID footer);
 void DrawMobileListFooterLine(const Rect &r);
+Rect GetMobileListTextRect(const Rect &r);
 bool IsMobileMenus();
 bool IsMobileShellWindow(WindowClass cls);
 void ShowMobileVitalWindows();
