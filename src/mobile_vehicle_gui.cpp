@@ -3481,6 +3481,9 @@ struct MobileTrainListWindow : Window {
 		this->vscroll = this->GetScrollbar(WID_MTL_SCROLL);
 		/* In the Vehicles hub the hub's tabs are the title; filtered to a station it has its own. */
 		this->GetWidget<NWidgetStacked>(WID_MTL_SEL_TITLE)->SetDisplayedPlane(station == StationID::Invalid() ? SZSP_HORIZONTAL : 0);
+		ApplyMobileListSpacing(this, WID_MTL_GROUP, -1);
+		/* The TrueType skins: the footer's buttons 12 from the sheet's sides (round 10 design, 3). */
+		if (MobileSkinOneSurface()) this->GetWidget<NWidgetBase>(WID_MTL_MANAGE)->parent->SetPadding(8, 12, 8, 12);
 		this->FinishInitNested(number);
 		this->owner = _local_company;
 		this->BuildList();
@@ -3566,7 +3569,7 @@ struct MobileTrainListWindow : Window {
 
 		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
 		if (this->trains.empty()) {
-			DrawString(tr.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0), STR_MOBILE_TRAIN_LIST_EMPTY, TextColour::Black);
+			DrawString(GetMobileListTextRect(r), STR_MOBILE_TRAIN_LIST_EMPTY, TextColour::Black);
 			return;
 		}
 		/* Round 8 design, 3.1: the vehicle's sprites, the name over its state; profit this year at the end. */
@@ -3574,11 +3577,14 @@ struct MobileTrainListWindow : Window {
 		int row = ScaleGUITrad(LIST_ROW);
 		int line = GetCharacterHeight(FontSize::Normal);
 		int small = GetCharacterHeight(FontSize::Small);
+		/* The TrueType skins: 16 from the sides, `row.line` only between rows (round 10 design, 3). */
+		bool one_surface = MobileSkinOneSurface();
+		if (one_surface) tr = r.Shrink(0, WidgetDimensions::scaled.framerect.top, 0, WidgetDimensions::scaled.framerect.bottom);
 		auto [first, last] = this->vscroll->GetVisibleRangeIterators(this->trains);
 		for (auto it = first; it != last; ++it) {
 			const Vehicle *t = *it;
 			Rect rr = tr.WithHeight(row);
-			Rect content = rr.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+			Rect content = rr.Shrink(ScaleGUITrad(one_surface ? MOBILE_LIST_INSET : MOBILE_TEXT_INSET), 0);
 
 			Money profit = t->GetDisplayProfitThisYear();
 			std::string money = GetString(STR_JUST_CURRENCY_SHORT, profit);
@@ -3597,7 +3603,11 @@ struct MobileTrainListWindow : Window {
 			bool bad;
 			std::string state = GetMobileVehicleStatusLine(t, bad);
 			DrawString(text.left, text.right, y + line, state, bad ? MobileSkinTextColour(MobileSkinText::Negative, TextColour::Red) : ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::NoShade});
-			DrawMobileRowLine(r.left, r.right, rr.bottom);
+			if (!one_surface) {
+				DrawMobileRowLine(r.left, r.right, rr.bottom);
+			} else if (std::next(it) != last) {
+				DrawMobileRowLine(rr.left + ScaleGUITrad(MOBILE_LIST_INSET), rr.right - ScaleGUITrad(MOBILE_LIST_INSET), rr.bottom);
+			}
 			tr.top += row;
 		}
 	}
