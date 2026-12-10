@@ -1597,3 +1597,18 @@ void DrawMobileSegmentTrack(const Rect &r)
 	PixelColour c = ResolveToken({t.text_primary.rgb, 15}, t.panel_bg, passes);
 	FillRoundedRect(r, std::min({ScaleGUITrad(10), r.Width() / 2, r.Height() / 2}), c, passes);
 }
+
+/**
+ * Glass: a row of the Build sheet as a soft fill, white 10 %, radius 12, as Night's cards are (round 10 design, 3).
+ * Glass buttons are tints without an outline, which leave such rows as loose text.
+ * @param r The row.
+ * @return Whether it was drawn (Glass); otherwise draw the row's usual frame.
+ */
+bool MobileSkinDrawSoftRow(const Rect &r)
+{
+	if (!IsMobileSkinned() || GetMobileSkin().id != MobileSkinId::Glass) return false;
+	int passes;
+	PixelColour c = ResolveToken({0xFFFFFF, 26}, GetMobileSkin().colours.panel_bg, passes);
+	FillRoundedRect(r, std::min({ScaleGUITrad(12), r.Width() / 2, r.Height() / 2}), c, passes);
+	return true;
+}

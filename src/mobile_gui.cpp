@@ -1687,7 +1687,7 @@ struct MobileBuildSheetWindow : Window {
 	{
 		/* The last used entry is in the selection colour; Classic has no such token: a dark fill, white text. */
 		bool classic_select = e.highlight && !IsMobileSkinned();
-		{
+		if (e.highlight || !MobileSkinDrawSoftRow(r)) {
 			AutoRestoreBackup select(_mobile_skin_lowered_select, true);
 			DrawFrameRect(r, Colours::Grey, e.highlight ? FrameFlags{FrameFlag::Lowered} : FrameFlags{});
 		}

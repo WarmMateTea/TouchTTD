@@ -163,6 +163,7 @@ void DrawMobileSoftCircle(const Rect &r);
 void DrawMobileQueueChip(const Rect &r);
 bool MobileSkinOneSurface();
 void DrawMobileSegmentTrack(const Rect &r);
+bool MobileSkinDrawSoftRow(const Rect &r);
 void DrawMobileQueueBadge(int cx, int cy, int number);
 void MobileSkinPrintTokens();
 void MobileSkinRestorePalette();
