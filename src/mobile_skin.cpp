@@ -1242,8 +1242,8 @@ PixelColour MobileSkinSelectTextColour(PixelColour classic)
 void MobileSkinBeginWindowPaint(const Window *w)
 {
 	_mobile_skin_darkened.clear();
-	_paint_window = {0, 0, w->width - 1, w->height - 1};
-	_paint_surface_drawn = false;
+	if (w != nullptr) _paint_window = {0, 0, w->width - 1, w->height - 1};
+	_paint_surface_drawn = w == nullptr; // A window that drew its own surface (the pill) gets no second one.
 }
 
 /** @return Whether the skin's panels are translucent over the map (Glass): the map is drawn under every window. */
@@ -1537,4 +1537,28 @@ void DrawMobileQueueBadge(int cx, int cy, int number)
 	int line = GetCharacterHeight(FontSize::Normal);
 	AutoRestoreBackup viewport(_mobile_skin_viewport, false);
 	DrawString(cx - radius, cx + radius, cy - line / 2, GetString(STR_JUST_INT, number), TextColour::White, AlignmentH::Centre);
+}
+
+/**
+ * The pill of Glass and Night (round 10 design, 2): one capsule in the panel surface (blurred in Glass), with the top
+ * highlight.
+ * @param r The capsule, in window coordinates.
+ */
+void DrawMobileCapsuleSurface(const Rect &r)
+{
+	AutoRestoreBackup capsule(_mobile_skin_capsule, true);
+	MobileSkinBeginWindowPaint(nullptr);
+	DrawWindowSurface(r, MobileSkinSurface::Panel);
+}
+
+/**
+ * A round soft button (white 10 % in Glass, button.bg in Night), drawn behind a button whose own frame is ghosted.
+ * @param r The button.
+ */
+void DrawMobileSoftCircle(const Rect &r)
+{
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	int passes;
+	PixelColour c = ResolveToken(t.button_bg, t.panel_bg, passes);
+	FillRoundedRect(r, std::min(r.Width(), r.Height()) / 2, c, passes);
 }

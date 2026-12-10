@@ -15,6 +15,9 @@ enum MobileStatusWidgets : WidgetID {
 	WID_MS_PAUSE, ///< Pause toggle.
 	WID_MS_FFWD,  ///< Fast forward toggle.
 	WID_MS_INFO,  ///< Date and company money; opens the finances.
+	WID_MS_PAD_LEFT, ///< Glass and Night: the capsule's padding before pause.
+	WID_MS_PAD_TOP, ///< Glass and Night: the capsule's padding above the buttons.
+	WID_MS_PAD_BOTTOM, ///< Glass and Night: the capsule's padding below the buttons.
 };
 
 /** Widgets of the #MobileDockWindow class. */

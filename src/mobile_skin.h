@@ -157,6 +157,8 @@ void DrawMobileRowLine(int left, int right, int y);
 std::string_view MobileMonoIcon(SpriteID sprite);
 bool MobileSkinFloatingShell();
 bool MobileSkinDrawHandleKnob(int cx, int cy);
+void DrawMobileCapsuleSurface(const Rect &r);
+void DrawMobileSoftCircle(const Rect &r);
 void DrawMobileQueueBadge(int cx, int cy, int number);
 void MobileSkinPrintTokens();
 void MobileSkinRestorePalette();

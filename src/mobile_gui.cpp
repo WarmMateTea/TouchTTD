@@ -705,7 +705,17 @@ struct MobileStatusWindow : Window {
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
 	{
+		bool capsule = MobileSkinFloatingShell();
+		switch (widget) {
+			case WID_MS_PAD_LEFT: size = {capsule ? static_cast<uint>(ScaleGUITrad(4)) : 0u, 0}; return;
+			case WID_MS_PAD_TOP: case WID_MS_PAD_BOTTOM: size = {0, capsule ? static_cast<uint>(ScaleGUITrad(4)) : 0u}; return;
+			case WID_MS_PAUSE: case WID_MS_FFWD:
+				if (capsule) size = {static_cast<uint>(ScaleGUITrad(32)), static_cast<uint>(ScaleGUITrad(32))};
+				return;
+			default: break;
+		}
 		if (widget != WID_MS_INFO) return;
+		if (capsule) size.height = ScaleGUITrad(32);
 
 		Dimension date = GetStringBoundingBox(GetString(STR_JUST_DATE_LONG, GetParamMaxValue(TimerGameCalendar::DateAtStartOfYear(CalendarTime::MAX_YEAR).base())));
 		Dimension money = GetStringBoundingBox(GetString(STR_JUST_CURRENCY_LONG, GetParamMaxDigits(10)));
@@ -755,8 +765,19 @@ struct MobileStatusWindow : Window {
 
 	void OnPaint() override
 	{
-		/* Glass and Night: round pause and fast-forward, the date and money in a capsule (round 8 design, 4.1). */
-		AutoRestoreBackup capsule(_mobile_skin_capsule, MobileSkinFloatingShell());
+		if (!MobileSkinFloatingShell()) {
+			this->DrawWidgets();
+			return;
+		}
+		/* Glass and Night: ONE capsule; inside it pause is a round soft button (select while paused), fast-forward
+		 * round without fill (select while on), the date and money plain (round 10 design, 2). */
+		DrawMobileCapsuleSurface({0, 0, this->width - 1, this->height - 1});
+		if (!this->IsWidgetLowered(WID_MS_PAUSE)) {
+			const NWidgetBase *pause = this->GetWidget<NWidgetBase>(WID_MS_PAUSE);
+			DrawMobileSoftCircle(pause->GetCurrentRect());
+		}
+		AutoRestoreBackup capsule(_mobile_skin_capsule, true);
+		AutoRestoreBackup ghost(_mobile_skin_ghost_buttons, true);
 		this->DrawWidgets();
 	}
 
@@ -783,10 +804,17 @@ struct MobileStatusWindow : Window {
 };
 
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_status_widgets = {
-	NWidget(NWID_HORIZONTAL),
-		NWidget(WWT_IMGBTN, Colours::Grey, WID_MS_PAUSE), SetMinimalSize(40, 40), SetSpriteTip(SPR_IMG_PAUSE, STR_TOOLBAR_TOOLTIP_PAUSE_GAME),
-		NWidget(WWT_IMGBTN, Colours::Grey, WID_MS_FFWD), SetMinimalSize(40, 40), SetSpriteTip(SPR_IMG_FASTFORWARD, STR_TOOLBAR_TOOLTIP_FORWARD),
-		NWidget(WWT_PUSHBTN, Colours::Grey, WID_MS_INFO), SetMinimalSize(108, 40), SetToolTip(STR_MOBILE_STATUS_INFO_TOOLTIP),
+	/* Glass and Night: one capsule 40 tall, pause and fast-forward round 32 inside it (round 10 design, 2); the pads
+	 * are empty in the other skins. */
+	NWidget(NWID_VERTICAL),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_MS_PAD_TOP), SetFill(1, 0),
+		NWidget(NWID_HORIZONTAL),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MS_PAD_LEFT), SetFill(0, 1),
+			NWidget(WWT_IMGBTN, Colours::Grey, WID_MS_PAUSE), SetMinimalSize(40, 40), SetSpriteTip(SPR_IMG_PAUSE, STR_TOOLBAR_TOOLTIP_PAUSE_GAME),
+			NWidget(WWT_IMGBTN, Colours::Grey, WID_MS_FFWD), SetMinimalSize(40, 40), SetSpriteTip(SPR_IMG_FASTFORWARD, STR_TOOLBAR_TOOLTIP_FORWARD),
+			NWidget(WWT_PUSHBTN, Colours::Grey, WID_MS_INFO), SetMinimalSize(108, 40), SetToolTip(STR_MOBILE_STATUS_INFO_TOOLTIP),
+		EndContainer(),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_MS_PAD_BOTTOM), SetFill(1, 0),
 	EndContainer(),
 };
 
