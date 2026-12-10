@@ -119,3 +119,14 @@ Applies to the TrueType skins (`MobileSkinOneSurface()`: Flat, Glass, Night); Cl
 - Rows stay 48, as they hold the vehicle strip and two lines.
 - Tested with the `b11test.sav` headless save (one train): `START=menu tools/mobile/run_headless.sh 1222 2714 300 true -g /tmp/ttd-headless/save/b11test.sav`.
 - Screenshot: `screenshots/round10/P-vehicle-list-night.png`.
+
+## Part I: Finances (§3)
+
+- `MobileFinancesWindow` (TrueType skins):
+  - the year header is 16 from the sides (the padding is set on its row in the constructor);
+  - the table and the loan lines use `GetMobileListTextRect` (16 in);
+  - group lines and the Profit line run from the text's left to its right, not across the whole sheet;
+  - Borrow and Repay are 12 from the sides and 8 above and below.
+- Already right from round 8: the header in `text.secondary` with no band, Profit with a `row.total.line` above it, and the loan as plain text.
+- Bold Profit waits for item 9 (bold as its own font size).
+- Screenshot: `screenshots/round10/P-finances-night.png`.
