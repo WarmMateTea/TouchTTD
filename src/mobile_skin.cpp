@@ -133,6 +133,7 @@ void MobileSkinTextAt(int left, int right, int top)
 }
 
 bool _mobile_skin_ghost_buttons = false;
+int _mobile_skin_radius = 0;
 bool _mobile_skin_lowered_select = false;
 bool _mobile_skin_capsule = false;
 bool _mobile_skin_container = false;
@@ -861,6 +862,7 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	int radius = std::min({ScaleGUITrad(panel ? skin.radius : skin.button_radius), r.Width() / 2, r.Height() / 2});
 	/* Capsules and round buttons: Build, the minimap button, the pill (round 8 design, 4.1). */
 	if (_mobile_skin_capsule) radius = std::min(r.Width(), r.Height()) / 2;
+	if (_mobile_skin_radius > 0) radius = std::min({ScaleGUITrad(_mobile_skin_radius), r.Width() / 2, r.Height() / 2});
 	bool frosted = false; ///< The panel's map is blurred and tinted already: no fill.
 	/* A translucent panel inside one already darkened in this window (a title panel in a sheet): darken only once. */
 	if (bg_passes != 0 && _cur_dpi != nullptr) {
@@ -1573,4 +1575,25 @@ void DrawMobileQueueChip(const Rect &r)
 	int passes;
 	PixelColour c = ResolveToken({t.select_bg.rgb, 89}, t.panel_bg, passes);
 	FillRoundedRect(r, r.Height() / 2, c, passes);
+}
+
+/** @return Whether the skin draws each window as one surface (the TrueType skins: Flat, Glass, Night; round 10 design, 1). */
+bool MobileSkinOneSurface()
+{
+	if (!IsMobileSkinned()) return false;
+	const MobileSkinDesc &skin = GetMobileSkin();
+	return skin.frame == MobileFrameStyle::FlatBorder && skin.radius > 0;
+}
+
+/**
+ * The track of a segmented control (round 10 design, 3): white 6 %, radius 10. Light skins (Flat) take their text
+ * colour at 6 % instead, or the track would not show.
+ * @param r The track.
+ */
+void DrawMobileSegmentTrack(const Rect &r)
+{
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	int passes;
+	PixelColour c = ResolveToken({t.text_primary.rgb, 15}, t.panel_bg, passes);
+	FillRoundedRect(r, std::min({ScaleGUITrad(10), r.Width() / 2, r.Height() / 2}), c, passes);
 }

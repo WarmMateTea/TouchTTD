@@ -624,6 +624,13 @@ static Rect GetSheetSlot()
 	if (const Window *content = GetSheetContent(); content != nullptr && IsMobileVehicleCard(content)) {
 		height = std::min(full_height, static_cast<int>(content->nested_root->smallest_y));
 	}
+	/* The TrueType skins: a list's rows come in steps; the sheet ends at its footer rather than with a filler below it
+	 * (round 10 design, 3: nothing below the footer). */
+	if (const Window *content = GetSheetContent(); content != nullptr && MobileSkinOneSurface() && content->resize.step_height > 1) {
+		const Window *tabs = FindWindowById(WindowClass::MobileHubTabs, 0);
+		int extra = height - (tabs != nullptr ? tabs->height : 0) - static_cast<int>(content->nested_root->smallest_y);
+		if (extra > 0) height -= extra % static_cast<int>(content->resize.step_height);
+	}
 	/* A floating shell's sheet sits 6 from the sides and above the bar (round 8 design, 4.4). */
 	int gap = MobileSkinShellGap();
 	return {safe.left + gap, bottom - height - gap, safe.right - gap, bottom - 1 - gap};
@@ -919,6 +926,26 @@ struct MobileHubTabsWindow : Window {
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
 	{
 		if (widget == WID_MHUB_CAPTION && this->portrait) size.height += GetGrabberStrip();
+		if (widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST && MobileSkinOneSurface()) {
+			/* Segments 32 tall, of equal width when the widest fits that many times in the sheet. */
+			size.height = ScaleGUITrad(32);
+			const HubInfo &info = _hubs[to_underlying(this->hub)];
+			uint widest = 0;
+			for (size_t i = 0; i < info.tabs.size(); ++i) {
+				WidgetID tab = WID_MHUB_TAB_FIRST + static_cast<WidgetID>(i);
+				widest = std::max(widest, GetStringBoundingBox(this->GetWidgetString(tab, this->GetWidget<NWidgetCore>(tab)->GetString())).width + padding.width);
+			}
+			widest = std::max<uint>(widest, ScaleGUITrad(56));
+			int room = GetSheetSlot().Width() - ScaleGUITrad(2 * 12 + 2 * 3);
+			bool fits = static_cast<int>(widest * info.tabs.size()) <= room;
+			if (fits) size.width = widest;
+			/* The segmented control, 12 from the sides, its track padded 3; when the tabs don't fit (the landscape
+			 * slot) they take the whole width instead. Set here, as the containers are sized after their tabs. */
+			if (widget == WID_MHUB_TAB_FIRST) {
+				this->GetWidget<NWidgetBase>(WID_MHUB_TAB_TRACK)->SetPadding(0, fits ? 12 : 0, 0, fits ? 12 : 0);
+				this->GetWidget<NWidgetBase>(WID_MHUB_TAB_ROW)->SetPadding(fits ? 3 : 0, fits ? 3 : 0, fits ? 3 : 0, fits ? 3 : 0);
+			}
+		}
 	}
 
 	void Close(int data = 0) override
@@ -936,6 +963,11 @@ struct MobileHubTabsWindow : Window {
 			return;
 		}
 		switch (widget) {
+			case WID_MHUB_TAB_TRACK:
+				/* The segmented control's track: white 6 %, radius 10 (round 10 design, 3). */
+				if (MobileSkinOneSurface() && this->GetWidget<NWidgetBase>(WID_MHUB_TAB_ROW)->padding.top > 0) DrawMobileSegmentTrack(r);
+				break;
+
 			case WID_MHUB_CAPTION: {
 				Rect title = r;
 				if (this->portrait) {
@@ -1066,13 +1098,15 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_hub_tabs_widg
 			EndContainer(),
 			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MHUB_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_MOBILE_HUB_CLOSE_TOOLTIP),
 		EndContainer(),
-		NWidget(NWID_HORIZONTAL),
-			NWidget(WWT_TEXTBTN, Colours::Grey, WID_MHUB_TAB_FIRST + 0), SetMinimalSize(56, 40), SetFill(1, 0), SetResize(1, 0),
-			NWidget(WWT_TEXTBTN, Colours::Grey, WID_MHUB_TAB_FIRST + 1), SetMinimalSize(56, 40), SetFill(1, 0), SetResize(1, 0),
-			NWidget(WWT_TEXTBTN, Colours::Grey, WID_MHUB_TAB_FIRST + 2), SetMinimalSize(56, 40), SetFill(1, 0), SetResize(1, 0),
-			NWidget(WWT_TEXTBTN, Colours::Grey, WID_MHUB_TAB_FIRST + 3), SetMinimalSize(56, 40), SetFill(1, 0), SetResize(1, 0),
-			NWidget(NWID_SELECTION, Colours::Invalid, WID_MHUB_SEL_TAB5),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_MHUB_TAB_FIRST + 4), SetMinimalSize(56, 40), SetFill(1, 0), SetResize(1, 0),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MHUB_TAB_TRACK), SetFill(1, 0), SetResize(1, 0),
+			NWidget(NWID_HORIZONTAL, {}, WID_MHUB_TAB_ROW),
+				NWidget(WWT_TEXTBTN, Colours::Grey, WID_MHUB_TAB_FIRST + 0), SetMinimalSize(56, 40), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_TEXTBTN, Colours::Grey, WID_MHUB_TAB_FIRST + 1), SetMinimalSize(56, 40), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_TEXTBTN, Colours::Grey, WID_MHUB_TAB_FIRST + 2), SetMinimalSize(56, 40), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_TEXTBTN, Colours::Grey, WID_MHUB_TAB_FIRST + 3), SetMinimalSize(56, 40), SetFill(1, 0), SetResize(1, 0),
+				NWidget(NWID_SELECTION, Colours::Invalid, WID_MHUB_SEL_TAB5),
+					NWidget(WWT_TEXTBTN, Colours::Grey, WID_MHUB_TAB_FIRST + 4), SetMinimalSize(56, 40), SetFill(1, 0), SetResize(1, 0),
+				EndContainer(),
 			EndContainer(),
 		EndContainer(),
 	EndContainer(),
@@ -1901,9 +1935,22 @@ bool IsMobileCapsuleWidget(const Window *w, WidgetID widget)
 
 bool IsMobileGhostWidget(const Window *w, WidgetID widget)
 {
+	if (IsMobileSegmentWidget(w, widget)) return true;
 	if (w == nullptr || !MobileSkinFloatingShell()) return false;
 	if (w->window_class == WindowClass::MobileHubTabs) return widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST;
 	return GetMobileToolLabel(w, widget) != STR_NULL;
+}
+
+/**
+ * Whether a widget is a segment of a segmented control (the hub tabs in the TrueType skins; round 10 design, 3).
+ * @param w The window.
+ * @param widget The widget.
+ * @return \c true for such a segment.
+ */
+bool IsMobileSegmentWidget(const Window *w, WidgetID widget)
+{
+	if (w == nullptr || !MobileSkinOneSurface()) return false;
+	return w->window_class == WindowClass::MobileHubTabs && widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST;
 }
 
 /* --- Type chip of the construction toolbars --- */
@@ -3776,4 +3823,32 @@ void ApplyMobileLayoutSetting()
 	ShowVitalWindows();
 	RelocateAllWindows(_screen.width, _screen.height);
 	MarkWholeScreenDirty();
+}
+
+/**
+ * The spacing of a list sheet in the TrueType skins (round 10 design, 3): the search row 10 below the tabs and 12 from
+ * the sides, the footer text 16 from the sides. Call before FinishInitNested().
+ * @param w The list window.
+ * @param search A widget in the search row (its row gets the padding), or -1.
+ * @param footer The footer text, or -1.
+ */
+void ApplyMobileListSpacing(Window *w, WidgetID search, WidgetID footer)
+{
+	if (!MobileSkinOneSurface()) return;
+	if (search >= 0) {
+		NWidgetBase *row = w->GetWidget<NWidgetBase>(search)->parent;
+		if (row != nullptr) row->SetPadding(10, 12, 10, 12);
+	}
+	if (footer >= 0) w->GetWidget<NWidgetBase>(footer)->SetPadding(0, MOBILE_LIST_INSET, 0, MOBILE_LIST_INSET);
+}
+
+/**
+ * The line above a list sheet's footer in the TrueType skins: `row.line` across the sheet (round 10 design, 3).
+ * @param r The footer text widget (padded 16 from the sides).
+ */
+void DrawMobileListFooterLine(const Rect &r)
+{
+	if (!MobileSkinOneSurface()) return;
+	int inset = ScaleGUITrad(MOBILE_LIST_INSET);
+	DrawMobileRowLine(r.left - inset, r.right + inset, r.top);
 }

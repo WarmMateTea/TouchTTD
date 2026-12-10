@@ -12,8 +12,8 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | # | Item | State |
 |---|---|---|
 | 1 | One surface per window, footer strip in TrueType skins (§1) | Built (part A): one surface; controls keep shapes. Tab track, padding 12 not yet |
-| 2 | The pill as one capsule, minimap and tree buttons, dock without border (§2) | Pill built (part C); queue chip in the pill, button sizes 40 not yet |
-| 3 | World and list sheets, Finances, Glass Build sheet rows (§3) | Not started |
+| 2 | The pill as one capsule, minimap and tree buttons, dock without border (§2) | Built (parts C, D): pill, queue chip, buttons 6 from the edge; dock check on the phone left |
+| 3 | World and list sheets, Finances, Glass Build sheet rows (§3) | Part E: segmented tabs, town list, sheet fits its rows. Other lists, title row, Finances, Build rows to do |
 | 4 | Toolbar and More (§4) | Not started |
 | 5 | Dropdowns anchored at their row (§6) | Not started |
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision, above); the "Mobile layout:" prefix only |
@@ -57,3 +57,30 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 - Tested headless (Glass, portrait): pause, lay track, Queue → chip appears; tap it → queue sheet; remove the item → the pill shrinks back. Screenshot: `screenshots/round10/P-pill-queue-chip-glass.png`.
 - **Tip:** `Rect` has no `IsEmpty()`; for "maybe a rectangle" use `std::optional<Rect>`. `DrawWidget` is `const`, so a rect remembered there for clicks must be `mutable`.
 - Still open in §2: the dock check on the phone.
+
+## Part E: World sheet, segmented tabs and the town list (§3, first pass)
+
+Applies to the TrueType skins (`MobileSkinOneSurface()`: Flat, Glass, Night); Classic and Classic dark are unchanged.
+
+- **Segmented tabs:**
+  - The hub tabs row is wrapped in a panel `WID_MHUB_TAB_TRACK` with an inner row `WID_MHUB_TAB_ROW`. Both are new IDs at the end of the `WID_MHUB_` enum.
+  - `MobileHubTabsWindow::UpdateWidgetSize`: segments are 32 tall and of equal width when the widest fits that many times in the sheet. When they fit, the track gets 12 padding at the sides and the row 3. In the landscape slot they don't fit, so the tabs take the whole width, without a track; the scrolling strip is in the backlog.
+  - `DrawMobileSegmentTrack` draws the track: white 6 %, radius 10. It uses `text.primary` at 6 % rather than white, so Flat (a light skin) shows it too.
+  - Unselected segments are ghosts (`IsMobileSegmentWidget` → `IsMobileGhostWidget`). The selected one is select at radius 7, through a new `_mobile_skin_radius` override that `widget.cpp` sets around the frame of a text button.
+- **Town list:**
+  - Rows are 44 (`MOBILE_LIST_ROW`), text 16 from the sides (`MOBILE_LIST_INSET`), with `row.line` between rows. The selected row uses `DrawMobileRowHighlight`.
+  - The search row is 10 below the tabs and 12 from the sides (`ApplyMobileListSpacing`, which pads the parent of the search field).
+  - The footer is a 32 px text row (`MOBILE_LIST_FOOTER`) in `text.secondary`, with `row.line` above (`DrawMobileListFooterLine`).
+  - The mobile footer is now a `WWT_EMPTY` that fills its panel and draws its text at its bottom (`DrawWidget`).
+  - The mobile list's minimum is 3 rows (was 5), so it fits under the tabs of a half sheet.
+- **The sheet ends at the footer:**
+  - `GetSheetSlot` (TrueType skins) shortens the slot by what the content's row steps leave over, so there is no filler strip below the footer.
+  - The sheet's bottom stays anchored, so the shortening moves its top down.
+- **Findings:**
+  - A `WWT_PANEL` with a child takes its resize step from the child. A vertical container takes the *smallest* non-zero step of its children. A 1 px-resizing spacer inside the footer panel therefore made the whole window's step 1, which collapsed every row onto one line (`step_height` is the row height). Don't put a resizing spacer inside a list window.
+  - The strip below a list sheet's content is `MobileSheetFillerWindow`, not part of the list window: the content is sized in whole rows and the filler covers the rest of the slot.
+  - A list whose minimum height is taller than the half sheet leaves its window hanging past the slot. `DrawWindowSurface` then rounds all four corners, because the window isn't inside the slot, and a seam shows under the tabs.
+  - `Debug()` output doesn't reach `openttd.log` in the headless runs. To see a widget's rectangle, fill it with `PC_RED` temporarily.
+- **Tip:** a container's padding can be set from the window's `UpdateWidgetSize` of its first child: containers read their children's padding only after the children are sized.
+- Screenshots: `screenshots/round10/P-world-segmented-night-glass.png`, `P-world-segmented-flat.png`.
+- **Still to do in §3:** industries, subsidies, story, goals and vehicle lists to the same spacing; the title row (36, a round 36 ✕ inside); Finances; Glass Build sheet rows.

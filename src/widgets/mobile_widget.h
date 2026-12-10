@@ -92,6 +92,8 @@ enum MobileHubTabsWidgets : WidgetID {
 	WID_MHUB_SEL_TAB5,   ///< Selection hiding the fifth tab for hubs with four tabs.
 	WID_MHUB_TAB_FIRST,  ///< First tab button; the other tabs follow.
 	WID_MHUB_TAB_LAST = WID_MHUB_TAB_FIRST + 4, ///< Last possible tab button.
+	WID_MHUB_TAB_TRACK, ///< Track of the segmented tabs (the TrueType skins).
+	WID_MHUB_TAB_ROW,   ///< Row of the tabs inside the track.
 };
 
 /** Widgets of the #MobileNewsWindow class. */

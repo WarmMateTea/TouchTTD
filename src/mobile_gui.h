@@ -19,7 +19,14 @@
 /** Left and right inset of titles and list rows in sheets, in GUI pixels at 1x (round 3 design, section 9.1). */
 static constexpr int MOBILE_TEXT_INSET = 8;
 
+/** List sheets in the TrueType skins (round 10 design, 3): row height, text inset and footer height, GUI pixels at 1x. */
+static constexpr int MOBILE_LIST_ROW = 44;
+static constexpr int MOBILE_LIST_INSET = 16;
+static constexpr int MOBILE_LIST_FOOTER = 32;
+
 bool IsMobileLayout();
+void ApplyMobileListSpacing(Window *w, WidgetID search, WidgetID footer);
+void DrawMobileListFooterLine(const Rect &r);
 bool IsMobileMenus();
 bool IsMobileShellWindow(WindowClass cls);
 void ShowMobileVitalWindows();
@@ -56,6 +63,7 @@ void NoteMobileRecentTool(const Window *toolbar, WidgetID tool);
 StringID GetMobileToolLabel(const Window *w, WidgetID widget);
 void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size);
 bool IsMobileGhostWidget(const Window *w, WidgetID widget);
+bool IsMobileSegmentWidget(const Window *w, WidgetID widget);
 void UpdateMobileBridgeChips();
 bool GetMobileSheetRect(Rect &r);
 bool IsMobileCapsuleWidget(const Window *w, WidgetID widget);

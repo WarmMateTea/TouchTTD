@@ -1222,9 +1222,10 @@ static constexpr std::initializer_list<NWidgetPart> _nested_town_directory_mobil
 						SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_TD_SCROLLBAR), EndContainer(),
 		NWidget(NWID_VSCROLLBAR, Colours::Brown, WID_TD_SCROLLBAR),
 	EndContainer(),
-	/* The footer takes the pixels the list's rows leave over, so no strip shows below it (round 9 design, 3.6). */
+	/* The footer takes the pixels the list's rows leave over, so no strip shows below it (round 9 design, 3.6); its text
+	 * stays at the bottom, the spare pixels go above it (round 10 design, 3). Drawn in DrawWidget(). */
 	NWidget(WWT_PANEL, Colours::Brown), SetResize(0, 1),
-		NWidget(WWT_TEXT, Colours::Invalid, WID_TD_WORLD_POPULATION), SetMinimalSize(0, 24), SetPadding(0, 4, 0, 4), SetFill(1, 0), SetResize(1, 0),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_TD_WORLD_POPULATION), SetMinimalSize(0, 24), SetPadding(0, 4, 0, 4), SetFill(1, 1), SetResize(1, 0),
 	EndContainer(),
 };
 
@@ -1340,6 +1341,7 @@ public:
 		this->towns.ForceRebuild();
 		this->BuildSortTownList();
 
+		if (mobile) ApplyMobileListSpacing(this, WID_TD_FILTER, WID_TD_WORLD_POPULATION);
 		this->FinishInitNested(0);
 
 		this->querystrings[WID_TD_FILTER] = &this->townname_editbox;
@@ -1404,14 +1406,25 @@ public:
 
 		bool rtl = _current_text_dir == TD_RTL;
 		int text_height = GetCharacterHeight(FontSize::Normal);
+		/* The TrueType skins: text 16 from the list's sides, `row.line` between rows (round 10 design, 3). */
+		bool one_surface = MobileSkinOneSurface();
+		if (one_surface) tr = r.Shrink(0, WidgetDimensions::scaled.framerect.top, 0, WidgetDimensions::scaled.framerect.bottom);
+		int inset = ScaleGUITrad(one_surface ? MOBILE_LIST_INSET : MOBILE_TEXT_INSET);
 		auto [first, last] = this->vscroll->GetVisibleRangeIterators(this->towns);
 		for (auto it = first; it != last; ++it) {
 			const Town *t = *it;
 			Rect row = tr.WithHeight(this->resize.step_height);
-			if (t->index == this->selected) GfxFillRect(row, GetColourGradient(Colours::Brown, Shade::Lighter));
+			if (t->index == this->selected) {
+				if (one_surface) {
+					DrawMobileRowHighlight(row);
+				} else {
+					GfxFillRect(row, GetColourGradient(Colours::Brown, Shade::Lighter));
+				}
+			}
+			if (one_surface && it != first) DrawMobileRowLine(row.left + inset, row.right - inset, row.top);
 
 			/* No info button: the whole row opens the town, a long press shows it on the map (round 9 design, 3.2). */
-			Rect text = row.Indent(ScaleGUITrad(MOBILE_TEXT_INSET), rtl).Indent(ScaleGUITrad(MOBILE_TEXT_INSET), !rtl);
+			Rect text = row.Indent(inset, rtl).Indent(inset, !rtl);
 			int y = CentreBounds(row.top, row.bottom, text_height);
 			std::string population = GetString(STR_JUST_COMMA, t->cache.population);
 			int population_width = GetStringBoundingBox(population).width;
@@ -1434,6 +1447,16 @@ public:
 			case WID_TD_SORT_CRITERIA:
 				if (this->mobile) DrawMobileIconCentred("settings", r, ScaleGUITrad(18), IsMobileSkinned() ? MobileSkinTextPixelColour(MobileSkinText::Button) : PC_BLACK);
 				break;
+
+			case WID_TD_WORLD_POPULATION: {
+				if (!this->mobile) break;
+				/* A text row at the bottom: 32 tall with a line above in the TrueType skins (round 10 design, 3). */
+				int height = ScaleGUITrad(MobileSkinOneSurface() ? MOBILE_LIST_FOOTER : 24);
+				Rect row = r.WithHeight(height, true);
+				DrawMobileListFooterLine(row);
+				DrawString(row.left, row.right, CentreBounds(row.top, row.bottom + 1, GetCharacterHeight(FontSize::Normal)), this->GetWidgetString(widget, STR_NULL), MobileSkinOneSurface() ? MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black) : TextColour::Black);
+				break;
+			}
 
 			case WID_TD_LIST: {
 				if (this->mobile) {
@@ -1507,9 +1530,10 @@ public:
 				Dimension icon_size = GetSpriteSize(SPR_TOWN_RATING_GOOD);
 				d.width += icon_size.width + 2;
 				d.height = std::max(d.height, icon_size.height);
-				if (this->mobile) d.height = std::max<uint>(d.height, ScaleGUITrad(MOBILE_ROW_HEIGHT));
+				if (this->mobile) d.height = std::max<uint>(d.height, ScaleGUITrad(MobileSkinOneSurface() ? MOBILE_LIST_ROW : MOBILE_ROW_HEIGHT));
 				fill.height = resize.height = d.height;
-				d.height *= 5;
+				/* Mobile layout: at least 3 rows, so the list fits under the tabs of a half sheet. */
+				d.height *= this->mobile ? 3 : 5;
 				d.width += padding.width;
 				d.height += padding.height;
 				size = maxdim(size, d);
@@ -1520,6 +1544,8 @@ public:
 				d.width += padding.width;
 				d.height += padding.height;
 				size = maxdim(size, d);
+				/* The TrueType skins: a text row 32 tall (round 10 design, 3). */
+				if (this->mobile && MobileSkinOneSurface()) size.height = std::max<uint>(size.height, ScaleGUITrad(MOBILE_LIST_FOOTER));
 				break;
 			}
 		}
