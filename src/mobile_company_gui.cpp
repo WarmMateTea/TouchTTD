@@ -96,6 +96,11 @@ struct MobileFinancesWindow : Window {
 		this->vscroll = this->GetScrollbar(WID_MFIN_SCROLL);
 		this->window_number = company;
 		this->UpdateCompare(false);
+		/* The TrueType skins: the header and the table 16 from the sides, Borrow and Repay 12 (round 10 design, 3). */
+		if (MobileSkinOneSurface()) {
+			this->GetWidget<NWidgetBase>(WID_MFIN_YEAR)->parent->SetPadding(4, MOBILE_LIST_INSET, 4, MOBILE_LIST_INSET);
+			this->GetWidget<NWidgetBase>(WID_MFIN_BORROW)->parent->SetPadding(8, 12, 8, 12);
+		}
 		this->FinishInitNested(company);
 		this->owner = company;
 		this->UpdateRows();
@@ -255,7 +260,7 @@ struct MobileFinancesWindow : Window {
 
 		switch (widget) {
 			case WID_MFIN_TABLE: {
-				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+				Rect tr = GetMobileListTextRect(r);
 				/* Two value columns at the right, each as wide as the year labels above them. */
 				int col = ScaleGUITrad(VALUE_COLUMN);
 				/* One value column in the company's first year (no earlier year to compare with). */
@@ -276,7 +281,7 @@ struct MobileFinancesWindow : Window {
 					int ty = CentreBounds(y, y + h, line);
 					if (row.item == -2) {
 						/* Profit: shaded, with the totals. */
-						DrawMobileTotalRow({r.left, y, r.right, y + h - 1});
+						DrawMobileTotalRow(MobileSkinOneSurface() ? Rect{tr.left, y, tr.right, y + h - 1} : Rect{r.left, y, r.right, y + h - 1});
 						Money now = 0;
 						Money then = 0;
 						for (int g = 0; g < static_cast<int>(std::size(_finances_groups)); g++) {
@@ -303,7 +308,11 @@ struct MobileFinancesWindow : Window {
 						DrawString(name.left, name.right, ty, group.name, TextColour::Black);
 						DrawValue(first.left, first.right, ty, this->GetGroupValue(0, row.group), false);
 						if (compare) DrawValue(second.left, second.right, ty, this->GetGroupValue(this->compare, row.group), false);
-						DrawMobileRowLine(r.left, r.right, y + h - 1);
+						if (MobileSkinOneSurface()) {
+							DrawMobileRowLine(tr.left, tr.right, y + h - 1);
+						} else {
+							DrawMobileRowLine(r.left, r.right, y + h - 1);
+						}
 					} else {
 						ExpensesType type = *(_finances_groups[row.group].items.begin() + row.item);
 						Rect name = names.Indent(ScaleGUITrad(24), rtl);
@@ -318,7 +327,7 @@ struct MobileFinancesWindow : Window {
 			}
 
 			case WID_MFIN_LOAN: {
-				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+				Rect tr = GetMobileListTextRect(r);
 				DrawString(tr.left, tr.right, tr.top, GetString(STR_MOBILE_FINANCES_LOAN, c->current_loan, c->GetMaxLoan(), _settings_game.difficulty.initial_interest), TextColour::Black);
 				DrawString(tr.left, tr.right, tr.top + line, GetString(STR_MOBILE_FINANCES_BALANCE, c->money), c->money < 0 ? TextColour::Red : TextColour::Black);
 				break;
