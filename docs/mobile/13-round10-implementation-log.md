@@ -12,7 +12,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | # | Item | State |
 |---|---|---|
 | 1 | One surface per window, footer strip in TrueType skins (§1) | Built (part A): one surface; controls keep shapes. Tab track, padding 12 not yet |
-| 2 | The pill as one capsule, minimap and tree buttons, dock without border (§2) | Not started |
+| 2 | The pill as one capsule, minimap and tree buttons, dock without border (§2) | Pill built (part C); queue chip in the pill, button sizes 40 not yet |
 | 3 | World and list sheets, Finances, Glass Build sheet rows (§3) | Not started |
 | 4 | Toolbar and More (§4) | Not started |
 | 5 | Dropdowns anchored at their row (§6) | Not started |
@@ -39,3 +39,10 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 - **Phone:** the same build installed; World in landscape checked in Night and Glass (one surface, the tabs, the search row). Screenshot: `screenshots/round10/PHONE-world-night-glass-landscape.png`. The user's skin (Classic) was restored through Settings, and the phone was left on its home screen, as it was found (the new rule: leave the phone as found).
 - **Finding:** console commands typed with `adb input text` now fail on the phone: the soft keyboard capitalises the first letter ("Setting … not found"). Use the Settings screen instead, or type a lowercase command another way.
 - **Finding:** in Glass, the World sheet on a dark map looks nearly the same as Night: the blur + 62 % tint hides most of the map. Left for the designer.
+
+## Part C: the pill as one capsule (§2)
+
+- Glass and Night: `MobileStatusWindow::OnPaint` draws one capsule over the window (`DrawMobileCapsuleSurface`: the window surface with radius = half the height, blurred in Glass), then a round soft circle behind pause (`DrawMobileSoftCircle`) while not paused, then the widgets with ghost frames: pause in select while paused (▶), fast-forward in select while on, the date and money plain.
+- Layout: new empty widgets `WID_MS_PAD_LEFT/TOP/BOTTOM` (end of the enum) give the 4 px inner padding only in the floating skins; pause and fast-forward are 32×32 there and the capsule is 40 tall. Other skins are unchanged (pads 0).
+- `MobileSkinBeginWindowPaint(nullptr)` marks the surface as drawn, so the first container doesn't add a second one.
+- Screenshot: `screenshots/round10/P-pill-one-capsule-night.png` (normal, paused, fast-forward).
