@@ -3130,6 +3130,8 @@ void NWidgetLeaf::Draw(const Window *w)
 				/* Glass and Night: an unselected tab has no fill (round 9 design, 2.4); Build is a capsule. */
 				AutoRestoreBackup ghost(_mobile_skin_ghost_buttons, _mobile_skin_ghost_buttons || (!clicked && IsMobileGhostWidget(w, this->index)));
 				AutoRestoreBackup round(_mobile_skin_capsule, _mobile_skin_capsule || capsule);
+				/* A segment of a segmented control (the hub tabs): radius 7 (round 10 design, 3). */
+				AutoRestoreBackup segment(_mobile_skin_radius, IsMobileSegmentWidget(w, this->index) ? 7 : _mobile_skin_radius);
 				DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
 			}
 			if (capsule && HasMobileIcon("check")) {

@@ -126,6 +126,7 @@ struct MobileSkinSurfaceScope {
 };
 
 extern bool _mobile_skin_viewport;
+extern int _mobile_skin_radius; ///< When above 0, the radius (GUI pixels at 1x) of the frames drawn while set.
 extern bool _mobile_skin_ghost_buttons; ///< Plain button frames draw nothing while set (the floating dock).
 extern bool _mobile_skin_container; ///< The frame being drawn is a container widget (WWT_PANEL, WWT_INSET), not a control.
 extern bool _mobile_skin_capsule; ///< Frames are capsules or circles (radius half their shorter side).
@@ -160,6 +161,8 @@ bool MobileSkinDrawHandleKnob(int cx, int cy);
 void DrawMobileCapsuleSurface(const Rect &r);
 void DrawMobileSoftCircle(const Rect &r);
 void DrawMobileQueueChip(const Rect &r);
+bool MobileSkinOneSurface();
+void DrawMobileSegmentTrack(const Rect &r);
 void DrawMobileQueueBadge(int cx, int cy, int number);
 void MobileSkinPrintTokens();
 void MobileSkinRestorePalette();

@@ -138,3 +138,7 @@ While paused, a pending single track piece shows "Paused · Queue adds it" inste
 With the labelled cells widened to fit their labels (round 9 part E), the landscape rail toolbar leaves the status line only about 80 GUI px. The round 8 design (§1.2) wants at least 140, with tools moving behind More when they don't fit, so long statuses wrap and their second line is cut off.
 
 To start: in the rail and road toolbars' landscape layouts, put Bridge, Tunnel and Demolish in selections that the toolbar hides, adding them to More's list, when `WID_RAT_STATUS` would be under 140 at the current width (`OnResize`, or the relayout in `RelocateMobileWindows`). `GetMoreTools()` must then follow what is hidden.
+
+## Hub tabs that don't fit: a scrolling strip (round 10 design, 3)
+
+When the segments don't fit at equal widths (the landscape side panel, the five World tabs), the design wants the strip to scroll horizontally, with a 16 px fade at the cut edge. Round 10 part E falls back to full-width tabs with no track (`MobileHubTabsWindow::UpdateWidgetSize`). A scrolling strip needs the tabs drawn by the window itself (one `WWT_EMPTY` for the strip, a horizontal offset, drag to scroll; a tap picks a tab). See `docs/mobile/13-round10-implementation-log.md` part E.
