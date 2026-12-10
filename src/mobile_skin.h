@@ -127,6 +127,7 @@ struct MobileSkinSurfaceScope {
 
 extern bool _mobile_skin_viewport;
 extern bool _mobile_skin_ghost_buttons; ///< Plain button frames draw nothing while set (the floating dock).
+extern bool _mobile_skin_container; ///< The frame being drawn is a container widget (WWT_PANEL, WWT_INSET), not a control.
 extern bool _mobile_skin_capsule; ///< Frames are capsules or circles (radius half their shorter side).
 extern bool _mobile_skin_lowered_select; ///< Lowered panels inside the window are the selection (the dock's active hub).
 
@@ -140,7 +141,7 @@ int GetMobileSkinFontWeight();
 bool IsMobileSkinned();
 bool IsMobileSkinLight();
 bool MobileSkinSeeThrough();
-void MobileSkinBeginWindowPaint();
+void MobileSkinBeginWindowPaint(const struct Window *w);
 PixelColour MobileSkinSelectionColour(PixelColour classic);
 PixelColour MobileSkinSelectColour(PixelColour classic);
 PixelColour MobileSkinSelectTextColour(PixelColour classic);

@@ -2385,17 +2385,23 @@ void NWidgetBackground::Draw(const Window *w)
 	if (dpi->left > r.right || dpi->left + dpi->width <= r.left || dpi->top > r.bottom || dpi->top + dpi->height <= r.top) return;
 
 	switch (this->type) {
-		case WWT_PANEL:
+		case WWT_PANEL: {
+			/* A container: in the TrueType skins only the window's outer one is drawn (round 10 design, 1). */
+			AutoRestoreBackup container(_mobile_skin_container, true);
 			DrawFrameRect(r, this->colour, this->IsLowered() ? FrameFlag::Lowered : FrameFlags{});
 			break;
+		}
 
 		case WWT_FRAME:
 			DrawFrame(r, this->colour, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
 			break;
 
-		case WWT_INSET:
+		case WWT_INSET: {
+			/* A container too (the toolbars' status line): text on the window's surface in the TrueType skins. */
+			AutoRestoreBackup container(_mobile_skin_container, true);
 			DrawInset(r, this->colour, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
 			break;
+		}
 
 		default:
 			NOT_REACHED();

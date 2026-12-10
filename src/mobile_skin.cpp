@@ -135,6 +135,7 @@ void MobileSkinTextAt(int left, int right, int top)
 bool _mobile_skin_ghost_buttons = false;
 bool _mobile_skin_lowered_select = false;
 bool _mobile_skin_capsule = false;
+bool _mobile_skin_container = false;
 
 MobileSkinSurfaceScope::MobileSkinSurfaceScope(MobileSkinSurface surface) : previous(_mobile_skin_scope)
 {
@@ -217,6 +218,15 @@ static double ContrastRatio(const Colour &a, const Colour &b)
  * @param text The token of the text drawn on it, or \c nullptr.
  * @return The palette index.
  */
+/** Corners of a rounded rectangle, for #FillRoundedRect: which ones are rounded. */
+enum RoundedCorners : uint8_t {
+	CORNER_TL = 1, ///< Top left.
+	CORNER_TR = 2, ///< Top right.
+	CORNER_BL = 4, ///< Bottom left.
+	CORNER_BR = 8, ///< Bottom right.
+	CORNERS_ALL = 15, ///< All four.
+};
+
 /* --- Exact colours (round 9 design, 1 a) ---
  * With a 32 bpp blitter the skins draw their tokens with the exact design values. Drawing still takes palette
  * indices, so a token is lent one of the palette's twelve unused entries (214-225, all the same magenta, which no
@@ -326,7 +336,7 @@ static const IntervalTimer<TimerWindow> _frosted_refresh = {FROSTED_REFRESH, [](
  * @param tint Its tint, with the alpha.
  * @return \\c false when the screen can't do it (not 32 bpp): draw the usual fill.
  */
-static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint)
+static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint, uint8_t corners = CORNERS_ALL)
 {
 	const DrawPixelInfo *dpi = _cur_dpi;
 	if (dpi == nullptr || dpi->zoom != ZoomLevel::Min || !UseExactColours()) return false;
@@ -338,16 +348,19 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint)
 	Colour *video = (Colour *)blitter->MoveTo(dpi->dst_ptr, clip.left - dpi->left, clip.top - dpi->top);
 
 	/* The map outside the rounded corners: keep it as it is. */
-	std::vector<std::pair<Point, uint32_t>> corners;
+	std::vector<std::pair<Point, uint32_t>> kept;
 	for (int y = 0; y < radius; y++) {
 		double dy = radius - y - 0.5;
 		int inset = static_cast<int>(std::ceil(radius - std::sqrt(std::max(0.0, static_cast<double>(radius) * radius - dy * dy))));
-		for (int row : {r.top + y, r.bottom - y}) {
+		for (int side = 0; side < 2; side++) {
+			int row = side == 0 ? r.top + y : r.bottom - y;
 			if (row < clip.top || row > clip.bottom) continue;
 			for (int i = 0; i < inset; i++) {
-				for (int col : {r.left + i, r.right - i}) {
+				for (int c = 0; c < 2; c++) {
+					if (!(corners & (side == 0 ? (c == 0 ? CORNER_TL : CORNER_TR) : (c == 0 ? CORNER_BL : CORNER_BR)))) continue;
+					int col = c == 0 ? r.left + i : r.right - i;
 					if (col < clip.left || col > clip.right) continue;
-					corners.push_back({{col - clip.left, row - clip.top}, video[static_cast<size_t>(row - clip.top) * _screen.pitch + (col - clip.left)].data});
+					kept.push_back({{col - clip.left, row - clip.top}, video[static_cast<size_t>(row - clip.top) * _screen.pitch + (col - clip.left)].data});
 				}
 			}
 		}
@@ -421,7 +434,7 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint)
 		return false;
 	}
 
-	for (const auto &[pt, data] : corners) {
+	for (const auto &[pt, data] : kept) {
 		blitter->WriteRGBA(blitter->MoveTo(video, pt.x, pt.y), &data, 1, 1, 1);
 	}
 	return true;
@@ -663,9 +676,9 @@ static void FillToken(const Rect &r, PixelColour colour, int passes)
  * @param radius The corner radius in pixels.
  * @param colour The colour.
  */
-static void FillRoundedRect(const Rect &r, int radius, PixelColour colour, int passes = 0)
+static void FillRoundedRect(const Rect &r, int radius, PixelColour colour, int passes = 0, uint8_t corners = CORNERS_ALL)
 {
-	if (radius <= 0) {
+	if (radius <= 0 || corners == 0) {
 		FillToken(r, colour, passes);
 		return;
 	}
@@ -679,13 +692,18 @@ static void FillRoundedRect(const Rect &r, int radius, PixelColour colour, int p
 		double dy = radius - y - 0.5;
 		double x = radius - std::sqrt(std::max(0.0, static_cast<double>(radius) * radius - dy * dy));
 		int inset = aa ? static_cast<int>(std::ceil(x)) : static_cast<int>(std::lround(x));
-		for (int row : {r.top + y, r.bottom - y}) {
-			FillToken({r.left + inset, row, r.right - inset, row}, colour, passes);
-			if (aa && inset > 0) {
+		for (int side = 0; side < 2; side++) {
+			int row = side == 0 ? r.top + y : r.bottom - y;
+			bool round_left = corners & (side == 0 ? CORNER_TL : CORNER_BL);
+			bool round_right = corners & (side == 0 ? CORNER_TR : CORNER_BR);
+			int l = round_left ? inset : 0;
+			int rr = round_right ? inset : 0;
+			FillToken({r.left + l, row, r.right - rr, row}, colour, passes);
+			if (aa) {
 				Colour c = edge;
 				c.a = static_cast<uint8_t>(alpha * (inset - x));
-				GfxFillRectRGBA({r.left + inset - 1, row, r.left + inset - 1, row}, c);
-				GfxFillRectRGBA({r.right - inset + 1, row, r.right - inset + 1, row}, c);
+				if (round_left && inset > 0) GfxFillRectRGBA({r.left + inset - 1, row, r.left + inset - 1, row}, c);
+				if (round_right && inset > 0) GfxFillRectRGBA({r.right - inset + 1, row, r.right - inset + 1, row}, c);
 			}
 			if (r.bottom - y == r.top + y) break;
 		}
@@ -733,6 +751,67 @@ static void DrawRoundedOutline(const Rect &r, int radius, PixelColour colour, in
  * @param flags Lowered (pressed, inset), Darkened, Transparent, BorderOnly.
  * @return \c true when the skin drew it; \c false to draw the classic bevel.
  */
+/** The window being painted, in its own coordinates, and whether its one surface is drawn yet (round 10, 1). */
+static Rect _paint_window{};
+static bool _paint_surface_drawn = false;
+
+/**
+ * Where the paint's coordinates are on the screen: add it to a window-relative point.
+ * @return The offset.
+ */
+static Point GetPaintScreenOffset()
+{
+	const DrawPixelInfo *dpi = _cur_dpi;
+	ptrdiff_t offset = static_cast<const uint32_t *>(dpi->dst_ptr) - static_cast<const uint32_t *>(_screen.dst_ptr);
+	if (BlitterFactory::GetCurrentBlitter()->GetScreenDepth() != 32) {
+		offset = static_cast<const uint8_t *>(dpi->dst_ptr) - static_cast<const uint8_t *>(_screen.dst_ptr);
+	}
+	return {static_cast<int>(offset % _screen.pitch) - dpi->left, static_cast<int>(offset / _screen.pitch) - dpi->top};
+}
+
+/**
+ * Draw a window's one surface (round 10 design, 1): one fill (Glass: blur and tint), one radius, no border line, a
+ * 1 px highlight along the top. A window in the sheet slot rounds only the corners that are the slot's corners, so
+ * the windows of a sheet (tabs, content, filler) read as one sheet.
+ * @param r The window's outer container.
+ * @param s Its surface.
+ */
+static void DrawWindowSurface(const Rect &r, MobileSkinSurface s)
+{
+	const MobileSkinDesc &skin = GetMobileSkin();
+	const MobileSkinTokens &t = skin.colours;
+	int radius = std::min({ScaleGUITrad(16), r.Width() / 2, r.Height() / 2});
+	if (_mobile_skin_capsule) radius = std::min(r.Width(), r.Height()) / 2;
+	uint8_t corners = CORNERS_ALL;
+	Point o = GetPaintScreenOffset();
+	Rect screen = r.Translate(o.x, o.y);
+	if (Rect slot; GetMobileSheetRect(slot) && slot.Contains({screen.left, screen.top}) && slot.Contains({screen.right, screen.bottom})) {
+		corners = 0;
+		if (screen.top == slot.top && screen.left == slot.left) corners |= CORNER_TL;
+		if (screen.top == slot.top && screen.right == slot.right) corners |= CORNER_TR;
+		if (screen.bottom == slot.bottom && screen.left == slot.left) corners |= CORNER_BL;
+		if (screen.bottom == slot.bottom && screen.right == slot.right) corners |= CORNER_BR;
+	}
+
+	int passes;
+	const MobileSkinColour &token = GetSurfaceBackground(t, s == MobileSkinSurface::Title ? MobileSkinSurface::Panel : s);
+	PixelColour bg = ResolveToken(token, t.panel_bg, passes);
+	bool frosted = false;
+	if (skin.id == MobileSkinId::Glass && passes < 0) {
+		frosted = DrawFrostedPanel(r, radius, Colour(static_cast<uint8_t>(token.rgb >> 16), static_cast<uint8_t>(token.rgb >> 8), static_cast<uint8_t>(token.rgb), token.alpha), corners);
+	}
+	if (!frosted) FillRoundedRect(r, radius, bg, passes, corners);
+	/* Translucent panels inside it darken only once. */
+	if (passes != 0 && _cur_dpi != nullptr) _mobile_skin_darkened.push_back({r.left + _cur_dpi->left, r.top + _cur_dpi->top, r.right + _cur_dpi->left, r.bottom + _cur_dpi->top});
+
+	/* The top highlight: white at 14 %, between the rounded corners. */
+	if ((corners & (CORNER_TL | CORNER_TR)) != 0 || screen.top <= 0) {
+		int l = (corners & CORNER_TL) ? radius : 0;
+		int rr = (corners & CORNER_TR) ? radius : 0;
+		if (UseExactColours()) GfxFillRectRGBA({r.left + l, r.top, r.right - rr, r.top}, Colour(0xFF, 0xFF, 0xFF, 36));
+	}
+}
+
 bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colour, FrameFlags flags)
 {
 	if (!IsMobileSkinned() || _mobile_skin_viewport) return false;
@@ -751,6 +830,21 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	if (_cur_dpi != nullptr) _mobile_skin_frame = {left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
 
 	Rect r{left, top, right, bottom};
+	/* The TrueType skins: one window, one surface (round 10 design, 1). The container at the window's origin is the
+	 * surface; the containers inside it (title row, tab strip, list well, status line, footer) draw nothing. A
+	 * container that is a control in disguise (the active hub, Build) keeps its fill. */
+	if (_mobile_skin_container && skin.frame == MobileFrameStyle::FlatBorder && skin.radius > 0 && !flags.Test(FrameFlag::BorderOnly)) {
+		bool plain = s == MobileSkinSurface::Panel || s == MobileSkinSurface::Title || s == MobileSkinSurface::Inset;
+		/* The first container of the paint draws the surface of the whole window: a window can be a stack of
+		 * containers with no one behind them all (a search row, a list, a footer). */
+		if (!_paint_surface_drawn) {
+			_paint_surface_drawn = true;
+			DrawWindowSurface(_paint_window, MobileSkinSurface::Panel);
+			if (plain || (left == 0 && top == 0)) return true;
+		} else if (plain || (left == 0 && top == 0)) {
+			return true;
+		}
+	}
 	/* A fully transparent surface (Glass titles) shows the panel it is on: draw nothing. */
 	if (GetSurfaceBackground(t, s).alpha == 0) return true;
 	/* The floating hub rail and dock: plain buttons have no fill, only the active hub and Build (round 8 design, 4.1). */
@@ -1145,9 +1239,11 @@ PixelColour MobileSkinSelectTextColour(PixelColour classic)
 }
 
 /** A window starts painting (DrawOverlappedWindow()): no panel of it has been darkened yet. */
-void MobileSkinBeginWindowPaint()
+void MobileSkinBeginWindowPaint(const Window *w)
 {
 	_mobile_skin_darkened.clear();
+	_paint_window = {0, 0, w->width - 1, w->height - 1};
+	_paint_surface_drawn = false;
 }
 
 /** @return Whether the skin's panels are translucent over the map (Glass): the map is drawn under every window. */

@@ -3291,6 +3291,18 @@ void CloseMobileSheetPublic()
  * Is the sheet slot in use?
  * @return \c true when a hub, a picker or an info window fills it.
  */
+/**
+ * The sheet slot on the screen, while a sheet is open (the skins round only its outer corners).
+ * @param[out] r The slot.
+ * @return \c false when no sheet is open.
+ */
+bool GetMobileSheetRect(Rect &r)
+{
+	if (!IsMobileLayout() || !IsSheetOpen()) return false;
+	r = GetSheetSlot();
+	return true;
+}
+
 bool IsMobileSheetOpen()
 {
 	return IsMobileLayout() && IsSheetOpen();
