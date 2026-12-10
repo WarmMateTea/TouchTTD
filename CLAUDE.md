@@ -26,3 +26,8 @@ A task is not finished until its notes are written.
 - New `WindowClass` values go at the **end** of the enum (script API stability).
 - Desktop behaviour must not change while `gui.mobile_layout` is off. Guard mobile paths with `IsMobileLayout()`.
 - Game actions go through the command system (`Command<Commands::…>::Post`), never by changing game state directly, so multiplayer stays compatible.
+
+## Releases and the phone (project rules)
+
+- **Publish an APK with every designer bundle.** When a report bundle goes to the design session, build the APK at that commit and publish it as a GitHub pre-release (`gh release create android-<commit count> … --prerelease`, see `docs/mobile/03-android-build-log.md` step 11), and name the release in the handoff.
+- **Leave the phone as you found it.** After testing on the user's phone, return to whatever app was open before (check with `dumpsys activity` before starting), or go to the home screen. Don't leave the game in the foreground unless it was there already.
