@@ -873,6 +873,8 @@ static WindowDesc _mobile_status_desc(
 void DrawMobileTitle(const Rect &r, std::string_view text)
 {
 	Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+	/* The TrueType skins: 16 from the sheet's side (round 10 design, 3). */
+	if (MobileSkinOneSurface()) tr = r.Shrink(ScaleGUITrad(MOBILE_LIST_INSET), 0);
 	DrawString(tr.left, tr.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(FontSize::Normal)), text, TextColour::White);
 }
 
@@ -925,7 +927,14 @@ struct MobileHubTabsWindow : Window {
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
 	{
+		/* The TrueType skins: a title row 36 tall, its ✕ round 36 and 8 from the right, inside the sheet (round 10 design, 3). */
+		bool one_surface = MobileSkinOneSurface();
+		if (widget == WID_MHUB_CAPTION && one_surface) size.height = ScaleGUITrad(36);
 		if (widget == WID_MHUB_CAPTION && this->portrait) size.height += GetGrabberStrip();
+		if (widget == WID_MHUB_CLOSE) {
+			if (one_surface) size = {static_cast<uint>(ScaleGUITrad(36)), static_cast<uint>(ScaleGUITrad(36))};
+			this->GetWidget<NWidgetBase>(WID_MHUB_CLOSE)->SetPadding(one_surface && this->portrait ? 10 : 0, one_surface ? 8 : 0, 0, 0);
+		}
 		if (widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST && MobileSkinOneSurface()) {
 			/* Segments 32 tall, of equal width when the widest fits that many times in the sheet. */
 			size.height = ScaleGUITrad(32);
@@ -1919,14 +1928,16 @@ void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size)
  * @return \c true for such a widget.
  */
 /**
- * Is a widget the construction toolbars' Build: a capsule with ✓ in Glass and Night (round 8 design, 4.1)?
+ * Is a widget drawn round in Glass and Night: the construction toolbars' Build, a capsule with ✓ (round 8 design,
+ * 4.1), or a hub sheet's ✕ (round 10 design, 3)?
  * @param w The window.
  * @param widget The widget.
- * @return \c true for Build.
+ * @return \c true for such a widget.
  */
 bool IsMobileCapsuleWidget(const Window *w, WidgetID widget)
 {
 	if (w == nullptr || !MobileSkinFloatingShell()) return false;
+	if (w->window_class == WindowClass::MobileHubTabs) return widget == WID_MHUB_CLOSE;
 	if (w->window_class != WindowClass::BuildToolbar && w->window_class != WindowClass::ScenarioGenerateLandscape) return false;
 	if (w->window_number == TransportType::Rail && widget == WID_RAT_CONFIRM) return true;
 	if (w->window_number == TransportType::Road && widget == WID_ROT_CONFIRM) return true;
