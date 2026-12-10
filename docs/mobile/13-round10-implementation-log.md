@@ -11,7 +11,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 
 | # | Item | State |
 |---|---|---|
-| 1 | One surface per window, footer strip in TrueType skins (§1) | Not started |
+| 1 | One surface per window, footer strip in TrueType skins (§1) | Built (part A): one surface; controls keep shapes. Tab track, padding 12 not yet |
 | 2 | The pill as one capsule, minimap and tree buttons, dock without border (§2) | Not started |
 | 3 | World and list sheets, Finances, Glass Build sheet rows (§3) | Not started |
 | 4 | Toolbar and More (§4) | Not started |
@@ -22,3 +22,13 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Not started |
 | 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Not started |
 | 11 | Round 9 leftovers | Not started |
+
+## Part A: one window, one surface (§1)
+
+- `NWidgetBackground::Draw` sets `_mobile_skin_container` around `WWT_PANEL` and `WWT_INSET` frames.
+- In the TrueType skins (FlatBorder, radius > 0), `MobileSkinDrawFrame`: the first container of a window's paint draws `DrawWindowSurface` over the **whole window** (`MobileSkinBeginWindowPaint(w)` records its size); all later plain containers (panel, title, inset) draw nothing. Controls (buttons, edit boxes, select/go) keep their shapes.
+- `DrawWindowSurface`: radius 16, no border line, a 1 px white 14 % top highlight. Glass: one blur + tint. A window in the sheet slot rounds only the corners that are the slot's corners (`GetMobileSheetRect`), so tabs window + content read as one sheet.
+- `FillRoundedRect` and `DrawFrostedPanel` take a corner mask.
+- Also fixes the footer strip in the TrueType skins (no separate box any more).
+- Finding: a window can be a stack of containers with none behind them all (town list: search row, list, footer), so the surface is drawn for the window rect, not the first container's rect.
+- Screenshot: `screenshots/round10/P-one-surface-glass-night-flat.png`.
