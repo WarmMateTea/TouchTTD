@@ -1672,3 +1672,24 @@ void DrawMobileScrim(const Rect &r)
 		GfxFillRect(r, PALETTE_TO_TRANSPARENT, FillRectMode::Recolour);
 	}
 }
+
+/**
+ * A switch (round 10 design, 5: the station picker's catchment): a capsule, select while on, soft while off, with a
+ * white knob at the end it is switched to.
+ * @param r The switch.
+ * @param on Whether it is on.
+ */
+void DrawMobileSwitch(const Rect &r, bool on)
+{
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	int passes;
+	PixelColour track = ResolveToken(on ? t.select_bg : t.button_bg, t.panel_bg, passes);
+	FillRoundedRect(r, r.Height() / 2, track, passes);
+	int pad = std::max(1, ScaleGUITrad(3));
+	int d = r.Height() - 2 * pad;
+	bool right = on != (_current_text_dir == TD_RTL);
+	int left = right ? r.right - pad - d + 1 : r.left + pad;
+	int knob_passes;
+	PixelColour knob = ResolveToken({0xFFFFFF, 255}, t.panel_bg, knob_passes);
+	FillRoundedRect({left, r.top + pad, left + d - 1, r.top + pad + d - 1}, d / 2, knob, knob_passes);
+}

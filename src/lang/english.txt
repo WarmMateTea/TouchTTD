@@ -1071,10 +1071,14 @@ STR_MOBILE_STATION_ALONG_X                                      :NE-SW
 STR_MOBILE_STATION_ALONG_Y                                      :NW-SE
 STR_MOBILE_STATION_TRACKS                                       :Tracks
 STR_MOBILE_STATION_TRACKS_VALUE                                 :Tracks: {NUM}
-STR_MOBILE_STATION_LENGTH                                       :Platform length
+STR_MOBILE_STATION_LENGTH                                       :Length
 STR_MOBILE_STATION_LENGTH_VALUE                                 :Platform length: {NUM}
 STR_MOBILE_STATION_SHOW_CATCHMENT                               :Show catchment area
-STR_MOBILE_STATION_COVERAGE_LATER                               :{BLACK}Accepts and supplies appear once the station is placed.
+STR_MOBILE_STATION_COVERAGE_LATER                               :Tap the map to place it, or drag for any size. Accepts and supplies show for the outline as you place it.
+STR_MOBILE_STATION_FEWER_TRACKS_TOOLTIP                         :{BLACK}One track fewer
+STR_MOBILE_STATION_MORE_TRACKS_TOOLTIP                          :{BLACK}One track more
+STR_MOBILE_STATION_SHORTER_TOOLTIP                              :{BLACK}One tile shorter
+STR_MOBILE_STATION_LONGER_TOOLTIP                               :{BLACK}One tile longer
 STR_MOBILE_STATION_JOIN                                         :Join {STATION}
 STR_MOBILE_STATION_NEW                                          :New station
 STR_MOBILE_STOP_TITLE_BUS                                       :Bus stop
