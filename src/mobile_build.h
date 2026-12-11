@@ -18,6 +18,7 @@
 #include "strings_type.h"
 #include "station_type.h"
 #include "direction_type.h"
+#include "tilehighlight_type.h"
 
 struct Viewport;
 
@@ -121,7 +122,7 @@ size_t GetMobileBuildQueueSize();
 Money GetMobileBuildQueueCost();
 void ClearMobileBuildQueue();
 bool GetMobileBuildQueueItem(size_t index, std::string &text, Money &cost);
-int GetMobileQueueTile(TileIndex tile, bool &badge);
+int GetMobileQueueTile(TileIndex tile, bool &badge, HighLightStyle &dir, uint &side);
 void RemoveMobileBuildQueueItem(size_t index);
 void ShowMobileQueueResult(const std::string &text, bool failed);
 uint8_t GetMobileRailToolbarType();
