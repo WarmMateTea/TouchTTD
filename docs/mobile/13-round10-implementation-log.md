@@ -16,7 +16,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 3 | World and list sheets, Finances, Glass Build sheet rows (§3) | Built (parts E–J): segmented tabs, title row, all World/Vehicles lists, Finances, Glass Build rows. Tab scrolling in landscape in the backlog |
 | 4 | Toolbar and More (§4) | Built (part L); padding 6 and Flat ghost tools left |
 | 5 | Dropdowns anchored at their row (§6) | Built (part M); ▴ on the opener and short sheet titles left |
-| 6 | The Build setting's default (§8) | **Not doing** (the user's decision, above); the "Mobile layout:" prefix only |
+| 6 | The Build setting's default (§8) | **Not doing** (the user's decision); prefixes dropped (part N) |
 | 7 | Station picker redesign (§5) | Not started |
 | 8 | Queue preview (§7) | Not started |
 | 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Not started |
@@ -229,3 +229,13 @@ All of this is in `src/dropdown.cpp` unless noted, and applies in every skin whe
 **Screenshots:** `screenshots/round10/P-dropdown-at-row-night.png`, `P-dropdown-long-sheet-glass.png`, `P-dropdown-at-row-classic.png`.
 
 - **Tip:** for paint bugs, a temporary file log written with `FileHandle::Open(std::string{...}, "a")` beats `Debug()` and `IConsolePrint` here: `Debug()` output doesn't reach the headless log, and the console's `script` file is flushed only when `script` is stopped (and the console can't open while an edit box has focus).
+
+## Part N: Settings › Phone without the prefixes (§8, the allowed part)
+
+- `english.txt`: the setting names lose "Mobile layout:" (and the odd "Mobile layout Build button…"), and "Phones:" too. "Android:" stays, because it says where the setting applies.
+- **The Build default is not changed** (§8's main point): the user's decision. The next handoff says so (`handoffs/21-impl-to-design-round11.md`, started as a draft).
+- **Glass controls in Settings:**
+  - Sunken controls (the chosen Off, edit boxes) inside a translucent window now get their fill too: `MobileSkinDrawFrame`'s "inside" branch covers non-container `Inset` surfaces as well as buttons.
+  - The value buttons ("In build mode", "Invisible", the style) drew no fill in Glass. `DrawDropdownControl` now draws a soft fill (`DrawMobileSoftFill`, radius 10) in the TrueType skins.
+  - The halves of an Off/On pair that aren't chosen stay plain, like a segmented control.
+- Screenshot: `screenshots/round10/P-settings-phone-glass.png`.

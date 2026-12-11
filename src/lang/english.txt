@@ -2975,27 +2975,27 @@ STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_NO_GROWTH_NO_SPREAD     :Don't grow, don
 
 STR_CONFIG_SETTING_MOBILE_LAYOUT                                :Touch-friendly mobile layout: {STRING2}
 STR_CONFIG_SETTING_MOBILE_LAYOUT_HELPTEXT                       :Replace the main toolbar and the status bar with a layout made for touch screens: a dock with big buttons, a status pill with the date and money, and panels that open from the dock
-STR_CONFIG_SETTING_MOBILE_BUILD_PICKER                          :Mobile layout Build button always opens the category picker: {STRING2}
+STR_CONFIG_SETTING_MOBILE_BUILD_PICKER                          :Build button always opens the category picker: {STRING2}
 STR_CONFIG_SETTING_MOBILE_BUILD_PICKER_HELPTEXT                 :When off, the Build button of the mobile layout reopens the construction toolbar used last. When on, it always asks what to build
-STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS                       :Mobile layout: dragging in build mode moves the map: {STRING2}
+STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS                       :Dragging in build mode moves the map: {STRING2}
 STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS_HELPTEXT              :When on, dragging one finger with a construction tool moves the map. Tap where the construction starts, then tap the other end, or drag a handle to stretch it. When off, dragging lays the track or area at once
-STR_CONFIG_SETTING_MOBILE_TAP_CLOSES_PANELS                     :Mobile layout: tap the map to close panels: {STRING2}
-STR_CONFIG_SETTING_MOBILE_OFFER_BRIDGES                         :Mobile layout: offer bridges when laying track: {STRING2}
+STR_CONFIG_SETTING_MOBILE_TAP_CLOSES_PANELS                     :Tap the map to close panels: {STRING2}
+STR_CONFIG_SETTING_MOBILE_OFFER_BRIDGES                         :Offer bridges when laying track: {STRING2}
 STR_CONFIG_SETTING_MOBILE_OFFER_BRIDGES_HELPTEXT                :When on, a straight line of track laid across water gets a bridge over it: the cheapest one that isn't slower than the track. When off, bridges are only built with the Bridge tool
-STR_CONFIG_SETTING_MOBILE_TREE_BUTTON                           :Mobile layout: tree button: {STRING2}
+STR_CONFIG_SETTING_MOBILE_TREE_BUTTON                           :Tree button: {STRING2}
 STR_CONFIG_SETTING_MOBILE_TREE_BUTTON_HELPTEXT                  :A button on the map that hides the trees, so what lies under them is easy to see and tap
 STR_CONFIG_SETTING_MOBILE_TREE_BUTTON_NEVER                     :Never
 STR_CONFIG_SETTING_MOBILE_TREE_BUTTON_BUILD                     :In build mode
 STR_CONFIG_SETTING_MOBILE_TREE_BUTTON_ALWAYS                    :Always
-STR_CONFIG_SETTING_MOBILE_TREE_HIDE_STYLE                       :Mobile layout: the tree button makes trees: {STRING2}
+STR_CONFIG_SETTING_MOBILE_TREE_HIDE_STYLE                       :The tree button makes trees: {STRING2}
 STR_CONFIG_SETTING_MOBILE_TREE_HIDE_STYLE_HELPTEXT              :Whether the tree button hides trees completely, or leaves them faintly visible
 STR_CONFIG_SETTING_MOBILE_TREE_HIDE_INVISIBLE                   :Invisible
 STR_CONFIG_SETTING_MOBILE_TREE_HIDE_SEE_THROUGH                 :See-through
 STR_MOBILE_TREE_BUTTON_TOOLTIP                                  :Hide or show the trees
 STR_CONFIG_SETTING_MOBILE_TAP_CLOSES_PANELS_HELPTEXT            :When on, a tap on the map that does nothing else closes the open panel, such as a hub sheet or a station window: one level per tap. Never while a construction tool is in use
-STR_CONFIG_SETTING_MOBILE_ALL_SIGNALS                           :Mobile layout: show all signal types: {STRING2}
+STR_CONFIG_SETTING_MOBILE_ALL_SIGNALS                           :Show all signal types: {STRING2}
 STR_CONFIG_SETTING_MOBILE_ALL_SIGNALS_HELPTEXT                  :When on, the signal toolbar of the mobile layout offers block, entry, exit and combo signals as well as path signals. When off, path signals only
-STR_CONFIG_SETTING_MOBILE_CONFIRM_BUILD                         :Mobile layout: review before building: {STRING2}
+STR_CONFIG_SETTING_MOBILE_CONFIRM_BUILD                         :Review before building: {STRING2}
 STR_CONFIG_SETTING_MOBILE_CONFIRM_BUILD_HELPTEXT                :When on, track and tunnels stay selected on the map after you lift your finger, with their cost, until you tap Build. When off, they are built when you lift your finger. Removing, demolishing and converting always ask
 STR_CONFIG_SETTING_MOBILE_SHOW_NAVIGATION_BAR                   :Android: keep the navigation bar on screen: {STRING2}
 STR_CONFIG_SETTING_MOBILE_SHOW_NAVIGATION_BAR_HELPTEXT          :Keep Android's navigation bar (back, home and recent apps) visible below the game. When off, the bar is hidden and can be swiped in from the bottom edge. Only has an effect on Android
@@ -3003,7 +3003,7 @@ STR_CONFIG_SETTING_MOBILE_SKIN                                  :Interface style
 STR_CONFIG_SETTING_MOBILE_SKIN_HELPTEXT                         :How the panels, buttons and text of the touch layout look. Classic is the original look
 STR_CONFIG_SETTING_MOBILE_SHOW_TIPS                             :Show tips: {STRING2}
 STR_CONFIG_SETTING_MOBILE_SHOW_TIPS_HELPTEXT                    :Show four short tips at the start of a game. They turn themselves off once you have seen them or tapped Skip tips
-STR_CONFIG_SETTING_MOBILE_PAUSE_IN_BACKGROUND                   :Phones: pause the game when leaving the app: {STRING2}
+STR_CONFIG_SETTING_MOBILE_PAUSE_IN_BACKGROUND                   :Pause the game when leaving the app: {STRING2}
 STR_CONFIG_SETTING_MOBILE_PAUSE_IN_BACKGROUND_HELPTEXT          :Pause the game when you switch to another app, so it waits for you. The game is always saved when you leave the app, and continues from that save if the phone closed the app meanwhile. Not in multiplayer games you don't host
 STR_CONFIG_SETTING_TOOLBAR_POS                                  :Position of main toolbar: {STRING2}
 STR_CONFIG_SETTING_TOOLBAR_POS_HELPTEXT                         :Horizontal position of the main toolbar at the top of the screen
