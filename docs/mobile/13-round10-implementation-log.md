@@ -20,7 +20,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 7 | Station picker redesign (§5) | Parts O, P: orientation, steppers, catchment switch, hint, status, type chip; join colour left |
 | 8 | Queue preview (§7) | Parts Q, R: only the changed tiles, pieces, first-tile badge, tap opens its row; long press and overlaps left |
 | 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Built (parts S, T) |
-| 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Not started |
+| 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Built (part U); phone checks and the frame time left |
 | 11 | Round 9 leftovers | Not started |
 
 ## Part A: one window, one surface (§1)
@@ -336,3 +336,24 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 - **Fix to part S:** a label next to an icon was measured in the regular font and drawn in bold, which cut "Build" and "Exit" ("Bu…", "E…"). It's now measured in the font it's drawn in, and only filled capsules (Build) are bold; Exit, a soft chip, is regular.
 - Tested headless (Night): one track piece; `mobile_piece_menu`; "Top corner" picked (status "3 of 6").
 - Screenshot: `screenshots/round10/P-piece-menu-night.png`.
+
+## Part U: Frosted while panning, drag/tap and tab rules, the sheet's grab area (§9.1, §9.5, §9.6)
+
+**Frosted while the map moves (§9.1):**
+- `BlurRect` takes a `fast` flag (all three blitter declarations): 8× downsampling, one box pass, and every second pixel of each block sampled.
+- `DrawFrostedPanel` uses it while the map moves, without caching and without the output copy. The full blur comes back 150 ms after the map stops (`FROSTED_SETTLE`, was 200).
+- **Finding:** the fast blur is only about 10 % cheaper headless (3.3–4.0 ms against 4.5 ms per panel). The downsample's reads shrink, but the write-back still blends every pixel with the tint, and that dominates. The plain tint has to write every pixel too. So the designer's estimate of a quarter of the cost doesn't hold.
+- **The design's rule, built in:** the first ten fast blurs are timed. Above 0.75 ms per panel on average (about 1.5 ms a frame with two panels), the panels show the plain tint while the map moves, for the rest of the session. `mobile_frosted_stats` says which one is in use and the trial's average.
+- Headless chose the plain tint. Round 9 measured the phone at 0.24 ms per full blur, so the phone should keep the fast blur. **Measure on the phone and report the frame time** (the design asked for it).
+
+**Drag never taps (§9.5):**
+- `StartDrag` (mobile_touch.cpp): a drag that starts on a window, and isn't a list scroll or an item pick-up, no longer presses the left button at its start, which used to act as a click (a drag from the pill opened Company). It's ignored until the finger lifts.
+- Scrollbars, viewport widgets and the game options and music windows (sliders) still take the press and follow the finger.
+
+**Tabs (§9.6):** a drag starting on the hub's tabs (or their track) moves the sheet like the grabber (`MobileHubTabsWindow::OnDragStart`). A swipe never switches tabs, because a tab acts only on a tap.
+
+**The full-height sheet (§9.5):**
+- Its top sits 12 below the pill (`GetSheetSlot`, when the pill exists).
+- A drag starting in the 12 px band above a hub sheet's top edge grabs the sheet (`StartDrag`).
+
+**Not testable headless** (xdotool sends mouse events, not touches): the drag/tap rules, the tab drag and the grab band. Check them on the phone.

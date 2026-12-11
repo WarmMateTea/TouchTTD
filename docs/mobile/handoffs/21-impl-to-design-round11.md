@@ -14,6 +14,10 @@ Done from §8: the "Mobile layout:" prefix is gone from every row in Settings �
 
 _To fill in from the progress table of the round 10 log at the end of the round._
 
+## Frosted while panning (your §9.1)
+
+The ×8 blur (one box pass, sparse sampling) is only about 10 % cheaper than the full blur: the write-back, which blends every pixel with the tint, dominates, and the plain tint has to do it as well. Your rule is built in: the game times the first ten fast blurs and keeps the plain tint while panning when they average more than 0.75 ms a panel (about 1.5 ms a frame). _Phone frame time: to fill in._
+
 ## Questions
 
 1. **Station picker, the outline of a station that joins another (§5):** the game's tile outline is a white sprite that can't take a company colour without new recolour sprites, and its blue is already the catchment ring. Would one fixed "joins" colour work for you (say select blue for the outline and a lighter ring for the catchment), or do you want the joined station's company colour (we'd add recolour sprites, or draw the outline as lines)?

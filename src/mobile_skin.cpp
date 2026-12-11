@@ -285,6 +285,8 @@ static struct {
 	uint64_t refresh = 0; ///< Whole-panel blurs for the timed refresh.
 	uint64_t parts = 0; ///< Blurs of a part, with nothing cached.
 	uint64_t tint_only = 0; ///< Panels drawn with the plain tint while the map moved.
+	uint64_t fast_blurs = 0; ///< Panels drawn with the fast blur while the map moved.
+	std::chrono::steady_clock::duration fast_time{}; ///< Time spent on the fast blurs.
 } _frosted;
 
 /** A blurred and tinted panel, reused while the map under it hasn't scrolled or zoomed (round 9 design, 4.3 e). */
@@ -308,11 +310,14 @@ static std::tuple<int, int, ZoomLevel> GetMainViewportState()
 	return {w->viewport->virtual_left, w->viewport->virtual_top, w->viewport->zoom};
 }
 
-/** While the map scrolls or zooms the panels show the plain tint; they blur again once it has been still this long. */
-static constexpr auto FROSTED_SETTLE = std::chrono::milliseconds(200);
+/** While the map scrolls or zooms the panels get the fast blur; the full one once it has been still this long (round 10 design, 9.1). */
+static constexpr auto FROSTED_SETTLE = std::chrono::milliseconds(150);
 static std::tuple<int, int, ZoomLevel> _frosted_last_view{}; ///< The main viewport when a panel was last drawn.
 static std::chrono::steady_clock::time_point _frosted_last_move{}; ///< When the map last scrolled or zoomed.
 static bool _frosted_settle_pending = false; ///< Panels were drawn without blur while the map moved.
+static int _frosted_fast_trial = 0; ///< Fast blurs timed so far (the first ten are).
+static std::chrono::steady_clock::duration _frosted_fast_trial_time{}; ///< Their total time.
+static bool _frosted_fast_too_slow = false; ///< The fast blur was too slow on this device: the plain tint while the map moves.
 
 /** Refresh cached panels that were drawn stale: blurred content hides a short lag (round 9 design, 4.3 e). */
 static const IntervalTimer<TimerWindow> _frosted_refresh = {FROSTED_REFRESH, [](auto) {
@@ -374,16 +379,32 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint, uint8_t cor
 	Rect screen{r.left + sx, r.top + sy, r.right + sx, r.bottom + sy};
 	auto [vp_left, vp_top, zoom] = GetMainViewportState();
 	auto now = std::chrono::steady_clock::now();
-	/* Panning or zooming: every panel would blur every frame (about 3.7 ms a frame on the phone, round 9 log part T).
-	 * Show the plain tint until the map has been still for a moment (round 9 design, 4.3 e). */
+	/* Panning or zooming: the full blur of every panel every frame cost about 3.7 ms a frame on the phone (round 9 log,
+	 * part T). The fast blur (8x, one pass) until the map has been still for a moment, without caching it (round 10
+	 * design, 9.1). */
 	if (std::make_tuple(vp_left, vp_top, zoom) != _frosted_last_view) {
 		_frosted_last_view = {vp_left, vp_top, zoom};
 		_frosted_last_move = now;
 	}
 	if (now - _frosted_last_move < FROSTED_SETTLE) {
 		_frosted_settle_pending = true;
-		_frosted.tint_only++;
-		return false;
+		/* The design's rule: if the fast blur costs more than about 1.5 ms a frame, keep the plain tint. The first ten
+		 * fast blurs are timed; above 0.75 ms a panel (two panels a frame), the plain tint for the rest of the session. */
+		if (_frosted_fast_too_slow) {
+			_frosted.tint_only++;
+			return false;
+		}
+		auto fast_start = std::chrono::steady_clock::now();
+		blitter->BlurRect(video, cw, ch, tint, nullptr, true);
+		auto fast_time = std::chrono::steady_clock::now() - fast_start;
+		_frosted.fast_time += fast_time;
+		_frosted.fast_blurs++;
+		if (_frosted_fast_trial < 10) {
+			_frosted_fast_trial_time += fast_time;
+			if (++_frosted_fast_trial == 10 && _frosted_fast_trial_time / 10 > std::chrono::microseconds(750)) _frosted_fast_too_slow = true;
+		}
+		for (const auto &[pt, data] : kept) blitter->WriteRGBA(blitter->MoveTo(video, pt.x, pt.y), &data, 1, 1, 1);
+		return true;
 	}
 	auto it = std::ranges::find_if(_frosted_cache, [&screen](const FrostedCache &c) { return c.screen.left == screen.left && c.screen.top == screen.top && c.screen.right == screen.right && c.screen.bottom == screen.bottom; });
 	bool same_map = it != _frosted_cache.end() && it->vp_left == vp_left && it->vp_top == vp_top && it->zoom == zoom;
@@ -445,12 +466,14 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint, uint8_t cor
 void MobileSkinPrintFrostedStats()
 {
 	using ms = std::chrono::duration<double, std::milli>;
-	if (_frosted.blurs + _frosted.copies + _frosted.tint_only == 0) {
+	if (_frosted.blurs + _frosted.copies + _frosted.tint_only + _frosted.fast_blurs == 0) {
 		IConsolePrint(CC_INFO, "Frosted Glass: nothing drawn yet (it runs in the Glass skin on a 32 bpp screen).");
 		return;
 	}
 	if (_frosted.blurs > 0) IConsolePrint(CC_INFO, "Frosted Glass: {} blurs, {:.3f} ms average, {:.3f} ms worst, {:.0f} kpixels average", _frosted.blurs, ms(_frosted.blur_time).count() / _frosted.blurs, ms(_frosted.worst).count(), _frosted.pixels / 1000.0 / _frosted.blurs);
 	if (_frosted.copies > 0) IConsolePrint(CC_INFO, "Frosted Glass: {} drawn from the cache, {:.3f} ms average", _frosted.copies, ms(_frosted.copy_time).count() / _frosted.copies);
+	if (_frosted.fast_blurs > 0) IConsolePrint(CC_INFO, "Frosted Glass: {} fast blurs while the map moved, {:.3f} ms average", _frosted.fast_blurs, ms(_frosted.fast_time).count() / _frosted.fast_blurs);
+	if (_frosted_fast_trial >= 10) IConsolePrint(CC_INFO, "Frosted Glass: while the map moves: {} (the first ten fast blurs took {:.3f} ms on average; the limit is 0.75 ms)", _frosted_fast_too_slow ? "the plain tint" : "the fast blur", ms(_frosted_fast_trial_time).count() / 10);
 	IConsolePrint(CC_INFO, "Frosted Glass: blurs for a new panel {}, the map moved {}, refresh {}, parts {}; {} panels cached; {} drawn with the plain tint while the map moved", _frosted.new_panel, _frosted.map_moved, _frosted.refresh, _frosted.parts, _frosted_cache.size(), _frosted.tint_only);
 	_frosted = {};
 }

@@ -62,32 +62,35 @@ void Blitter_32bppBase::DrawRectRGBA(void *video, int width, int height, Colour 
  * Frosted Glass (round 9 design, 4.3 d): downsample 4x, two separable 3x3 box passes, upsample with bilinear
  * filtering, the tint blended in as each pixel is written. Each small row is widened once and shared by the output
  * rows between it and the next. Edges are clamped: pixels outside the rectangle are never read (they may already be
- * blurred).
+ * blurred). The fast blur (while the map moves; round 10 design, 9.1) downsamples 8x with one box pass: about the
+ * same softness for a quarter of the work.
  */
-bool Blitter_32bppBase::BlurRect(void *video, int width, int height, Colour tint, uint32_t *out)
+bool Blitter_32bppBase::BlurRect(void *video, int width, int height, Colour tint, uint32_t *out, bool fast)
 {
-	constexpr int F = 4;
+	const int F = fast ? 8 : 4;
+	const int passes = fast ? 1 : 2;
 	int sw = (width + F - 1) / F;
 	int sh = (height + F - 1) / F;
 	size_t n = static_cast<size_t>(sw) * sh;
 	std::vector<uint16_t> planes(n * 4);
 	uint16_t *pr = planes.data(), *pg = pr + n, *pb = pg + n, *tmp = pb + n;
 
-	/* Downsample: the average of each F x F block. */
+	/* Downsample: the average of each F x F block; the fast blur averages every second pixel of it each way. */
+	const int step = fast ? 2 : 1;
 	for (int y = 0; y < sh; y++) {
 		int ny = std::min(F, height - y * F);
 		for (int x = 0; x < sw; x++) {
 			int nx = std::min(F, width - x * F);
-			uint32_t r = 0, g = 0, b = 0;
-			for (int dy = 0; dy < ny; dy++) {
+			uint32_t r = 0, g = 0, b = 0, count = 0;
+			for (int dy = 0; dy < ny; dy += step) {
 				const Colour *row = (const Colour *)video + static_cast<size_t>(y * F + dy) * _screen.pitch + x * F;
-				for (int dx = 0; dx < nx; dx++) {
+				for (int dx = 0; dx < nx; dx += step) {
 					r += row[dx].r;
 					g += row[dx].g;
 					b += row[dx].b;
+					count++;
 				}
 			}
-			uint32_t count = nx * ny;
 			size_t i = static_cast<size_t>(y) * sw + x;
 			pr[i] = r / count;
 			pg[i] = g / count;
@@ -97,7 +100,7 @@ bool Blitter_32bppBase::BlurRect(void *video, int width, int height, Colour tint
 
 	/* Two separable 3-wide box passes per plane (x 21846 >> 16 divides by 3). */
 	for (uint16_t *p : {pr, pg, pb}) {
-		for (int pass = 0; pass < 2; pass++) {
+		for (int pass = 0; pass < passes; pass++) {
 			for (int y = 0; y < sh; y++) {
 				const uint16_t *s = p + static_cast<size_t>(y) * sw;
 				uint16_t *d = tmp + static_cast<size_t>(y) * sw;

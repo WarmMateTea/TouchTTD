@@ -596,6 +596,8 @@ static Rect GetSheetSlot()
 	int bottom = toolbar != nullptr ? toolbar->top : (dock != nullptr ? dock->top : safe.bottom + 1);
 	/* A full sheet stops below the map strip and below any banner, so its title is never covered. */
 	int sheet_top = safe.top + ScaleGUITrad(MOBILE_MAP_STRIP);
+	/* At full height the sheet's top sits 12 below the pill (round 10 design, 9.5). */
+	if (const Window *status = FindWindowById(WindowClass::MobileStatus, 0); status != nullptr) sheet_top = std::max(sheet_top, status->top + status->height + ScaleGUITrad(12));
 	for (WindowClass cls : {WindowClass::MobileNews, WindowClass::MobileError, WindowClass::MobileTips}) {
 		if (const Window *banner = FindWindowById(cls, 0); banner != nullptr) sheet_top = std::max(sheet_top, banner->top + banner->height);
 	}
@@ -1008,8 +1010,10 @@ struct MobileHubTabsWindow : Window {
 
 	bool OnDragStart(Point pt, WidgetID widget) override
 	{
-		/* Portrait: the grabber row follows the finger (round 9 design, 3.4). */
-		if (!this->portrait || widget != WID_MHUB_CAPTION) return false;
+		/* Portrait: the grabber row follows the finger (round 9 design, 3.4); so does a vertical drag on the tabs, and a
+		 * swipe never switches tabs (round 10 design, 9.6). */
+		bool tabs = (widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST) || widget == WID_MHUB_TAB_TRACK || widget == WID_MHUB_TAB_ROW;
+		if (!this->portrait || (widget != WID_MHUB_CAPTION && !tabs)) return false;
 		this->drag_start_y = pt.y;
 		return true;
 	}
