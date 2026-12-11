@@ -291,7 +291,7 @@ public:
 		}
 
 		/* A variable font (the mobile layout's Glass skin uses one): pick the weight the skin asks for. */
-		if (FT_HAS_MULTIPLE_MASTERS(face)) SetVariableWeight(face, GetMobileSkinFontWeight());
+		if (FT_HAS_MULTIPLE_MASTERS(face)) SetVariableWeight(face, GetMobileSkinFontWeight(fs));
 
 		return LoadFont(fs, face, font_name, GetFontCacheFontSize(fs));
 	}

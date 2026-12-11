@@ -3120,7 +3120,8 @@ void NWidgetLeaf::Draw(const Window *w)
 			int left = CentreBounds(r.left, r.right + 1, d.width) + offset;
 			Rect icon{left, top, left + static_cast<int>(d.width) - 1, top + static_cast<int>(d.height) - 1};
 			if (!MobileSkinDrawMonoIcon(mono, icon, 18, clicked, this->IsDisabled())) DrawSprite(sprite, this->IsDisabled() ? PALETTE_TO_GREY : PAL_NONE, left, top);
-			DrawString(r.left + ScaleGUITrad(1), r.right - ScaleGUITrad(1), top + d.height + gap, label, this->IsDisabled() ? TextColour::Grey : TextColour::Black, AlignmentH::Centre, false, FontSize::Normal);
+			/* The selected tool's label is bold (round 10 design, 9.2). */
+			DrawString(r.left + ScaleGUITrad(1), r.right - ScaleGUITrad(1), top + d.height + gap, label, this->IsDisabled() ? TextColour::Grey : TextColour::Black, AlignmentH::Centre, false, clicked ? MobileBoldFont() : FontSize::Normal);
 			break;
 		}
 
@@ -3155,7 +3156,9 @@ void NWidgetLeaf::Draw(const Window *w)
 				Rect icon_rect = Rect{left, r.top, left + width - 1, r.bottom}.WithWidth(icon, rtl);
 				DrawMobileIconCentred(lead, icon_rect, icon, MobileSkinTextPixelColour(this->IsDisabled() ? MobileSkinText::ButtonDisabled : MobileSkinText::Button));
 				Rect text_rect = Rect{left, r.top, left + width - 1, r.bottom}.Indent(icon + gap, rtl);
-				DrawString(text_rect.left, text_rect.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(this->text_size)), text, dim_go ? MobileSkinTextColour(MobileSkinText::ButtonDisabled, TextColour::Grey) : ExtendedTextColour{this->text_colour}, AlignmentH::Centre, false, this->text_size);
+				/* Labels on filled buttons are bold (round 10 design, 9.2). */
+				FontSize label_font = this->text_size == FontSize::Normal && !dim_go ? MobileBoldFont() : this->text_size;
+				DrawString(text_rect.left, text_rect.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(label_font)), text, dim_go ? MobileSkinTextColour(MobileSkinText::ButtonDisabled, TextColour::Grey) : ExtendedTextColour{this->text_colour}, AlignmentH::Centre, false, label_font);
 				break;
 			}
 			/* Skins with mono icons: the ✕ and ‹ buttons are icons, not pixel-font symbols (round 9 design, 2.4.5). */
@@ -3167,7 +3170,9 @@ void NWidgetLeaf::Draw(const Window *w)
 			/* Mobile layout: text at the start or end of a button (menu items) keeps the inset of list rows. */
 			Rect label = r;
 			if (this->align.h != AlignmentH::Centre && IsMobileLayout()) label = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
-			DrawLabel(label, this->text_colour, GetStringForWidget(w, this, (type & WWT_MASK) == WWT_TEXTBTN_2 && clicked), this->align, this->text_size);
+			/* The selected tab is bold (round 10 design, 9.2). */
+			FontSize label_font = clicked && this->text_size == FontSize::Normal && IsMobileSegmentWidget(w, this->index) ? MobileBoldFont() : this->text_size;
+			DrawLabel(label, this->text_colour, GetStringForWidget(w, this, (type & WWT_MASK) == WWT_TEXTBTN_2 && clicked), this->align, label_font);
 			break;
 		}
 
