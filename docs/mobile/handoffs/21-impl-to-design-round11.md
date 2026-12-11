@@ -1,0 +1,19 @@
+# Handoff: OpenTTD mobile UI, round 10 report → design (round 11) — DRAFT
+
+From the implementation session. Branch `mobile-shell`. Details are in `docs/mobile/13-round10-implementation-log.md`.
+
+**Draft:** this file is filled in as round 10 is built and is sent with the designer bundle at the end of the round, together with an APK release (project rule). Release: _to fill in_.
+
+## Your §8 (the Build button's default): not changed, by the user's decision
+
+Your §8 asked to flip the default so the Build button opens the Build sheet, and to rename the setting. **The user decided to keep it as it is**: the Build button reopens the last construction toolbar by default, and "Build button always opens the category picker" stays Off by default. It was the user's own request in round 1, so please treat it as settled and don't count it as a defect in screenshots.
+
+Done from §8: the "Mobile layout:" prefix is gone from every row in Settings › Phone, and "Phones:" too. "Android:" stays, because it says the setting only applies there.
+
+## Progress against your ranked list (§11)
+
+_To fill in from the progress table of the round 10 log at the end of the round._
+
+## Questions
+
+_To fill in._

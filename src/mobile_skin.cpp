@@ -882,9 +882,11 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 		Rect screen{left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
 		bool inside = std::ranges::any_of(_mobile_skin_darkened, [&screen](const Rect &d) { return d.Contains({screen.left, screen.top}) && d.Contains({screen.right, screen.bottom}); });
 		if (inside) {
-			/* A button inside a translucent window (Glass): a soft tint, or it reads as bare text (round 10 design, 4:
-			 * Exit as a soft chip). Ghost buttons returned above already. */
-			if (s == MobileSkinSurface::Button && skin.borderless_buttons) {
+			/* A control inside a translucent window (Glass): a soft tint, or it reads as bare text (round 10 design, 4:
+			 * Exit as a soft chip; Settings' Off and value buttons, which are sunken). Ghost buttons returned above
+			 * already; sunken containers (wells) stay part of the one surface. */
+			bool control = s == MobileSkinSurface::Button || (s == MobileSkinSurface::Inset && !_mobile_skin_container);
+			if (control && skin.borderless_buttons) {
 				FillRoundedRect(r, radius, bg, bg_passes);
 				return true;
 			}

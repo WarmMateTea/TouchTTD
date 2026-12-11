@@ -53,6 +53,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 19. `18-design-to-impl-round9.md`: design round 9: exact RGB colours and anti-aliased corners, a ranked problem list per skin (Slate becomes Classic dark, Flat reworked), every-skin fixes (type sizes, rows without the "i" column, search row, sheet heights), Build sheet v2, track piece cycling, bridges offered while laying track, a build queue while paused. Its boards are in `handoffs/round9-boards/`
 20. `19-impl-to-design-round10.md`: round 9 report to design: everything built against the ranked list, the Frosted Glass numbers from the phone, cap heights, the skins for a critical pass, and the decisions needed (font weight, piece icons, queue outlines, grabber gap, tab swipes)
 21. `20-design-to-impl-round10.md`: design round 10: one surface per window in the TrueType skins, the pill as one capsule, World and list sheets, the toolbar and More, the station picker redesign, dropdowns anchored at their row, the queue drawn as ghosts, bold as a second weight, piece icons. Concepts in `handoffs/round10-concepts/`
+- `handoffs/21-impl-to-design-round11.md`: round 10 report to design (draft, filled in during round 10).
 
 ## Code map
 

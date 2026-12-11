@@ -370,7 +370,12 @@ struct MobileSettingsWindow : Window {
 	 */
 	static void DrawDropdownControl(const Rect &control, const std::string &text, TextColour tc)
 	{
-		DrawFrameRect(control, Colours::Grey, {});
+		/* The TrueType skins: a soft control, radius 10 (round 10 design, 3); Glass drew no fill here. */
+		if (MobileSkinOneSurface()) {
+			DrawMobileSoftFill(control, 10);
+		} else {
+			DrawFrameRect(control, Colours::Grey, {});
+		}
 		DrawString(control.left + ScaleGUITrad(4), control.right - ScaleGUITrad(4), CentreBounds(control.top, control.bottom, GetCharacterHeight(FontSize::Normal)), text, tc, AlignmentH::Centre);
 	}
 
