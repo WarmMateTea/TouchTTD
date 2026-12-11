@@ -51,6 +51,7 @@
 #include "mobile_build.h"
 #include "mobile_gui.h"
 #include "mobile_skin.h"
+#include "mobile_icons.h"
 #include "timer/timer.h"
 #include "timer/timer_window.h"
 #include "mobile_toolbar.h"
@@ -1802,6 +1803,24 @@ public:
 };
 /* static */ StationPickerCallbacks StationPickerCallbacks::instance;
 
+/**
+ * Mobile layout: the station types the type chip offers, as (class, type) pairs: the available types of every class
+ * but the waypoint classes.
+ * @return The types.
+ */
+static std::vector<std::pair<int, int>> GetMobileStationTypes()
+{
+	const StationPickerCallbacks &cb = StationPickerCallbacks::instance;
+	std::vector<std::pair<int, int>> types;
+	for (int cls = 0; cls < cb.GetClassCount(); cls++) {
+		if (cb.GetClassName(cls) == INVALID_STRING_ID) continue;
+		for (int type = 0; type < cb.GetTypeCount(cls); type++) {
+			if (cb.IsTypeAvailable(cls, type)) types.emplace_back(cls, type);
+		}
+	}
+	return types;
+}
+
 struct BuildRailStationWindow : public PickerWindow {
 private:
 	uint coverage_height = 0; ///< Height of the coverage texts.
@@ -1901,6 +1920,21 @@ private:
 				this->SetDirty();
 				return true;
 
+			case WID_BRAS_TYPE_CHIP: {
+				/* The station types as a touch list: "Class › Type", the chosen one ticked. */
+				const StationPickerCallbacks &cb = StationPickerCallbacks::instance;
+				auto types = GetMobileStationTypes();
+				DropDownList list;
+				int selected = -1;
+				for (size_t i = 0; i < types.size(); i++) {
+					auto [cls, type] = types[i];
+					list.push_back(MakeDropDownListStringItem(GetString(STR_MOBILE_STATION_TYPE_ITEM, cb.GetClassName(cls), cb.GetTypeName(cls, type)), static_cast<int>(i)));
+					if (cls == cb.GetSelectedClass() && type == cb.GetSelectedType()) selected = static_cast<int>(i);
+				}
+				ShowDropDownList(this, std::move(list), selected, widget);
+				return true;
+			}
+
 			case WID_BRAS_JOIN: {
 				DropDownList list;
 				const std::vector<StationID> &candidates = GetMobileStationJoinCandidates();
@@ -1979,6 +2013,7 @@ public:
 			 * filters either (PickerWindow::OnInit() would add them to a container this layout doesn't have). */
 			this->GetWidget<NWidgetStacked>(WID_BRAS_SEL_JOIN)->SetDisplayedPlane(GetMobileStationJoinCandidates().empty() ? SZSP_HORIZONTAL : 0);
 			this->GetWidget<NWidgetStacked>(WID_BRAS_SEL_MOBILE_HIDDEN)->SetDisplayedPlane(SZSP_NONE);
+			this->GetWidget<NWidgetStacked>(WID_BRAS_SEL_TYPE_CHIP)->SetDisplayedPlane(GetMobileStationTypes().size() > 1 ? 0 : SZSP_NONE);
 			return;
 		}
 		this->LowerWidget(WID_BRAS_PLATFORM_DIR_X + to_underlying(_station_gui.axis));
@@ -2112,6 +2147,15 @@ public:
 				size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal));
 				break;
 
+			case WID_BRAS_TYPE_CHIP: {
+				/* As wide as the longest type name, its ▾ and the insets. */
+				const StationPickerCallbacks &cb = StationPickerCallbacks::instance;
+				uint widest = 0;
+				for (auto [cls, type] : GetMobileStationTypes()) widest = std::max(widest, GetStringBoundingBox(cb.GetTypeName(cls, type)).width);
+				size.width = std::max<uint>(size.width, widest + ScaleGUITrad(2 * 10 + 14 + 4));
+				break;
+			}
+
 			default:
 				this->PickerWindow::UpdateWidgetSize(widget, size, padding, fill, resize);
 				break;
@@ -2160,6 +2204,22 @@ public:
 				case WID_BRAS_PLATFORM_DIR_X: this->DrawMobileOrientation(r, Axis::X); return;
 				case WID_BRAS_PLATFORM_DIR_Y: this->DrawMobileOrientation(r, Axis::Y); return;
 				case WID_BRAS_TITLE: DrawMobileTitle(r, GetString(STR_MOBILE_STATION_TITLE)); return;
+				case WID_BRAS_TYPE_CHIP: {
+					/* A soft chip: the type's name and ▾ (round 10 design, 5). */
+					if (MobileSkinOneSurface()) {
+						DrawMobileSoftFill(r, 10);
+					} else {
+						DrawFrameRect(r, Colours::Grey, {});
+					}
+					const StationPickerCallbacks &cb = StationPickerCallbacks::instance;
+					Rect tr = r.Shrink(ScaleGUITrad(10), 0);
+					int icon = ScaleGUITrad(14);
+					bool rtl = _current_text_dir == TD_RTL;
+					DrawMobileIconCentred("dropdown", tr.WithWidth(icon, !rtl), icon, MobileSkinTextPixelColour(MobileSkinText::Button));
+					tr = tr.Indent(icon + ScaleGUITrad(4), !rtl);
+					DrawString(tr.left, tr.right, CentreBounds(r.top, r.bottom + 1, GetCharacterHeight(FontSize::Normal)), cb.GetTypeName(cb.GetSelectedClass(), cb.GetSelectedType()), MobileSkinTextColour(MobileSkinText::Button, TextColour::Black));
+					return;
+				}
 				case WID_BRAS_TRACKS_VALUE:
 				case WID_BRAS_LENGTH_VALUE: {
 					uint tracks, length;
@@ -2187,7 +2247,8 @@ public:
 					return;
 				}
 				case WID_BRAS_COVERAGE_TOGGLE: {
-					Rect tr = GetMobileListTextRect(r);
+					/* Lined up with the stepper rows: the picker's padding is the inset. */
+					Rect tr = IsMobileSkinned() ? r : GetMobileListTextRect(r);
 					int y = CentreBounds(r.top, r.bottom, GetCharacterHeight(FontSize::Normal));
 					bool on = _settings_client.gui.station_show_coverage;
 					DrawString(tr.left, tr.right, y, STR_MOBILE_STATION_SHOW_CATCHMENT, TextColour::Black);
@@ -2262,6 +2323,17 @@ public:
 
 	void OnDropdownSelect(WidgetID widget, int index, int click_result) override
 	{
+		if (this->mobile && widget == WID_BRAS_TYPE_CHIP) {
+			auto types = GetMobileStationTypes();
+			if (index < 0 || static_cast<size_t>(index) >= types.size()) return;
+			const StationPickerCallbacks &cb = StationPickerCallbacks::instance;
+			cb.SetSelectedClass(types[index].first);
+			cb.SetSelectedType(types[index].second);
+			this->CheckSelectedSize(StationClass::Get(_station_gui.sel_class)->GetSpec(_station_gui.sel_type));
+			MobileBuildStationResize();
+			this->SetDirty();
+			return;
+		}
 		if (this->mobile && widget == WID_BRAS_JOIN) {
 			const std::vector<StationID> &candidates = GetMobileStationJoinCandidates();
 			MobileBuildSetStationJoin(index >= 0 && static_cast<size_t>(index) < candidates.size() ? candidates[index] : NEW_STATION);
@@ -2489,6 +2561,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_station_builder_widg
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_station_builder_widgets = {
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PANEL, Colours::DarkGreen, WID_BRAS_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(NWID_SELECTION, Colours::Invalid, WID_BRAS_SEL_TYPE_CHIP),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_BRAS_TYPE_CHIP), SetMinimalSize(80, 36), SetPadding(2, 6, 2, 0), SetToolTip(STR_PICKER_STATION_TYPE_TOOLTIP),
+		EndContainer(),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_BRAS_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_MOBILE_STATION_CLOSE_TOOLTIP),
 	EndContainer(),
 	/* Every row resizes horizontally, so the picker fills a wide portrait sheet. */

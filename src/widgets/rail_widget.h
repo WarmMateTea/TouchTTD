@@ -99,6 +99,8 @@ enum BuildRailStationWidgets : WidgetID {
 	WID_BRAS_LENGTH_VALUE,         ///< Mobile layout: the platform length.
 	WID_BRAS_LENGTH_PLUS,          ///< Mobile layout: one tile longer.
 	WID_BRAS_SEL_MOBILE_HIDDEN,    ///< Mobile layout: never shown; holds the 1-7 buttons the shared code still sets.
+	WID_BRAS_SEL_TYPE_CHIP,        ///< Mobile layout: selection showing the type chip when there is more than one station type.
+	WID_BRAS_TYPE_CHIP,            ///< Mobile layout: the station type as a soft chip; opens the list of types (round 10 design, 5).
 
 	WID_BRAS_PLATFORM_NUM_BEGIN = WID_BRAS_PLATFORM_NUM_1 - 1, ///< Helper for determining the chosen platform width.
 	WID_BRAS_PLATFORM_LEN_BEGIN = WID_BRAS_PLATFORM_LEN_1 - 1, ///< Helper for determining the chosen platform length.

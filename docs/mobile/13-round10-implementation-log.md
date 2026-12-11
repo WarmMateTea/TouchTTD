@@ -17,7 +17,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 4 | Toolbar and More (§4) | Built (part L); padding 6 and Flat ghost tools left |
 | 5 | Dropdowns anchored at their row (§6) | Built (part M); ▴ on the opener and short sheet titles left |
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision); prefixes dropped (part N) |
-| 7 | Station picker redesign (§5) | Part O: orientation, steppers, catchment switch, hint; type chip and join colour left |
+| 7 | Station picker redesign (§5) | Parts O, P: orientation, steppers, catchment switch, hint, status, type chip; join colour left |
 | 8 | Queue preview (§7) | Not started |
 | 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Not started |
 | 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Not started |
@@ -269,3 +269,18 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 **Screenshot:** `screenshots/round10/P-station-picker-night.png`.
 
 - **Incident and tip:** a Python one-liner ending in `open(p,'w').write(open(p).read())` emptied `src/rail_gui.cpp`, because `open(p,'w')` truncates the file before the read runs. The file was restored from git and the edits reapplied from script files. Write edit scripts to files, and never open the same path for writing and reading in one expression.
+
+## Part P: station picker, second part (§5)
+
+- **Toolbar status:**
+  - Now "Station: 3 × 2 · £1,770" over "Drag a corner to resize". When the footprint joins a station, the second line is "Joins X · drag a corner to resize".
+  - The strings carry a line break (`{}`). `DrawMobileToolbarStatus` cuts at a line break when there is one, else after the tool's name. In Classic the break wraps as before.
+  - The join string's parameters moved (money before the station); its one caller in mobile_build.cpp was updated.
+- **Station type chip:**
+  - A soft chip in the header, between the title and ✕ (`WID_BRAS_TYPE_CHIP` in `WID_BRAS_SEL_TYPE_CHIP`, new IDs at the end of the enum).
+  - It shows the selected type and ▾, and is shown only when there is more than one available type (`GetMobileStationTypes`: every class but waypoint classes, available types only).
+  - A tap opens the touch list "Class › Type" (`STR_MOBILE_STATION_TYPE_ITEM`). A pick sets the class and type through `StationPickerCallbacks`, checks the size (`CheckSelectedSize`) and resizes a pending footprint.
+  - Tested with the chip forced on (only the default station exists headless): the list opens at the chip, and picking works. Screenshot: `screenshots/round10/P-station-type-chip-forced.png`.
+- The catchment row's label lines up with Tracks and Length; it had the list inset on top of the picker's padding.
+- **Still not done:** the pending outline in the joined station's colour; "Along ↗ / ↘"; the disabled stepper plate.
+- Screenshot: `screenshots/round10/P-station-pending-glass.png`.

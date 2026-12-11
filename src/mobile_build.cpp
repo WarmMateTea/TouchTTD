@@ -846,7 +846,7 @@ static std::string GetSelectionCostText(const PendingSelection &sel, Money cost)
 		uint tracks, length;
 		GetRailStationTracksAndLength(ta.w, ta.h, tracks, length);
 		StationID join = GetMobileStationJoinShown();
-		if (join != NEW_STATION && Station::IsValidID(join)) return GetString(STR_MOBILE_BUILD_STATUS_STATION_JOIN, tracks, length, join, money);
+		if (join != NEW_STATION && Station::IsValidID(join)) return GetString(STR_MOBILE_BUILD_STATUS_STATION_JOIN, tracks, length, money, join);
 		return GetString(STR_MOBILE_BUILD_STATUS_STATION, tracks, length, money);
 	}
 	if (sel.depot) return GetString(sel.depot_faces_track ? (sel.IsRoad() ? STR_MOBILE_BUILD_STATUS_DEPOT_FACES_ROAD : STR_MOBILE_BUILD_STATUS_DEPOT_FACES_TRACK) : STR_MOBILE_BUILD_STATUS_DEPOT_CHECK, money);
@@ -2545,10 +2545,18 @@ void DrawMobileToolbarStatus(const Rect &r, bool tools_hidden)
 	Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
 	if (colour == TextColour::Red) tr = DrawMobileStatusWarning(tr, r);
 	int line = GetCharacterHeight(FontSize::Normal);
-	if (size_t colon = status.find(": "); colon != std::string::npos && colour != TextColour::Red && MobileSkinOneSurface()) {
+	/* The second line starts at a line break if there is one ("Station: 2 × 5 · £3,800" / "Drag a corner to resize"),
+	 * else after the tool's name. */
+	size_t cut = status.find('\n');
+	size_t skip = 1;
+	if (cut == std::string::npos) {
+		cut = status.find(": ");
+		skip = 2;
+	}
+	if (cut != std::string::npos && colour != TextColour::Red && MobileSkinOneSurface()) {
 		int top = CentreBounds(r.top, r.bottom + 1, 2 * line);
-		DrawString(tr.left, tr.right, top, status.substr(0, colon), colour);
-		DrawString(tr.left, tr.right, top + line, status.substr(colon + 2), MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black));
+		DrawString(tr.left, tr.right, top, status.substr(0, cut), colour);
+		DrawString(tr.left, tr.right, top + line, status.substr(cut + skip), MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black));
 		return;
 	}
 	int lines_height = std::min<int>(tr.Height(), line * 2);
