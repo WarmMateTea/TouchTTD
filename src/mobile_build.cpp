@@ -2359,13 +2359,67 @@ void ClearMobileBuildQueue()
  * @param[out] badge Whether the item's number badge goes on this tile (the middle of its area).
  * @return The item's number, 1-based, or 0 when the tile isn't queued.
  */
-int GetMobileQueueTile(TileIndex tile, bool &badge)
+/**
+ * Whether a tile is on a selection's track line, and which piece of it goes there: the test the autorail highlight
+ * makes for the selection being dragged (viewport.cpp, IsPartOfAutoLine()), for any selection.
+ * @param sel The selection.
+ * @param tile The tile.
+ * @param[out] dir The line's direction (#HT_DIR_X ... #HT_DIR_VR).
+ * @param[out] side For a diagonal line: which of its two pieces (0 or 1).
+ * @return \c false when the selection isn't a track line, or the tile isn't on it.
+ */
+static bool GetSelectionLinePiece(const PendingSelection &sel, TileIndex tile, HighLightStyle &dir, uint &side)
+{
+	HighLightStyle drag = sel.drawstyle & HT_DRAG_MASK;
+	dir = sel.drawstyle & HT_DIR_MASK;
+	side = 0;
+	TileIndex start = TileVirtXY(sel.selstart.x, sel.selstart.y);
+	if (drag == HT_RAIL) return tile == start; // One piece, on its tile.
+	if (drag != HT_LINE || !sel.Area().Contains(tile)) return false;
+	int px = static_cast<int>(TileX(tile) * TILE_SIZE) - (sel.selstart.x & ~static_cast<int>(TILE_UNIT_MASK));
+	int py = static_cast<int>(TileY(tile) * TILE_SIZE) - (sel.selstart.y & ~static_cast<int>(TILE_UNIT_MASK));
+	bool on;
+	switch (dir) {
+		case HT_DIR_X: on = py == 0; break;
+		case HT_DIR_Y: on = px == 0; break;
+		case HT_DIR_HU: on = px == -py || px == -py - 16; break;
+		case HT_DIR_HL: on = px == -py || px == -py + 16; break;
+		case HT_DIR_VL: on = px == py || px == py + 16; break;
+		case HT_DIR_VR: on = px == py || px == py - 16; break;
+		default: return false;
+	}
+	if (!on) return false;
+	if (dir != HT_DIR_X && dir != HT_DIR_Y) side = Delta(Delta(TileX(start), TileX(tile)), Delta(TileY(start), TileY(tile)));
+	return side <= 1;
+}
+
+/**
+ * A tile of a construction queued while paused (round 10 design, 7): only the tiles that change. A track line counts
+ * the tiles on the line and says which piece goes there; anything else counts its whole area.
+ * @param tile The tile.
+ * @param[out] badge Whether the item's number goes on this tile: its first tile.
+ * @param[out] dir For a track line: its direction, else #HT_DIR_END.
+ * @param[out] side For a diagonal line: which of its two pieces.
+ * @return The item's number (1 for the first), or 0 when no queued item covers the tile.
+ */
+int GetMobileQueueTile(TileIndex tile, bool &badge, HighLightStyle &dir, uint &side)
 {
 	badge = false;
+	dir = HT_DIR_END;
+	side = 0;
 	for (size_t i = 0; i < _mobile_build_queue.size(); i++) {
-		TileArea ta = _mobile_build_queue[i].sel.Area();
-		if (!ta.Contains(tile)) continue;
-		badge = tile == TileAddXY(ta.tile, ta.w / 2, ta.h / 2);
+		const PendingSelection &sel = _mobile_build_queue[i].sel;
+		HighLightStyle drag = sel.drawstyle & HT_DRAG_MASK;
+		bool line = (drag == HT_LINE || drag == HT_RAIL) && sel.IsRail() && !sel.station && !sel.depot && !sel.IsSignals() && !sel.tunnel;
+		if (line) {
+			if (!GetSelectionLinePiece(sel, tile, dir, side)) {
+				dir = HT_DIR_END;
+				continue;
+			}
+		} else if (!sel.Area().Contains(tile)) {
+			continue;
+		}
+		badge = tile == TileVirtXY(sel.selstart.x, sel.selstart.y) || (!line && tile == sel.Area().tile && !sel.Area().Contains(TileVirtXY(sel.selstart.x, sel.selstart.y)));
 		return static_cast<int>(i + 1);
 	}
 	return 0;

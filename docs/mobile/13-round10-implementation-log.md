@@ -18,7 +18,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 5 | Dropdowns anchored at their row (§6) | Built (part M); ▴ on the opener and short sheet titles left |
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision); prefixes dropped (part N) |
 | 7 | Station picker redesign (§5) | Parts O, P: orientation, steppers, catchment switch, hint, status, type chip; join colour left |
-| 8 | Queue preview (§7) | Not started |
+| 8 | Queue preview (§7) | Part Q: only the changed tiles, pieces, first-tile badge; tap/long-press and overlaps left |
 | 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Not started |
 | 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Not started |
 | 11 | Round 9 leftovers | Not started |
@@ -284,3 +284,20 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 - The catchment row's label lines up with Tracks and Length; it had the list inset on top of the picker's padding.
 - **Still not done:** the pending outline in the joined station's colour; "Along ↗ / ↘"; the disabled stepper plate.
 - Screenshot: `screenshots/round10/P-station-pending-glass.png`.
+
+## Part Q: queued items show what will be built (§7, first part)
+
+- `GetMobileQueueTile` (mobile_build.cpp) counts only the tiles that change.
+  - A queued **track line** counts the tiles on its line and says which piece goes on each: `GetSelectionLinePiece`, the autorail highlight's own test (viewport.cpp, `IsPartOfAutoLine()` and the piece side), applied to any selection rather than the one being dragged.
+  - Anything else (stations, depots, signals, tunnels, roads) keeps its whole area, since all of it changes.
+- `DrawTileSelection` (viewport.cpp) draws, on a queued line's tiles, the same autorail pieces the pending selection shows, inside the tile outline.
+- The number badge is on the item's first tile (where the drag began), not in the middle of its rectangle.
+- A diagonal line used to outline its whole bounding rectangle (a 3×3 grid for three tiles); now only the three tiles.
+- `mobile_build.h` now includes `tilehighlight_type.h` (`HighLightStyle` in the new signature).
+- Screenshot: `screenshots/round10/P-queue-ghost-pieces.png` (item 1 diagonal, item 2 straight).
+
+**Not done yet in §7:**
+- Real sprites at 60 %: the ghost is the autorail highlight. Drawing track that isn't built would need the rail drawing code to take a fake tile.
+- The dashed select outline with an 18 % fill.
+- Tapping a ghost to open the queue sheet on its row; a long press to ask "Remove from queue?".
+- The "may fail: overlaps item 1" warning.

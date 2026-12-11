@@ -1171,11 +1171,15 @@ static void DrawTileSelection(const TileInfo *ti)
 	}
 	if (DiagDirection dir; GetMobileBuildDepotArrow(ti->tile, dir)) DrawMobileDepotArrow(ti, dir);
 
-	/* Constructions queued while paused: outlined, with their number in the middle (round 9 design, 7). */
+	/* Constructions queued while paused (round 10 design, 7): only the tiles that change, outlined; a track line shows
+	 * its pieces as the pending selection does; the number on the first tile. A pending selection draws above. */
 	bool badge;
-	if (int number = GetMobileQueueTile(ti->tile, badge); number > 0) {
+	HighLightStyle dir;
+	uint side;
+	if (int number = GetMobileQueueTile(ti->tile, badge, dir, side); number > 0) {
 		AutoRestoreBackup adding(_vd.adding_handles, true);
 		DrawTileSelectionRect(ti, PALETTE_SEL_TILE_BLUE);
+		if (dir < HT_DIR_END) DrawAutorailSelection(ti, _autorail_type[dir][side]);
 		if (badge) _vd.queue_badges.push_back({RemapCoords(ti->x + TILE_SIZE / 2, ti->y + TILE_SIZE / 2, ti->z + GetPartialPixelZ(TILE_SIZE / 2, TILE_SIZE / 2, ti->tileh)), number});
 	}
 }
