@@ -135,9 +135,10 @@ public:
 	 * @param height The height of the rectangle.
 	 * @param tint The tint, blended over the blurred pixels by its alpha.
 	 * @param out If not \c nullptr, the result is also copied here (32 bpp, \a width per row).
+	 * @param fast A cheaper blur, for while the map moves: 8x downsampling and one box pass.
 	 * @return \c true when it was blurred.
 	 */
-	virtual bool BlurRect([[maybe_unused]] void *video, [[maybe_unused]] int width, [[maybe_unused]] int height, [[maybe_unused]] Colour tint, [[maybe_unused]] uint32_t *out) { return false; }
+	virtual bool BlurRect([[maybe_unused]] void *video, [[maybe_unused]] int width, [[maybe_unused]] int height, [[maybe_unused]] Colour tint, [[maybe_unused]] uint32_t *out, [[maybe_unused]] bool fast = false) { return false; }
 
 	/**
 	 * Write true-colour pixels to the screen (a cached Frosted Glass panel): only blitters with true colour do.

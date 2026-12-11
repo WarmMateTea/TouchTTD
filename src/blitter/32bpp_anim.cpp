@@ -388,9 +388,9 @@ bool Blitter_32bppAnim::WriteRGBA(void *video, const uint32_t *src, int width, i
 	return true;
 }
 
-bool Blitter_32bppAnim::BlurRect(void *video, int width, int height, Colour tint, uint32_t *out)
+bool Blitter_32bppAnim::BlurRect(void *video, int width, int height, Colour tint, uint32_t *out, bool fast)
 {
-	if (!Blitter_32bppOptimized::BlurRect(video, width, height, tint, out)) return false;
+	if (!Blitter_32bppOptimized::BlurRect(video, width, height, tint, out, fast)) return false;
 	if (_screen_disable_anim) return true;
 	/* The blurred pixels aren't palette colours: palette animation must not repaint them. */
 	uint16_t *anim_line = this->ScreenToAnimationBuffer(video);

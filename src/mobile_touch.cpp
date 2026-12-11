@@ -34,6 +34,7 @@
 #include "openttd.h"
 
 #include "widgets/smallmap_widget.h"
+#include "widgets/mobile_widget.h"
 
 #include "table/strings.h"
 
@@ -238,6 +239,16 @@ static void StartDrag(Point current)
 		return;
 	}
 
+	/* A band 12 above a hub sheet's top edge grabs the sheet too (round 10 design, 9.5). */
+	if (Window *tabs = FindWindowById(WindowClass::MobileHubTabs, 0); tabs != nullptr && _touch.start.y < tabs->top && _touch.start.y >= tabs->top - ScaleGUITrad(12) &&
+			_touch.start.x >= tabs->left && _touch.start.x < tabs->left + tabs->width && tabs->OnDragStart({_touch.start.x - tabs->left, 0}, WID_MHUB_CAPTION)) {
+		_touch.mode = TouchMode::ItemDrag;
+		_touch.drag_cls = tabs->window_class;
+		_touch.drag_num = tabs->window_number;
+		tabs->OnLongPressMove({current.x - tabs->left, current.y - tabs->top});
+		return;
+	}
+
 	Window *w = FindWindowFromPt(_touch.start.x, _touch.start.y);
 	if (w != nullptr && w->window_class != WindowClass::MainWindow) {
 		const NWidgetCore *nw = w->nested_root->GetWidgetFromPos(_touch.start.x - w->left, _touch.start.y - w->top);
@@ -262,6 +273,15 @@ static void StartDrag(Point current)
 				_touch.list_step = sb->GetCapacity() > 0 ? std::max<int>(1, nw->current_y / sb->GetCapacity()) : std::max<int>(1, w->resize.step_height > 1 ? w->resize.step_height : GetCharacterHeight(FontSize::Normal));
 				return;
 			}
+		}
+		/* Elements act on lift, within the slop (round 10 design, 9.5): a drag that starts on a button, the pill or a
+		 * tab is no press there, so it never opens anything. Scrollbars, viewports and the sliders of the game options
+		 * and music windows still take a press and follow the finger. */
+		bool follows = nw != nullptr && (nw->type == NWID_VSCROLLBAR || nw->type == NWID_HSCROLLBAR || nw->type == NWID_VIEWPORT);
+		if (w->window_class == WindowClass::GameOptions || w->window_class == WindowClass::Music) follows = true;
+		if (!follows) {
+			_touch.mode = TouchMode::Ignore;
+			return;
 		}
 	}
 
