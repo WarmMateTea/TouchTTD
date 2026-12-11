@@ -137,3 +137,16 @@ Applies to the TrueType skins (`MobileSkinOneSurface()`: Flat, Glass, Night); Cl
 - Screenshot: `screenshots/round10/P-build-sheet-glass-soft-rows.png`. Its ✕ is still the square one: the Build sheet is its own window, not the hub tabs window (left for item 4 with the other ✕ buttons).
 - **Tip:** a wait loop like `until ! pgrep -f "make -j8 openttd"; do sleep 10; done` never ends, because `pgrep -f` matches the loop's own shell, whose command line contains the same text. Run the build itself in the background and wait for its completion notice instead.
 - **Tip:** a change to `mobile_skin.h` or a `widgets/*.h` header rebuilds most of the game (over 10 minutes here). Run such builds in the background, not under a 10-minute foreground timeout.
+
+## Part K: phone check (11 Dec)
+
+- Installed `e3787566ce` on the phone (push + `pm install -r`; adb port 39751). Symbols: `scratchpad/symbols/libmain-e3787566ce.so`.
+- On the user's game, paused throughout, switched to Night through Settings › Phone › Interface style:
+  - **Dock (§2): passes.** One surface, no border line, the hub buttons without fill, the active hub in select, Build in go.
+  - **Pill:** one capsule, as headless.
+  - **World sheet** (segmented tabs, 44 rows, footer): as headless.
+- Then back to Classic, and the phone was left on its home screen, as found.
+- **Finding:** the minimap button sits at the very top, beside the camera cutout (round 4's "against the cutout" placement: the cutout is in the middle, so the right edge is free up to the top). The usual portrait screenshot crops 110 px off the top and hides it. In game the status bar is hidden, so an uncropped shot (`FULL=1`) shows no notifications.
+- **Found, for later:**
+  - In Night, Settings' sub-pages show no ← back button next to "Settings" (the space is empty); the top level shows it.
+  - In Night, one tap on the Interface style dropdown both opened it and picked the first entry (Classic). The list probably opened under the finger and took the release as a choice. Look at it with item 5 (dropdowns at their row).
