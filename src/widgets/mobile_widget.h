@@ -551,4 +551,10 @@ enum MobileRefitWidgets : WidgetID {
 	WID_MRF_REFIT, ///< Refit.
 };
 
+/** Widgets of the long-press menu of track pieces (round 10 design, 9.3). */
+enum MobilePieceMenuWidgets : WidgetID {
+	WID_MPM_FIRST, ///< The first piece; the six follow in the cycle's order.
+	WID_MPM_LAST = WID_MPM_FIRST + 5, ///< The last piece.
+};
+
 #endif /* WIDGETS_MOBILE_WIDGET_H */

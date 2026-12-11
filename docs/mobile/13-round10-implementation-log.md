@@ -19,7 +19,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision); prefixes dropped (part N) |
 | 7 | Station picker redesign (§5) | Parts O, P: orientation, steppers, catchment switch, hint, status, type chip; join colour left |
 | 8 | Queue preview (§7) | Parts Q, R: only the changed tiles, pieces, first-tile badge, tap opens its row; long press and overlaps left |
-| 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Bold built (part S); piece icons next |
+| 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Built (parts S, T) |
 | 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Not started |
 | 11 | Round 9 leftovers | Not started |
 
@@ -325,3 +325,14 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 - Classic and Classic dark are unchanged (checked).
 - **Side effect:** other uses of the large font in those skins (big headlines) are now bold at the normal size. None stood out headless; check the news banner and the high scores on the phone.
 - Screenshot: `screenshots/round10/P-bold-title-tab-night.png`.
+
+## Part T: the piece menu as a 3×2 grid of icons (§9.3)
+
+- A long press on a single pending track piece opens `MobilePieceMenuWindow` (mobile_gui.cpp) instead of a text dropdown.
+  - It has a new window class at the end of the enum, `WindowClass::MobilePieceMenu`, and widgets `WID_MPM_FIRST`… `WID_MPM_LAST` (a new prefix, checked for collisions).
+  - It sits above the toolbar's status line (`ShowMobilePieceMenu`).
+- The cells are 68 tall, one style for all, each with its icon (`piece_x/y/n/e/s/w`, 28) and its name in the small font. The piece in review is in select at radius 12; pieces already on the tile are disabled. A tap picks (`MobileBuildSetTrackPiece`), and a tap elsewhere closes the menu (`OnFocusLost`).
+- **Test console command** `mobile_piece_menu`: opens the menu for the single pending piece, as a long press does. xdotool can't make a long press, so headless needs this. `MobileBuildShowPieceMenuForPending` in mobile_build.cpp.
+- **Fix to part S:** a label next to an icon was measured in the regular font and drawn in bold, which cut "Build" and "Exit" ("Bu…", "E…"). It's now measured in the font it's drawn in, and only filled capsules (Build) are bold; Exit, a soft chip, is regular.
+- Tested headless (Night): one track piece; `mobile_piece_menu`; "Top corner" picked (status "3 of 6").
+- Screenshot: `screenshots/round10/P-piece-menu-night.png`.

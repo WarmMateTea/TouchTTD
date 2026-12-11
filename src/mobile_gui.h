@@ -26,6 +26,7 @@ static constexpr int MOBILE_LIST_FOOTER = 32;
 
 bool IsMobileLayout();
 void ShowMobileBuildQueue(size_t focus = SIZE_MAX);
+void ShowMobilePieceMenu(const Window *toolbar, WidgetID status, int current, const std::array<bool, 6> &there);
 void ApplyMobileListSpacing(Window *w, WidgetID search, WidgetID footer);
 void DrawMobileListFooterLine(const Rect &r);
 Rect GetMobileListTextRect(const Rect &r);

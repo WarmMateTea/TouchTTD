@@ -1294,15 +1294,24 @@ bool MobileBuildShowPieceMenu(TileIndex tile)
 	if (_mb.state != MobileBuildState::Pending || !IsSingleTrackPiece(_mb.sel) || tile != _mb.sel.StartTile()) return false;
 	Window *toolbar = GetSelectionToolbar(_mb.sel);
 	if (toolbar == nullptr) return false;
-	static const StringID names[] = {STR_MOBILE_PIECE_X, STR_MOBILE_PIECE_Y, STR_MOBILE_PIECE_TOP, STR_MOBILE_PIECE_RIGHT, STR_MOBILE_PIECE_BOTTOM, STR_MOBILE_PIECE_LEFT};
-	DropDownList list;
+	/* A 3×2 grid of the pieces' icons (round 10 design, 9.3); pieces already there can't be chosen. */
+	std::array<bool, 6> there{};
 	for (uint i = 0; i < std::size(TRACK_PIECE_CYCLE); i++) {
 		Track track = static_cast<Track>(TRACK_PIECE_CYCLE[i]);
-		bool there = IsPlainRailTile(tile) && HasTrack(tile, track);
-		list.push_back(MakeDropDownListStringItem(names[i], static_cast<int>(i), there));
+		there[i] = IsPlainRailTile(tile) && HasTrack(tile, track);
 	}
-	ShowDropDownList(toolbar, std::move(list), static_cast<int>(GetTrackPieceIndex(_mb.sel)), WID_RAT_STATUS);
+	ShowMobilePieceMenu(toolbar, WID_RAT_STATUS, static_cast<int>(GetTrackPieceIndex(_mb.sel)), there);
 	return true;
+}
+
+/**
+ * The long-press menu for the single pending piece, wherever it is (the console's `mobile_piece_menu`, for testing
+ * without touch).
+ * @return \c true when the menu opened.
+ */
+bool MobileBuildShowPieceMenuForPending()
+{
+	return _mb.state == MobileBuildState::Pending && MobileBuildShowPieceMenu(_mb.sel.StartTile());
 }
 
 /**

@@ -3148,16 +3148,16 @@ void NWidgetLeaf::Draw(const Window *w)
 			if (this->GetString() == STR_MOBILE_BUILD_EXIT && IsMobileSkinned() && GetMobileSkin().mono_icons) lead = "back";
 			if (!lead.empty() && HasMobileIcon(lead)) {
 				std::string text = GetStringForWidget(w, this);
+				/* Labels on filled buttons (Build) are bold (round 10 design, 9.2); Exit, a soft chip, is not. */
+				FontSize label_font = capsule && this->text_size == FontSize::Normal && !dim_go ? MobileBoldFont() : this->text_size;
 				int icon = ScaleGUITrad(16);
 				int gap = ScaleGUITrad(6);
-				int width = icon + gap + GetStringBoundingBox(text, this->text_size).width;
+				int width = icon + gap + GetStringBoundingBox(text, label_font).width;
 				int left = CentreBounds(r.left, r.right + 1, width);
 				bool rtl = _current_text_dir == TD_RTL;
 				Rect icon_rect = Rect{left, r.top, left + width - 1, r.bottom}.WithWidth(icon, rtl);
 				DrawMobileIconCentred(lead, icon_rect, icon, MobileSkinTextPixelColour(this->IsDisabled() ? MobileSkinText::ButtonDisabled : MobileSkinText::Button));
 				Rect text_rect = Rect{left, r.top, left + width - 1, r.bottom}.Indent(icon + gap, rtl);
-				/* Labels on filled buttons are bold (round 10 design, 9.2). */
-				FontSize label_font = this->text_size == FontSize::Normal && !dim_go ? MobileBoldFont() : this->text_size;
 				DrawString(text_rect.left, text_rect.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(label_font)), text, dim_go ? MobileSkinTextColour(MobileSkinText::ButtonDisabled, TextColour::Grey) : ExtendedTextColour{this->text_colour}, AlignmentH::Centre, false, label_font);
 				break;
 			}

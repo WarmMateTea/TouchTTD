@@ -116,6 +116,7 @@ std::string GetMobileBridgeSpanDetail(size_t index);
 bool MobileBuildCanQueue();
 void MobileBuildStatusClicked();
 bool MobileBuildShowPieceMenu(TileIndex tile);
+bool MobileBuildShowPieceMenuForPending();
 void MobileBuildSetTrackPiece(int index);
 void StyleMobileBuildConfirm(class NWidgetCore *confirm, MobileBuildKind kind);
 size_t GetMobileBuildQueueSize();
