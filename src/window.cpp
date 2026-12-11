@@ -22,6 +22,7 @@
 #include "mobile_gui.h"
 #include "mobile_settings_gui.h"
 #include "mobile_skin.h"
+#include "dropdown_type.h"
 #include "tilehighlight_func.h"
 #include "network/network.h"
 #include "querystring_gui.h"
@@ -995,8 +996,10 @@ static void DrawOverlappedWindow(Window *w, int left, int top, int right, int bo
 				return;
 			}
 
-			if (!see_through) return;
-			under_window = true;
+			/* A rounded dropdown list shows the window under it in its corners, not the map (round 10 design, 6:
+			 * lists open at their control, often over a sheet). */
+			if (!see_through && !(v->window_class == WindowClass::DropdownMenu && MobileSkinSeeThrough())) return;
+			under_window = see_through;
 			break;
 		}
 	}
@@ -1013,6 +1016,8 @@ static void DrawOverlappedWindow(Window *w, int left, int top, int right, int bo
 	MobileSkinBeginWindowPaint(w);
 	AutoRestoreBackup hide_signs(_viewport_hide_strings, under_window);
 	w->OnPaint();
+	/* Mobile layout: the scrim of an open dropdown list over every other window (round 10 design, 6). */
+	DrawMobileDropdownScrim(w);
 	/* Exact skin colours borrowed palette entries for this paint. */
 	MobileSkinRestorePalette();
 }

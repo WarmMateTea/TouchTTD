@@ -166,6 +166,7 @@ void DrawMobileSegmentTrack(const Rect &r);
 bool MobileSkinDrawSoftRow(const Rect &r);
 void DrawMobileDisabledGo(const Rect &r);
 void DrawMobileSoftFill(const Rect &r, int radius);
+void DrawMobileScrim(const Rect &r);
 void DrawMobileQueueBadge(int cx, int cy, int number);
 void MobileSkinPrintTokens();
 void MobileSkinRestorePalette();
