@@ -149,3 +149,13 @@ When the segments don't fit at equal widths (the landscape side panel, the five 
 Round 10 part M built the placement, the scrim and the rows. Two details are left:
 - **▴ on the opener:** the control that opened a list should show ▴ in its pressed state while the list is open. The control already stays above the scrim (`DrawMobileDropdownScrim` leaves it out); the ▴ needs the dropdown arrow drawing (`NWidgetLeaf::Draw`, `WWT_DROPDOWN`) to know its list is open (`NWidgetDisplayFlag::DropdownActive` may already say so).
 - **Short titles:** a long list's sheet takes its title from the control's tooltip (`DropdownWindow::GetButtonTitle`), which can be a sentence. Windows can give a short name with `Window::GetMobileDropDownTitle()`; add them for the industry filters and the other long lists.
+
+## Station picker: the pending outline in the joined station's colour (round 10 design, 5)
+
+The design wants the pending station's outline drawn in the colour of the station it joins. The outline is the game's tile selection (`DrawTileSelectionArea` in viewport.cpp, `HT_RECT`: `DrawTileSelectionRect(ti, PAL_NONE)`).
+- **Why it isn't done:** the selection sprite is white, and a company recolour (`GetColourPalette`) only remaps the company-colour palette range, so it leaves white unchanged. The other ready palette, `PALETTE_SEL_TILE_BLUE`, is already the catchment ring's colour.
+- **Options:**
+  - (a) a recolour sprite per company colour that maps the selection's white to that colour;
+  - (b) draw the outline as lines in screen space (as the handles are) in the joined station's company colour;
+  - (c) ask the designer for one "joins" colour.
+- Asked in `handoffs/21-impl-to-design-round11.md`.
