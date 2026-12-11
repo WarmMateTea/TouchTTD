@@ -142,3 +142,9 @@ To start: in the rail and road toolbars' landscape layouts, put Bridge, Tunnel a
 ## Hub tabs that don't fit: a scrolling strip (round 10 design, 3)
 
 When the segments don't fit at equal widths (the landscape side panel, the five World tabs), the design wants the strip to scroll horizontally, with a 16 px fade at the cut edge. Round 10 part E falls back to full-width tabs with no track (`MobileHubTabsWindow::UpdateWidgetSize`). A scrolling strip needs the tabs drawn by the window itself (one `WWT_EMPTY` for the strip, a horizontal offset, drag to scroll; a tap picks a tab). See `docs/mobile/13-round10-implementation-log.md` part E.
+
+## Night: Settings sub-page back button invisible; dropdown opens and picks on one tap (phone, 11 Dec)
+
+Seen on the phone in Night (round 10 log, part K):
+- Settings › Phone shows no ← next to "Settings", while the top level does. Probably the back button is drawn as a ghost (no fill) and its mono icon is missing on the sub-page.
+- One `input tap` on the Interface style dropdown opened the list and selected Classic at once. Check whether the touch dropdown opens on press and then takes the release (`src/mobile_touch.cpp`, the dropdown code) when the list covers the button. Do it with round 10 item 5 (dropdowns anchored at their row).
