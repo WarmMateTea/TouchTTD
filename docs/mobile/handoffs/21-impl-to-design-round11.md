@@ -16,4 +16,4 @@ _To fill in from the progress table of the round 10 log at the end of the round.
 
 ## Questions
 
-_To fill in._
+1. **Station picker, the outline of a station that joins another (§5):** the game's tile outline is a white sprite that can't take a company colour without new recolour sprites, and its blue is already the catchment ring. Would one fixed "joins" colour work for you (say select blue for the outline and a lighter ring for the catchment), or do you want the joined station's company colour (we'd add recolour sprites, or draw the outline as lines)?
