@@ -1434,8 +1434,20 @@ MobileViewportClick MobileBuildOnViewportClick(const Viewport &vp, int x, int y)
 		case MobileBuildState::BridgePicking:
 			return MobileViewportClick::Pan;
 
-		default:
-			return MobileViewportClick::NotHandled;
+		default: {
+			/* Without a tool, a tap on a queued construction opens the queue on its row (round 10 design, 7). With a
+			 * tool, the tap is for building. */
+			if ((_thd.place_mode & HT_DRAG_MASK) != HT_NONE || _mobile_build_queue.empty() || !IsTouchTapPress()) return MobileViewportClick::NotHandled;
+			Point pt = GetTileBelowCursor();
+			if (pt.x == -1) return MobileViewportClick::NotHandled;
+			bool badge;
+			HighLightStyle dir;
+			uint side;
+			int number = GetMobileQueueTile(TileVirtXY(pt.x, pt.y), badge, dir, side);
+			if (number == 0) return MobileViewportClick::NotHandled;
+			ShowMobileBuildQueue(static_cast<size_t>(number - 1));
+			return MobileViewportClick::Consumed;
+		}
 	}
 }
 

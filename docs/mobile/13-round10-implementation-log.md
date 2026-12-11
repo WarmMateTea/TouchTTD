@@ -18,7 +18,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 5 | Dropdowns anchored at their row (§6) | Built (part M); ▴ on the opener and short sheet titles left |
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision); prefixes dropped (part N) |
 | 7 | Station picker redesign (§5) | Parts O, P: orientation, steppers, catchment switch, hint, status, type chip; join colour left |
-| 8 | Queue preview (§7) | Part Q: only the changed tiles, pieces, first-tile badge; tap/long-press and overlaps left |
+| 8 | Queue preview (§7) | Parts Q, R: only the changed tiles, pieces, first-tile badge, tap opens its row; long press and overlaps left |
 | 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Not started |
 | 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Not started |
 | 11 | Round 9 leftovers | Not started |
@@ -301,3 +301,10 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 - The dashed select outline with an 18 % fill.
 - Tapping a ghost to open the queue sheet on its row; a long press to ask "Remove from queue?".
 - The "may fail: overlaps item 1" warning.
+
+## Part R: tap a queued ghost (§7)
+
+- With no construction tool active, a tap on a queued item's tile opens the queue sheet scrolled to that item, with its row highlighted (`MobileBuildOnViewportClick`'s default branch). With a tool active, the tap is for building, as before.
+- `ShowMobileBuildQueue(size_t focus = SIZE_MAX)` is now declared in `mobile_gui.h`; `MobileBuildQueueWindow::Focus` scrolls to the row and highlights it.
+- Screenshot: `screenshots/round10/P-queue-tap-opens-row.png` (item 2 tapped).
+- **Not done:** the long press asking "Remove from queue?", and the overlap warning.
