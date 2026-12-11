@@ -243,7 +243,7 @@ struct MobileFinancesWindow : Window {
 			return;
 		}
 		std::string text = value < 0 ? GetString(STR_MOBILE_FINANCES_NEGATIVE, -value) : GetString(STR_JUST_CURRENCY_LONG, value);
-		DrawString(left, right, y, text, value < 0 ? TextColour::Red : (bold ? TextColour::DarkGreen : TextColour::Black), AlignmentH::End);
+		DrawString(left, right, y, text, value < 0 ? TextColour::Red : (bold ? TextColour::DarkGreen : TextColour::Black), AlignmentH::End, false, bold ? MobileBoldFont() : FontSize::Normal);
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
@@ -288,7 +288,8 @@ struct MobileFinancesWindow : Window {
 							now += this->GetGroupValue(0, g);
 							then += this->GetGroupValue(this->compare, g);
 						}
-						DrawString(names.left, names.right, ty, STR_MOBILE_FINANCES_PROFIT, TextColour::Black);
+						/* Totals are bold (round 10 design, 9.2). */
+						DrawString(names.left, names.right, ty, STR_MOBILE_FINANCES_PROFIT, TextColour::Black, AlignmentH::Start, false, MobileBoldFont());
 						DrawValue(first.left, first.right, ty, now, true);
 						if (compare) DrawValue(second.left, second.right, ty, then, true);
 					} else if (row.item == -1) {

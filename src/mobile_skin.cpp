@@ -1132,9 +1132,21 @@ SpriteID MobileSkinIcon(SpriteID classic)
  * ExtraLight.
  * @return The weight (the font's 'wght' axis), or 0 to leave the font's default.
  */
-int GetMobileSkinFontWeight()
+int GetMobileSkinFontWeight(FontSize fs)
 {
-	return IsMobileSkinned() ? 500 : 0;
+	if (!IsMobileSkinned()) return 0;
+	/* Two weights (round 10 design, 9.2): regular 500, and bold 700 as its own font size, the large one. */
+	return fs == FontSize::Large ? 700 : 500;
+}
+
+/**
+ * The font for bold text in the skins with a TrueType font (round 10 design, 9.2): the large font size, which those
+ * skins load as their font at weight 700 and at the normal size. Classic's large font is a big serif: normal there.
+ * @return The font size to draw bold text with.
+ */
+FontSize MobileBoldFont()
+{
+	return IsMobileSkinned() && !GetMobileSkinFont(FontSize::Large).empty() ? FontSize::Large : FontSize::Normal;
 }
 
 /** @return Whether text is drawn without its drop shadow: the skins are flat (never on the map). */

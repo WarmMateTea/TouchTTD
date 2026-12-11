@@ -2621,7 +2621,7 @@ void DrawMobileToolbarStatus(const Rect &r, bool tools_hidden)
 	}
 	if (cut != std::string::npos && colour != TextColour::Red && MobileSkinOneSurface()) {
 		int top = CentreBounds(r.top, r.bottom + 1, 2 * line);
-		DrawString(tr.left, tr.right, top, status.substr(0, cut), colour);
+		DrawString(tr.left, tr.right, top, status.substr(0, cut), colour, AlignmentH::Start, false, MobileBoldFont()); // Bold (round 10 design, 9.2).
 		DrawString(tr.left, tr.right, top + line, status.substr(cut + skip), MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black));
 		return;
 	}

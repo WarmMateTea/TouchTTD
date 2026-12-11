@@ -19,7 +19,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision); prefixes dropped (part N) |
 | 7 | Station picker redesign (§5) | Parts O, P: orientation, steppers, catchment switch, hint, status, type chip; join colour left |
 | 8 | Queue preview (§7) | Parts Q, R: only the changed tiles, pieces, first-tile badge, tap opens its row; long press and overlaps left |
-| 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Not started |
+| 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Bold built (part S); piece icons next |
 | 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Not started |
 | 11 | Round 9 leftovers | Not started |
 
@@ -308,3 +308,20 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 - `ShowMobileBuildQueue(size_t focus = SIZE_MAX)` is now declared in `mobile_gui.h`; `MobileBuildQueueWindow::Focus` scrolls to the row and highlights it.
 - Screenshot: `screenshots/round10/P-queue-tap-opens-row.png` (item 2 tapped).
 - **Not done:** the long press asking "Remove from queue?", and the overlap warning.
+
+## Part S: bold as its own font size (§9.2)
+
+- **The font:** the TrueType skins load their large font size as the bold.
+  - Weight: `GetMobileSkinFontWeight(fs)` gives 700 for `FontSize::Large` and 500 for the others. FreeType's variable-font weight (`SetVariableWeight`) was already there.
+  - Size: `GetFontCacheFontSize` gives the skin's large size the normal size.
+  - No static bold font file is needed (Manrope is variable).
+- **Bold text:** `MobileBoldFont()` returns `FontSize::Large` in those skins and `FontSize::Normal` otherwise, because Classic's large font is a big serif. It's used for:
+  - window titles (`DrawMobileTitle`, about 40 sheets);
+  - the toolbar status line's first line;
+  - money in the pill (and its width);
+  - Profit and its values in Finances;
+  - labels on filled capsules (Build);
+  - the selected tool's label and the selected segment (tab).
+- Classic and Classic dark are unchanged (checked).
+- **Side effect:** other uses of the large font in those skins (big headlines) are now bold at the normal size. None stood out headless; check the news banner and the high scores on the phone.
+- Screenshot: `screenshots/round10/P-bold-title-tab-night.png`.

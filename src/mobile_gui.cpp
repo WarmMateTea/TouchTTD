@@ -725,7 +725,7 @@ struct MobileStatusWindow : Window {
 		if (capsule) size.height = ScaleGUITrad(32);
 
 		Dimension date = GetStringBoundingBox(GetString(STR_JUST_DATE_LONG, GetParamMaxValue(TimerGameCalendar::DateAtStartOfYear(CalendarTime::MAX_YEAR).base())));
-		Dimension money = GetStringBoundingBox(GetString(STR_JUST_CURRENCY_LONG, GetParamMaxDigits(10)));
+		Dimension money = GetStringBoundingBox(GetString(STR_JUST_CURRENCY_LONG, GetParamMaxDigits(10)), MobileBoldFont());
 		/* Date and money side by side on one line, in every skin (round 9 design, 3.7). */
 		size.width = std::max<uint>(size.width, date.width + ScaleGUITrad(7) + money.width + ScaleGUITrad(7) + ScaleGUITrad(11));
 		/* Glass and Night: room for the "2 queued" chip while constructions wait (round 10 design, 2). */
@@ -776,10 +776,11 @@ struct MobileStatusWindow : Window {
 		int end = DrawString(tr.left, tr.right, y, date, date_colour); // The far end of the date: its right edge, or its left one right to left.
 		ExtendedTextColour money_colour{TextColour::White};
 		std::string money = GetMoneyText(money_colour);
+		/* Money is bold (round 10 design, 9.2). */
 		if (rtl) {
-			end = DrawString(tr.left, end - ScaleGUITrad(7), y, money, money_colour);
+			end = DrawString(tr.left, end - ScaleGUITrad(7), y, money, money_colour, AlignmentH::Start, false, MobileBoldFont());
 		} else {
-			end = DrawString(end + ScaleGUITrad(7), tr.right, y, money, money_colour);
+			end = DrawString(end + ScaleGUITrad(7), tr.right, y, money, money_colour, AlignmentH::Start, false, MobileBoldFont());
 		}
 
 		/* Glass and Night: the queue as a chip after the money (round 10 design, 2); tapping it opens the queue. */
@@ -875,7 +876,9 @@ void DrawMobileTitle(const Rect &r, std::string_view text)
 	Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
 	/* The TrueType skins: 16 from the sheet's side (round 10 design, 3). */
 	if (MobileSkinOneSurface()) tr = r.Shrink(ScaleGUITrad(MOBILE_LIST_INSET), 0);
-	DrawString(tr.left, tr.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(FontSize::Normal)), text, TextColour::White);
+	/* Window titles are bold (round 10 design, 9.2). */
+	FontSize fs = MobileBoldFont();
+	DrawString(tr.left, tr.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(fs)), text, TextColour::White, AlignmentH::Start, false, fs);
 }
 
 /** The tab window at the top of a hub sheet. */
