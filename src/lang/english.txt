@@ -1030,6 +1030,9 @@ STR_MOBILE_BUILD_CANCEL_TOOLTIP                                 :{BLACK}Cancel t
 STR_MOBILE_BUILD_UNDO                                           :Undo · {CURRENCY_SHORT}
 STR_MOBILE_BUILD_UNDO_REFUND                                    :Undo · +{CURRENCY_SHORT}
 STR_MOBILE_BUILD_UNDO_TOOLTIP                                   :{BLACK}Remove what was just built
+STR_MOBILE_MORE_RAIL_TOOLS                                      :More rail tools
+STR_MOBILE_MORE_ROAD_TOOLS                                      :More road tools
+STR_MOBILE_MORE_TRAM_TOOLS                                      :More tram tools
 STR_MOBILE_BUILD_EXIT                                           :{BLACK}Exit
 STR_MOBILE_BUILD_EXIT_TOOLTIP                                   :{BLACK}Leave build mode
 STR_MOBILE_BUILD_RAILTYPE_TOOLTIP                               :{BLACK}Rail type to build

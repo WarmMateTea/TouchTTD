@@ -707,20 +707,7 @@ struct BuildRoadToolbarWindow : Window {
 				break;
 			}
 			case WID_ROT_STATUS: {
-				TextColour colour;
-				std::string status = GetMobileBuildStatus(colour);
-				if (this->tools_hidden) {
-					colour = TextColour::Black;
-					status = GetString(STR_MOBILE_BUILD_TOOLS_HIDDEN);
-				}
-				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
-				if (colour == TextColour::Red) {
-					/* Errors start with a warning sign. */
-					tr = DrawMobileStatusWarning(tr, r);
-				}
-				int lines_height = std::min<int>(tr.Height(), GetCharacterHeight(FontSize::Normal) * 2);
-				tr.top = CentreBounds(r.top, r.bottom, std::min(lines_height, GetStringHeight(status, tr.Width())));
-				DrawStringMultiLineWithClipping(tr.WithHeight(lines_height), status, colour);
+				DrawMobileToolbarStatus(r, this->tools_hidden);
 				break;
 			}
 
@@ -1553,10 +1540,11 @@ struct MobileRoadMoreWindow : Window {
 	{
 		this->CreateNestedTree();
 		size_t tools = toolbar->GetMoreTools().size();
-		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_ROW2)->SetDisplayedPlane(tools > 4 ? 0 : SZSP_HORIZONTAL);
-		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_EXTRA)->SetDisplayedPlane(tools > 8 ? 0 : SZSP_HORIZONTAL);
+		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_ROW2)->SetDisplayedPlane(tools > 3 ? 0 : SZSP_HORIZONTAL);
+		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_EXTRA)->SetDisplayedPlane(tools > 6 ? 0 : SZSP_HORIZONTAL);
 		this->FinishInitNested(0);
 		this->flags.Reset(WindowFlag::WhiteBorder);
+		PlaceMobileMoreSheet(this, toolbar);
 	}
 
 	Point OnInitialPosition(int16_t sm_width, int16_t sm_height, [[maybe_unused]] int window_number) override
@@ -1581,11 +1569,14 @@ struct MobileRoadMoreWindow : Window {
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
+		if (widget == WID_RMORE_TITLE) {
+			DrawMobileTitle(r, GetString(RoadTypeIsRoad(this->toolbar->roadtype) ? STR_MOBILE_MORE_ROAD_TOOLS : STR_MOBILE_MORE_TRAM_TOOLS));
+			return;
+		}
 		WidgetID tool = this->GetTool(widget);
 		if (tool == INVALID_WIDGET) return;
 		bool active = this->toolbar->last_started_action == tool && this->toolbar->IsWidgetLowered(tool);
-		DrawFrameRect(r, Colours::Grey, active ? FrameFlag::Lowered : FrameFlags{});
-		DrawMobileIconButton(r, this->toolbar->GetToolSprite(tool), GetMobileToolLabel(this->toolbar, tool), active, this->toolbar->IsWidgetDisabled(tool));
+		DrawMobileMoreCell(r, this->toolbar->GetToolSprite(tool), GetMobileToolLabel(this->toolbar, tool), active, this->toolbar->IsWidgetDisabled(tool));
 	}
 
 	void OnPaint() override
@@ -1599,6 +1590,10 @@ struct MobileRoadMoreWindow : Window {
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
+		if (widget == WID_RMORE_CLOSE) {
+			this->Close();
+			return;
+		}
 		WidgetID tool = this->GetTool(widget);
 		if (tool == INVALID_WIDGET || this->toolbar->IsWidgetDisabled(tool)) return;
 		BuildRoadToolbarWindow *toolbar = this->toolbar;

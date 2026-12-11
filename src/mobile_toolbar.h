@@ -56,30 +56,37 @@ struct MobileToolbarWindow : Window {
 
 Window *GetMobileToolbar();
 
-/** One tool button of a mobile toolbar. */
-/** One cell of the More grid (round 8 design, 1.2): 68x68, icon and label. Empty: the window draws the frame of the used cells only. */
-#define MOBILE_MORE_GRID_CELL(index) NWidget(WWT_EMPTY, Colours::Invalid, WID_RMORE_FIRST + (index)), SetMinimalSize(68, 68), SetFill(0, 0)
+/** One cell of the More sheet: 68 tall, icon and label (round 10 design, 4). Empty: the window draws the used cells only. */
+#define MOBILE_MORE_GRID_CELL(index) NWidget(WWT_EMPTY, Colours::Invalid, WID_RMORE_FIRST + (index)), SetMinimalSize(68, 68), SetFill(1, 0), SetResize(1, 0)
 
-/** The More grid of the rail and road toolbars: 4 columns, the second and third rows shown when needed. */
+/**
+ * The More sheet of the rail and road toolbars (round 10 design, 4): a title row with ✕, then 3 columns of cells, the
+ * second and third rows shown when needed. As wide as the toolbar.
+ */
 #define MOBILE_MORE_GRID_WIDGETS \
 	NWidget(WWT_PANEL, Colours::Grey), \
-		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0), \
-			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0), \
-				MOBILE_MORE_GRID_CELL(0), MOBILE_MORE_GRID_CELL(1), MOBILE_MORE_GRID_CELL(2), MOBILE_MORE_GRID_CELL(3), \
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 6, 0), \
+			NWidget(NWID_HORIZONTAL), \
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_RMORE_TITLE), SetMinimalSize(0, 36), SetFill(1, 0), SetResize(1, 0), \
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_RMORE_CLOSE), SetMinimalSize(36, 36), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW), \
+			EndContainer(), \
+			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPIP(0, 6, 0), \
+				MOBILE_MORE_GRID_CELL(0), MOBILE_MORE_GRID_CELL(1), MOBILE_MORE_GRID_CELL(2), \
 			EndContainer(), \
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_RMORE_SEL_ROW2), \
-				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0), \
-					MOBILE_MORE_GRID_CELL(4), MOBILE_MORE_GRID_CELL(5), MOBILE_MORE_GRID_CELL(6), MOBILE_MORE_GRID_CELL(7), \
+				NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPIP(0, 6, 0), \
+					MOBILE_MORE_GRID_CELL(3), MOBILE_MORE_GRID_CELL(4), MOBILE_MORE_GRID_CELL(5), \
 				EndContainer(), \
 			EndContainer(), \
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_RMORE_SEL_EXTRA), \
-				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0), \
-					MOBILE_MORE_GRID_CELL(8), MOBILE_MORE_GRID_CELL(9), MOBILE_MORE_GRID_CELL(10), MOBILE_MORE_GRID_CELL(11), \
+				NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPIP(0, 6, 0), \
+					MOBILE_MORE_GRID_CELL(6), MOBILE_MORE_GRID_CELL(7), MOBILE_MORE_GRID_CELL(8), \
 				EndContainer(), \
 			EndContainer(), \
 		EndContainer(), \
 	EndContainer()
 
+/** One tool button of a mobile toolbar. */
 #define MOBILE_TOOLBAR_TOOL(widget, sprite, tip) NWidget(WWT_IMGBTN, Colours::Grey, widget), SetMinimalSize(52, 56), SetSpriteTip(sprite, tip)
 
 /** The status line, Turn, Cancel and Build (or Undo, or Show tools) of a mobile toolbar. */
