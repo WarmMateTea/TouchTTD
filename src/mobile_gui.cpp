@@ -1187,7 +1187,6 @@ bool MobileShowFinancesInHub()
 	return true;
 }
 
-void ShowMobileBuildQueue();
 
 void MobileStatusWindow::OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count)
 {
@@ -2642,6 +2641,19 @@ static Window *UpdateMobileTreeButton()
 struct MobileBuildQueueWindow : Window {
 	static constexpr int ROW = 52; ///< Height of a row.
 	Scrollbar *vscroll = nullptr;
+	size_t focus = SIZE_MAX; ///< The row of the queued item tapped on the map, highlighted; none when SIZE_MAX.
+
+	/**
+	 * Show an item: scroll to its row and highlight it (a tap on its ghost on the map; round 10 design, 7).
+	 * @param index The item.
+	 */
+	void Focus(size_t index)
+	{
+		this->focus = index;
+		this->vscroll->SetCount(GetMobileBuildQueueSize());
+		this->vscroll->ScrollTowards(static_cast<int>(index));
+		this->SetDirty();
+	}
 
 	MobileBuildQueueWindow(WindowDesc &desc) : Window(desc)
 	{
@@ -2695,6 +2707,7 @@ struct MobileBuildQueueWindow : Window {
 					std::string text;
 					Money cost;
 					GetMobileBuildQueueItem(i, text, cost);
+					if (i == this->focus) DrawMobileRowHighlight(row);
 					/* The badge with the order, the construction, and ✕ to take it out. */
 					int badge = ScaleGUITrad(24);
 					Rect b = row.WithWidth(badge, rtl).WithY(CentreBounds(row.top, row.bottom + 1, badge), CentreBounds(row.top, row.bottom + 1, badge) + badge - 1);
@@ -2778,14 +2791,16 @@ static WindowDesc _mobile_build_queue_desc(
 );
 
 /** Open the queue sheet (from the pill while constructions wait, round 9 design, 7). */
-void ShowMobileBuildQueue()
+void ShowMobileBuildQueue(size_t focus)
 {
 	if (GetMobileBuildQueueSize() == 0) return;
-	if (Window *w = FindWindowById(WindowClass::MobileBuildQueue, 0); w != nullptr) {
-		w->SetDirty();
-		return;
+	MobileBuildQueueWindow *w = dynamic_cast<MobileBuildQueueWindow *>(FindWindowById(WindowClass::MobileBuildQueue, 0));
+	if (w == nullptr) {
+		w = new MobileBuildQueueWindow(_mobile_build_queue_desc);
+		MobileShowInSheet(w);
 	}
-	MobileShowInSheet(new MobileBuildQueueWindow(_mobile_build_queue_desc));
+	if (focus != SIZE_MAX) w->Focus(focus);
+	w->SetDirty();
 }
 
 /* --- Bridge chips --- */
