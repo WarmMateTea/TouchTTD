@@ -755,6 +755,7 @@ static void DrawRoundedOutline(const Rect &r, int radius, PixelColour colour, in
 /** The window being painted, in its own coordinates, and whether its one surface is drawn yet (round 10, 1). */
 static Rect _paint_window{};
 static bool _paint_surface_drawn = false;
+static DrawPixelInfo *_paint_dpi = nullptr; ///< The clip of the window paint: the surface is drawn in it, not in a widget's own clip.
 
 /**
  * Where the paint's coordinates are on the screen: add it to a window-relative point.
@@ -834,13 +835,25 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 	/* The TrueType skins: one window, one surface (round 10 design, 1). The container at the window's origin is the
 	 * surface; the containers inside it (title row, tab strip, list well, status line, footer) draw nothing. A
 	 * container that is a control in disguise (the active hub, Build) keeps its fill. */
+	/* A window whose first widget is a button (Settings' ‹ comes before its title panel): the surface first, or the
+	 * first container would paint it over the button. A window that is one button (the minimap) has no surface. */
+	if (!_mobile_skin_container && !_paint_surface_drawn && skin.frame == MobileFrameStyle::FlatBorder && skin.radius > 0 && !flags.Test(FrameFlag::BorderOnly)
+			&& (r.Width() < _paint_window.Width() || r.Height() < _paint_window.Height())) {
+		_paint_surface_drawn = true;
+		/* In the window's clip: a button may draw in a clip of its own (Settings' ‹ does). */
+		AutoRestoreBackup dpi(_cur_dpi, _paint_dpi != nullptr ? _paint_dpi : _cur_dpi);
+		DrawWindowSurface(_paint_window, MobileSkinSurface::Panel);
+	}
 	if (_mobile_skin_container && skin.frame == MobileFrameStyle::FlatBorder && skin.radius > 0 && !flags.Test(FrameFlag::BorderOnly)) {
 		bool plain = s == MobileSkinSurface::Panel || s == MobileSkinSurface::Title || s == MobileSkinSurface::Inset;
 		/* The first container of the paint draws the surface of the whole window: a window can be a stack of
 		 * containers with no one behind them all (a search row, a list, a footer). */
 		if (!_paint_surface_drawn) {
 			_paint_surface_drawn = true;
-			DrawWindowSurface(_paint_window, MobileSkinSurface::Panel);
+			{
+				AutoRestoreBackup dpi(_cur_dpi, _paint_dpi != nullptr ? _paint_dpi : _cur_dpi);
+				DrawWindowSurface(_paint_window, MobileSkinSurface::Panel);
+			}
 			if (plain || (left == 0 && top == 0)) return true;
 		} else if (plain || (left == 0 && top == 0)) {
 			return true;
@@ -1252,6 +1265,7 @@ void MobileSkinBeginWindowPaint(const Window *w)
 	_mobile_skin_darkened.clear();
 	if (w != nullptr) _paint_window = {0, 0, w->width - 1, w->height - 1};
 	_paint_surface_drawn = w == nullptr; // A window that drew its own surface (the pill) gets no second one.
+	if (w != nullptr) _paint_dpi = _cur_dpi;
 }
 
 /** @return Whether the skin's panels are translucent over the map (Glass): the map is drawn under every window. */
@@ -1642,4 +1656,17 @@ void DrawMobileSoftFill(const Rect &r, int radius)
 	int passes;
 	PixelColour c = ResolveToken(t.button_bg, t.panel_bg, passes);
 	FillRoundedRect(r, std::min({ScaleGUITrad(radius), r.Width() / 2, r.Height() / 2}), c, passes);
+}
+
+/**
+ * A scrim: black 35 % (round 10 design, 6), in every skin. A palette blitter darkens with the transparency recolour.
+ * @param r The area.
+ */
+void DrawMobileScrim(const Rect &r)
+{
+	if (BlitterFactory::GetCurrentBlitter()->GetScreenDepth() == 32) {
+		GfxFillRectRGBA(r, Colour(0, 0, 0, 89));
+	} else {
+		GfxFillRect(r, PALETTE_TO_TRANSPARENT, FillRectMode::Recolour);
+	}
 }

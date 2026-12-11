@@ -21,6 +21,7 @@
 #include "window_func.h"
 #include "zoom_func.h"
 #include "mobile_gui.h"
+#include "mobile_skin.h"
 
 #include "widgets/dropdown_widget.h"
 
@@ -118,8 +119,10 @@ static constexpr std::initializer_list<NWidgetPart> _nested_dropdown_menu_widget
 	EndContainer(),
 };
 
-/** Height of a dropdown row in the mobile layout, in GUI pixels at 1x (round 4 design, section 2.2). */
-static constexpr int MOBILE_DROPDOWN_ROW_HEIGHT = 40;
+/** Height of a dropdown row in the mobile layout, in GUI pixels at 1x (round 10 design, 6). */
+static constexpr int MOBILE_DROPDOWN_ROW_HEIGHT = 44;
+/** Mobile layout: lists with more items than this are a bottom sheet rather than a list at their control (round 10 design, 6). */
+static constexpr size_t MOBILE_DROPDOWN_SHORT_LIST = 6;
 
 /**
  * Height of a dropdown row: the item's own height, or a finger-sized row in the mobile layout.
@@ -141,6 +144,9 @@ static WindowDesc _dropdown_desc(
 );
 
 /** Drop-down menu window */
+/** Mobile layout: the open dropdown list, whose scrim darkens every other window (round 10 design, 6). */
+static const Window *_mobile_scrim_list = nullptr;
+
 struct DropdownWindow : Window {
 	WidgetID parent_button{}; ///< Parent widget number where the window is dropped from.
 	Rect wi_rect{}; ///< Rect of the button that opened the dropdown.
@@ -192,7 +198,15 @@ struct DropdownWindow : Window {
 
 		this->GetWidget<NWidgetStacked>(WID_DM_FILTER_SEL)->SetDisplayedPlane(this->options.Test(DropDownOption::Filterable) ? 0 : SZSP_HORIZONTAL);
 		this->GetWidget<NWidgetCore>(WID_DM_TITLE)->colour = wi_colour;
-		if (IsMobileMenus() && _screen.width <= _screen.height) this->title = GetButtonTitle(parent, button);
+		/* Mobile layout: only a long list is a sheet, with a title; a short one opens at its control (round 10 design, 6). */
+		if (IsMobileMenus() && this->IsMobileLongList()) this->title = GetButtonTitle(parent, button);
+		/* A tap opens the list when the finger lifts: don't take that lift as a choice of the row under it. */
+		if (IsMobileMenus()) this->drag_mode = false;
+		/* Black 35 % over everything else while the list is open (round 10 design, 6). */
+		if (IsMobileMenus()) {
+			_mobile_scrim_list = this;
+			MarkWholeScreenDirty();
+		}
 		this->GetWidget<NWidgetStacked>(WID_DM_TITLE_SEL)->SetDisplayedPlane(this->title.empty() ? SZSP_HORIZONTAL : 0);
 		this->GetWidget<NWidgetCore>(WID_DM_FILTER_PANEL)->colour = wi_colour;
 		this->GetWidget<NWidgetCore>(WID_DM_FILTER)->colour = wi_colour;
@@ -219,6 +233,10 @@ struct DropdownWindow : Window {
 	void Close([[maybe_unused]] int data = 0) override
 	{
 		this->UnfocusFocusedWidget();
+		if (_mobile_scrim_list == this) {
+			_mobile_scrim_list = nullptr;
+			MarkWholeScreenDirty();
+		}
 
 		/* Finish closing the dropdown, so it doesn't affect new window placement.
 		 * Also mark it dirty in case the callback deals with the screen. (e.g. screenshots). */
@@ -387,41 +405,83 @@ struct DropdownWindow : Window {
 	}
 
 	/**
-	 * Mobile layout: in portrait, a full-width sheet above the dock (at most 60% of the screen); in landscape, anchored
-	 * to the button as on desktop but at most 8 rows and no wider than the visible map. See the round 4 design, 2.2.
+	 * Mobile layout: is the list long, so a bottom sheet rather than a list at its control (round 10 design, 6)?
+	 * @return \c true for more than 6 items, or rows taller than half the screen.
+	 */
+	bool IsMobileLongList() const
+	{
+		if (this->list.size() > MOBILE_DROPDOWN_SHORT_LIST) return true;
+		uint height = 0;
+		for (const auto &item : this->list) height += GetDropDownItemHeight(*item);
+		return height > static_cast<uint>(_screen.height / 2);
+	}
+
+	/**
+	 * Mobile layout (round 10 design, 6): a short list opens at its control, 4 below it (or 4 above when it doesn't fit
+	 * below), right edge on the control's right edge, as wide as the control or the longest item plus 56, at most the
+	 * window's width less 20. A long list is a sheet along the bottom of the visible map, full width, scrolled to the
+	 * chosen item.
 	 * @param[in,out] widget_dim Size of the items widget.
 	 * @param list_dim Size of the whole list.
-	 * @return \c true when the position was set here (portrait).
+	 * @return \c true when the position was set here.
 	 */
 	bool UpdateMobileSizeAndPosition(Dimension &widget_dim, const Dimension &list_dim)
 	{
 		Rect map = GetMobileVisibleMapRect();
-		uint max_rows_height = ScaleGUITrad(MOBILE_DROPDOWN_ROW_HEIGHT) * 8 + WidgetDimensions::scaled.dropdownlist.Vertical();
-		if (IsMobileLandscapeLayout()) {
-			widget_dim.width = std::min<uint>(widget_dim.width, std::max(map.Width() - ScaleGUITrad(16), 0));
-			widget_dim.height = std::min(widget_dim.height, max_rows_height);
-			return false;
-		}
-
-		/* Portrait: a sheet along the bottom of the visible map, full width. */
-		int margin = ScaleGUITrad(8);
-		widget_dim.width = std::max(map.Width() - 2 * margin, 0);
-		uint max_height = std::min<uint>(_screen.height * 6 / 10, map.Height()) - this->GetTitleHeight();
-		if (widget_dim.height > max_height) {
-			uint rows = std::max<uint>((max_height - WidgetDimensions::scaled.dropdownlist.Vertical()) / ScaleGUITrad(MOBILE_DROPDOWN_ROW_HEIGHT), 1);
-			widget_dim.height = rows * ScaleGUITrad(MOBILE_DROPDOWN_ROW_HEIGHT) + WidgetDimensions::scaled.dropdownlist.Vertical();
-		}
+		int row = ScaleGUITrad(MOBILE_DROPDOWN_ROW_HEIGHT);
+		int pad = WidgetDimensions::scaled.dropdownlist.Vertical();
 		this->above = false;
-		this->position.x = map.left + margin;
-		this->position.y = map.bottom + 1 - static_cast<int>(widget_dim.height) - static_cast<int>(this->GetFilterBoxHeight()) - static_cast<int>(this->GetTitleHeight());
 		this->GetWidget<NWidgetCore>(WID_DM_FILTER_PANEL)->GetParentWidget<NWidgetVertical>()->bottom_up = false;
+
+		if (!this->IsMobileLongList()) {
+			Rect button = this->wi_rect.Translate(this->parent->left, this->parent->top);
+			int gap = ScaleGUITrad(4);
+			int widest = std::max<int>(button.Width(), static_cast<int>(list_dim.width + WidgetDimensions::scaled.dropdownlist.Horizontal()) + ScaleGUITrad(56) - ScaleGUITrad(MOBILE_TEXT_INSET));
+			int limit = std::max(button.Width(), std::min(this->parent->width, _screen.width) - ScaleGUITrad(20));
+			widget_dim.width = std::min(widest, limit);
+			int height = static_cast<int>(widget_dim.height) + static_cast<int>(this->GetFilterBoxHeight());
+			/* The whole screen inside its edge insets: the control may be in a sheet, below the visible map. */
+			Rect edges = GetMobileEdgeGaps();
+			int below = (_screen.height - 1 - edges.bottom) - (button.bottom + gap);
+			int above = (button.top - gap) - edges.top;
+			if (height > below && above > below) {
+				/* Above the control, bottom edge 4 above it. */
+				if (height > above) widget_dim.height = std::max(1, (above - static_cast<int>(this->GetFilterBoxHeight()) - pad) / row) * row + pad;
+				this->position.y = button.top - gap - static_cast<int>(widget_dim.height) - static_cast<int>(this->GetFilterBoxHeight());
+			} else {
+				if (height > below) widget_dim.height = std::max(1, (below - static_cast<int>(this->GetFilterBoxHeight()) - pad) / row) * row + pad;
+				this->position.y = button.bottom + 1 + gap;
+			}
+			/* Right edge on the control's right edge, kept on the screen. */
+			this->position.x = Clamp(button.right + 1 - static_cast<int>(widget_dim.width), 0, std::max(0, _screen.width - static_cast<int>(widget_dim.width)));
+		} else {
+			/* A long list: a sheet along the bottom of the visible map, full width. */
+			int margin = ScaleGUITrad(8);
+			widget_dim.width = std::max(map.Width() - 2 * margin, 0);
+			uint max_height = std::min<uint>(_screen.height * 6 / 10, map.Height()) - this->GetTitleHeight();
+			if (widget_dim.height > max_height) {
+				uint rows = std::max<uint>((max_height - pad) / row, 1);
+				widget_dim.height = rows * row + pad;
+			}
+			this->position.x = map.left + margin;
+			this->position.y = map.bottom + 1 - static_cast<int>(widget_dim.height) - static_cast<int>(this->GetFilterBoxHeight()) - static_cast<int>(this->GetTitleHeight());
+		}
 
 		this->initial_dim = widget_dim;
 		this->items_dim = widget_dim;
 		this->GetWidget<NWidgetStacked>(WID_DM_SHOW_SCROLL)->SetDisplayedPlane(list_dim.height > widget_dim.height ? 0 : SZSP_NONE);
-		this->vscroll->SetCapacity(widget_dim.height - WidgetDimensions::scaled.dropdownlist.Vertical());
-		this->vscroll->SetStepSize(ScaleGUITrad(MOBILE_DROPDOWN_ROW_HEIGHT));
+		this->vscroll->SetCapacity(widget_dim.height - pad);
+		this->vscroll->SetStepSize(row);
 		this->vscroll->SetCount(this->GetVisibleHeight());
+		/* Scrolled to the chosen item. */
+		int offset = 0;
+		for (const auto &item : this->list) {
+			if (item->result == this->selected_result) {
+				this->vscroll->ScrollTowards(offset);
+				break;
+			}
+			offset += GetDropDownItemHeight(*item);
+		}
 		return true;
 	}
 
@@ -522,8 +582,12 @@ struct DropdownWindow : Window {
 
 				bool selected = (this->selected_result == item->result) && item->Selectable() && this->selected_click_result < 0;
 				if (IsMobileMenus()) {
-					/* Touch rows: the item centred in a tall row, inset from the left; the selected row is lowered with a tick. */
-					if (selected) DrawFrameRect(full, colour, FrameFlag::Lowered);
+					/* Touch rows: the item centred in a tall row, inset from the left; the selected row with a tick, in
+					 * select in the skins (round 10 design, 6), lowered in Classic. */
+					if (selected) {
+						AutoRestoreBackup select(_mobile_skin_lowered_select, true);
+						DrawFrameRect(full, colour, FrameFlag::Lowered);
+					}
 					Rect inner = full.Shrink(WidgetDimensions::scaled.dropdowntext, RectPadding::zero).Indent(ScaleGUITrad(MOBILE_TEXT_INSET), _current_text_dir == TD_RTL);
 					int pad = (item_height - static_cast<int>(item->Height())) / 2;
 					inner.top += pad;
@@ -764,4 +828,26 @@ void ShowDropDownMenu(Window *w, std::span<const StringID> strings, int selected
 	}
 
 	if (!list.empty()) ShowDropDownList(w, std::move(list), selected, button, width, options, persistent_filter_text);
+}
+
+/**
+ * Mobile layout: darken a window under an open dropdown list, at the end of its paint (round 10 design, 6). The list
+ * isn't darkened, nor the control that opened it, so it stays above the scrim.
+ * @param w The window just painted.
+ */
+void DrawMobileDropdownScrim(const Window *w)
+{
+	const DropdownWindow *list = static_cast<const DropdownWindow *>(_mobile_scrim_list);
+	if (list == nullptr || w == list) return;
+	Rect all{0, 0, w->width - 1, w->height - 1};
+	if (w != list->parent) {
+		DrawMobileScrim(all);
+		return;
+	}
+	/* Around the control: above, below, left and right of it. */
+	const Rect &c = list->wi_rect;
+	DrawMobileScrim({all.left, all.top, all.right, c.top - 1});
+	DrawMobileScrim({all.left, c.bottom + 1, all.right, all.bottom});
+	DrawMobileScrim({all.left, c.top, c.left - 1, c.bottom});
+	DrawMobileScrim({c.right + 1, c.top, all.right, c.bottom});
 }

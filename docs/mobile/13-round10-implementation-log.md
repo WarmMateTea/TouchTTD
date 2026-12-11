@@ -15,7 +15,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 2 | The pill as one capsule, minimap and tree buttons, dock without border (§2) | Built (parts C, D): pill, queue chip, buttons 6 from the edge; dock check on the phone left |
 | 3 | World and list sheets, Finances, Glass Build sheet rows (§3) | Built (parts E–J): segmented tabs, title row, all World/Vehicles lists, Finances, Glass Build rows. Tab scrolling in landscape in the backlog |
 | 4 | Toolbar and More (§4) | Built (part L); padding 6 and Flat ghost tools left |
-| 5 | Dropdowns anchored at their row (§6) | Not started |
+| 5 | Dropdowns anchored at their row (§6) | Built (part M); ▴ on the opener and short sheet titles left |
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision, above); the "Mobile layout:" prefix only |
 | 7 | Station picker redesign (§5) | Not started |
 | 8 | Queue preview (§7) | Not started |
@@ -190,3 +190,42 @@ Rail, road and the shared `MobileToolbarWindow` (water, air, landscape) all get 
 
 - **Tip:** `Window::GetWidget<T>` asserts when the widget isn't a `T`. Code that runs for every widget ID, such as `UpdateWidgetSize` hooks (selections pass through them too), should look the widget up as `NWidgetBase` and `dynamic_cast` it.
 - **Tip:** `pkill -f "make -j8 openttd"` in a command that then runs `make -j8 openttd` kills its own shell (the pattern matches the command line). Use `pgrep -x make` / `pkill -x make`.
+
+## Part M: touch dropdowns open at their row (§6)
+
+All of this is in `src/dropdown.cpp` unless noted, and applies in every skin when `IsMobileMenus()` is on.
+
+- **The one-tap bug from the phone (part K):**
+  - Cause: the list starts in desktop "drag mode", where releasing the button over a row picks it. A tap opens the list when the finger lifts, so on the next mouse loop the button already counts as released. If the list covered the finger (the old full-width bottom sheet did, over Settings' last row), that row was chosen.
+  - Fix: the mobile layout starts with `drag_mode = false`, so only a tap on a row picks it.
+- **Short lists** (6 items or fewer, and rows no taller than half the screen):
+  - The list opens 4 below its control, or 4 above when it doesn't fit below; its right edge is on the control's right edge.
+  - Width: max(control, longest item + 56), at most the parent window's width less 20. No title.
+  - Limits are the screen's edge insets (`GetMobileEdgeGaps`), not the visible map, because the control is often in a sheet.
+- **Long lists:** the existing sheet along the bottom of the visible map, with a title, now in both orientations and scrolled to the chosen item (`IsMobileLongList`).
+- **Rows** are 44 (`MOBILE_DROPDOWN_ROW_HEIGHT`). The chosen row is in select with its ✓ in the skins (`_mobile_skin_lowered_select`), and lowered in Classic.
+- **Scrim:**
+  - Black 35 % over every other window while a list is open. `DrawOverlappedWindow` (window.cpp) calls `DrawMobileDropdownScrim(w)` after each window's paint.
+  - The parent window is darkened around the control, so the control stays above the scrim.
+  - The list marks the whole screen dirty when it opens and closes. `DrawMobileScrim` (mobile_skin.cpp) uses RGBA on 32 bpp and the transparency recolour on a palette blitter.
+- **Rounded lists over a window:** `DrawOverlappedWindow` now draws the window under a dropdown list too, not only the map, so the list's rounded corners show that window.
+- **Settings' ‹ back button was invisible in Night** (backlog item from part K):
+  - The first container of a window paint drew the window surface over the button, which comes before it in the layout.
+  - Now the first frame of any kind draws the surface (unless the frame is the whole window, like the minimap button), in the window paint's clip (`_paint_dpi`), not in a widget's own clip.
+
+**Findings:**
+- A scrim as a separate full-screen window didn't work: whole regions of the window under it lost their background. That turned out to be the clip bug above, not the scrim. Darkening each window at the end of its own paint is simpler anyway: no window class, no z-order questions.
+- Widgets can draw inside a clip of their own (`_cur_dpi` is a sub-rectangle: Settings' ‹ draws in a 120×120 clip). Anything that paints the whole window from inside a widget's frame call must switch to the window paint's clip. This took a paint log to find: logging each `DrawOverlappedWindow` call and each `DrawWindowSurface` with `_cur_dpi` showed the surface drawn into a 120×120 clip.
+
+**Not done:**
+- The opener shows ▴ while open.
+- Short titles for long lists: the title is the control's tooltip, so "Show only industries that produce (or accept) a cargo" rather than "Produces".
+
+**Testing:** headless in Night, Glass and Classic.
+- Town sort: opens at the button; a pick sorts.
+- Settings › Interface style: opens at its row; the tap doesn't pick; a tap outside closes it.
+- Industries' Produces: a long list, so a sheet.
+
+**Screenshots:** `screenshots/round10/P-dropdown-at-row-night.png`, `P-dropdown-long-sheet-glass.png`, `P-dropdown-at-row-classic.png`.
+
+- **Tip:** for paint bugs, a temporary file log written with `FileHandle::Open(std::string{...}, "a")` beats `Debug()` and `IConsolePrint` here: `Debug()` output doesn't reach the headless log, and the console's `script` file is flushed only when `script` is stopped (and the console can't open while an edit box has focus).
