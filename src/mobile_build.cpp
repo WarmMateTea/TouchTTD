@@ -21,6 +21,7 @@
 #include "mobile_build.h"
 #include "company_base.h"
 #include "mobile_gui.h"
+#include "mobile_skin.h"
 #include "window_gui.h"
 #include "window_func.h"
 #include "viewport_func.h"
@@ -2525,3 +2526,32 @@ static const IntervalTimer<TimerWindow> _undo_timeout = {std::chrono::millisecon
 		SetState(MobileBuildState::Idle);
 	}
 }};
+
+/**
+ * Draw the status line of a construction toolbar. Errors start with a warning sign. In the TrueType skins a status
+ * of the form "Track: 3 tiles · £450" is two lines, each cut with "…": the tool, then the rest in text.secondary
+ * (round 10 design, 4). Otherwise the text wraps onto at most two lines.
+ * @param r The status widget.
+ * @param tools_hidden A sheet hides the tools: say so instead.
+ */
+void DrawMobileToolbarStatus(const Rect &r, bool tools_hidden)
+{
+	TextColour colour;
+	std::string status = GetMobileBuildStatus(colour);
+	if (tools_hidden) {
+		colour = TextColour::Black;
+		status = GetString(STR_MOBILE_BUILD_TOOLS_HIDDEN);
+	}
+	Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
+	if (colour == TextColour::Red) tr = DrawMobileStatusWarning(tr, r);
+	int line = GetCharacterHeight(FontSize::Normal);
+	if (size_t colon = status.find(": "); colon != std::string::npos && colour != TextColour::Red && MobileSkinOneSurface()) {
+		int top = CentreBounds(r.top, r.bottom + 1, 2 * line);
+		DrawString(tr.left, tr.right, top, status.substr(0, colon), colour);
+		DrawString(tr.left, tr.right, top + line, status.substr(colon + 2), MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black));
+		return;
+	}
+	int lines_height = std::min<int>(tr.Height(), line * 2);
+	tr.top = CentreBounds(r.top, r.bottom, std::min(lines_height, GetStringHeight(status, tr.Width())));
+	DrawStringMultiLineWithClipping(tr.WithHeight(lines_height), status, colour);
+}

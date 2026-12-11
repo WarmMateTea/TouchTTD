@@ -130,6 +130,7 @@ void MobileBuildReestimate();
 MobileBuildState GetMobileBuildState();
 MobileBuildKind GetMobileBuildKind();
 std::string GetMobileBuildStatus(TextColour &colour);
+void DrawMobileToolbarStatus(const Rect &r, bool tools_hidden);
 bool MobileBuildCanConfirm();
 bool IsMobileBuildWaiting();
 

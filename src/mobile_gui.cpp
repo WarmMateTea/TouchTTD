@@ -1915,18 +1915,25 @@ StringID GetMobileToolLabel(const Window *w, WidgetID widget)
 void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size)
 {
 	if (!IsMobileLayout()) return;
+	/* Row 1 of a construction toolbar (round 10 design, 4): Build a capsule 88×40, the ✕ round 40, Exit with room
+	 * for its ‹ icon. */
+	const NWidgetCore *nwc = dynamic_cast<const NWidgetCore *>(w->GetWidget<NWidgetBase>(widget));
+	if (nwc == nullptr) return;
+	if (IsMobileCapsuleWidget(w, widget)) {
+		bool build = nwc->colour == Colours::Green;
+		size.width = build ? std::max<uint>(size.width, ScaleGUITrad(88)) : ScaleGUITrad(40);
+		size.height = ScaleGUITrad(40);
+		return;
+	}
+	if (nwc->GetString() == STR_MOBILE_BUILD_EXIT && IsMobileSkinned() && GetMobileSkin().mono_icons) {
+		size.width = std::max<uint>(size.width, GetStringBoundingBox(STR_MOBILE_BUILD_EXIT).width + ScaleGUITrad(16 + 6 + 2 * 10));
+		return;
+	}
 	StringID label = GetMobileToolLabel(w, widget);
 	if (label == STR_NULL) return;
 	size.width = std::max<uint>(size.width, GetStringBoundingBox(label).width + ScaleGUITrad(8));
 }
 
-/**
- * Is a widget drawn without fill unless selected: the tools and the hub's tabs in Glass and Night (round 9 design,
- * 2.4)? ✕, the type chip and Exit keep their fill.
- * @param w The window.
- * @param widget The widget.
- * @return \c true for such a widget.
- */
 /**
  * Is a widget drawn round in Glass and Night: the construction toolbars' Build, a capsule with ✓ (round 8 design,
  * 4.1), or a hub sheet's ✕ (round 10 design, 3)?
@@ -1938,12 +1945,21 @@ bool IsMobileCapsuleWidget(const Window *w, WidgetID widget)
 {
 	if (w == nullptr || !MobileSkinFloatingShell()) return false;
 	if (w->window_class == WindowClass::MobileHubTabs) return widget == WID_MHUB_CLOSE;
+	if (w->window_class == WindowClass::MobileRailMore) return widget == WID_RMORE_CLOSE;
 	if (w->window_class != WindowClass::BuildToolbar && w->window_class != WindowClass::ScenarioGenerateLandscape) return false;
-	if (w->window_number == TransportType::Rail && widget == WID_RAT_CONFIRM) return true;
-	if (w->window_number == TransportType::Road && widget == WID_ROT_CONFIRM) return true;
-	return widget == WID_MTB_CONFIRM;
+	/* Build, and the ✕ beside it, round 40 (round 10 design, 4). */
+	if (w->window_number == TransportType::Rail && (widget == WID_RAT_CONFIRM || widget == WID_RAT_CANCEL)) return true;
+	if (w->window_number == TransportType::Road && (widget == WID_ROT_CONFIRM || widget == WID_ROT_CANCEL)) return true;
+	return widget == WID_MTB_CONFIRM || widget == WID_MTB_CANCEL;
 }
 
+/**
+ * Is a widget drawn without fill unless selected: the tools and the hub's tabs in Glass and Night (round 9 design,
+ * 2.4)? ✕, the type chip and Exit keep their fill.
+ * @param w The window.
+ * @param widget The widget.
+ * @return \c true for such a widget.
+ */
 bool IsMobileGhostWidget(const Window *w, WidgetID widget)
 {
 	if (IsMobileSegmentWidget(w, widget)) return true;
@@ -1979,8 +1995,14 @@ static constexpr int MOBILE_TYPE_CHIP_ELSE = -2; ///< Value of the type chip's l
 void DrawMobileTypeChip(const Rect &r, StringID heading, SpriteID sprite, const std::string &name)
 {
 	bool rtl = _current_text_dir == TD_RTL;
-	DrawFrameRect(r, Colours::Brown, FrameFlag::Lowered);
-	Rect tr = r.Shrink(ScaleGUITrad(4), ScaleGUITrad(2));
+	/* The TrueType skins: a soft chip, radius 12, its parts inside (round 10 design, 4). */
+	bool soft = MobileSkinOneSurface();
+	if (soft) {
+		DrawMobileSoftFill(r, 12);
+	} else {
+		DrawFrameRect(r, Colours::Brown, FrameFlag::Lowered);
+	}
+	Rect tr = soft ? r.Shrink(ScaleGUITrad(6), ScaleGUITrad(4)) : r.Shrink(ScaleGUITrad(4), ScaleGUITrad(2));
 	int small = GetCharacterHeight(FontSize::Small);
 	int line = GetCharacterHeight(FontSize::Normal);
 	Dimension d = GetSpriteSize(sprite);
@@ -3874,4 +3896,37 @@ Rect GetMobileListTextRect(const Rect &r)
 {
 	if (MobileSkinOneSurface()) return r.Shrink(ScaleGUITrad(MOBILE_LIST_INSET), WidgetDimensions::scaled.framerect.top, ScaleGUITrad(MOBILE_LIST_INSET), WidgetDimensions::scaled.framerect.bottom);
 	return r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+}
+
+/**
+ * Draw a cell of a toolbar's More sheet (round 10 design, 4): one style for every cell, no fill; the tool in use in
+ * select, radius 12. Classic keeps a button frame on every cell.
+ * @param r The cell.
+ * @param sprite The tool's icon.
+ * @param label The tool's name.
+ * @param active Whether the tool is in use.
+ * @param disabled Whether the tool can't be used now.
+ */
+void DrawMobileMoreCell(const Rect &r, SpriteID sprite, StringID label, bool active, bool disabled)
+{
+	if (!MobileSkinOneSurface()) {
+		DrawFrameRect(r, Colours::Grey, active ? FrameFlag::Lowered : FrameFlags{});
+	} else if (active) {
+		AutoRestoreBackup select(_mobile_skin_lowered_select, true);
+		AutoRestoreBackup radius(_mobile_skin_radius, 12);
+		DrawFrameRect(r, Colours::Grey, FrameFlag::Lowered);
+	}
+	DrawMobileIconButton(r, sprite, label, active, disabled);
+}
+
+/**
+ * Place a toolbar's More sheet: as wide as the toolbar, directly above it (round 10 design, 4).
+ * @param more The More sheet.
+ * @param toolbar Its toolbar.
+ */
+void PlaceMobileMoreSheet(Window *more, const Window *toolbar)
+{
+	int gap = MobileSkinShellGap();
+	FitWindowTo(more, toolbar->width, more->height);
+	MoveWindowTo(more, toolbar->left, std::max(0, toolbar->top - more->height - gap));
 }

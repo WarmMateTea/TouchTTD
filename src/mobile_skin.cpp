@@ -869,6 +869,12 @@ bool MobileSkinDrawFrame(int left, int top, int right, int bottom, Colours colou
 		Rect screen{left + _cur_dpi->left, top + _cur_dpi->top, right + _cur_dpi->left, bottom + _cur_dpi->top};
 		bool inside = std::ranges::any_of(_mobile_skin_darkened, [&screen](const Rect &d) { return d.Contains({screen.left, screen.top}) && d.Contains({screen.right, screen.bottom}); });
 		if (inside) {
+			/* A button inside a translucent window (Glass): a soft tint, or it reads as bare text (round 10 design, 4:
+			 * Exit as a soft chip). Ghost buttons returned above already. */
+			if (s == MobileSkinSurface::Button && skin.borderless_buttons) {
+				FillRoundedRect(r, radius, bg, bg_passes);
+				return true;
+			}
 			/* Such inner panels are mostly button-like (the dock's hub buttons): no outline where buttons have none. */
 			if (skin.frame == MobileFrameStyle::FlatBorder && !skin.borderless_buttons) DrawRoundedOutline(r, radius, edge, px, edge_passes);
 			return true;
@@ -1611,4 +1617,29 @@ bool MobileSkinDrawSoftRow(const Rect &r)
 	PixelColour c = ResolveToken({0xFFFFFF, 26}, GetMobileSkin().colours.panel_bg, passes);
 	FillRoundedRect(r, std::min({ScaleGUITrad(12), r.Width() / 2, r.Height() / 2}), c, passes);
 	return true;
+}
+
+/**
+ * A disabled Build in the skins (round 10 design, 4): the go colour at 30 % as a capsule, nothing behind it.
+ * @param r The button.
+ */
+void DrawMobileDisabledGo(const Rect &r)
+{
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	int passes;
+	PixelColour c = ResolveToken({t.go_bg.rgb, 77}, t.panel_bg, passes);
+	FillRoundedRect(r, std::min(r.Width(), r.Height()) / 2, c, passes);
+}
+
+/**
+ * A soft fill: the skin's button colour as a rounded rectangle, without outline (round 10 design, 4: the type chip).
+ * @param r The area.
+ * @param radius Its radius, GUI pixels at 1x.
+ */
+void DrawMobileSoftFill(const Rect &r, int radius)
+{
+	const MobileSkinTokens &t = GetMobileSkin().colours;
+	int passes;
+	PixelColour c = ResolveToken(t.button_bg, t.panel_bg, passes);
+	FillRoundedRect(r, std::min({ScaleGUITrad(radius), r.Width() / 2, r.Height() / 2}), c, passes);
 }

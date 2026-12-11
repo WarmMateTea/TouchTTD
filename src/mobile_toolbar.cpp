@@ -120,17 +120,7 @@ void MobileToolbarWindow::UpdateMobileWidgets()
  */
 void MobileToolbarWindow::DrawStatus(const Rect &r) const
 {
-	TextColour colour;
-	std::string status = GetMobileBuildStatus(colour);
-	if (this->tools_hidden) {
-		colour = TextColour::Black;
-		status = GetString(STR_MOBILE_BUILD_TOOLS_HIDDEN);
-	}
-	Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
-	if (colour == TextColour::Red) tr = DrawMobileStatusWarning(tr, r);
-	int lines_height = std::min<int>(tr.Height(), GetCharacterHeight(FontSize::Normal) * 2);
-	tr.top = CentreBounds(r.top, r.bottom, std::min(lines_height, GetStringHeight(status, tr.Width())));
-	DrawStringMultiLineWithClipping(tr.WithHeight(lines_height), status, colour);
+	DrawMobileToolbarStatus(r, this->tools_hidden);
 }
 
 /**

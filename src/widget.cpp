@@ -3105,6 +3105,8 @@ void NWidgetLeaf::Draw(const Window *w)
 			{
 				/* Glass and Night: an unselected tool has no fill (round 9 design, 2.4). */
 				AutoRestoreBackup ghost(_mobile_skin_ghost_buttons, _mobile_skin_ghost_buttons || (!clicked && IsMobileGhostWidget(w, this->index)));
+				/* The selected tool: radius 12 in the TrueType skins (round 10 design, 4). */
+				AutoRestoreBackup radius(_mobile_skin_radius, MobileSkinOneSurface() ? 12 : _mobile_skin_radius);
 				DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
 			}
 			SpriteID sprite = this->widget_data.sprite;
@@ -3126,7 +3128,13 @@ void NWidgetLeaf::Draw(const Window *w)
 		case WWT_PUSHTXTBTN:
 		case WWT_TEXTBTN_2: {
 			bool capsule = IsMobileCapsuleWidget(w, this->index);
-			{
+			/* Capsules are 40 tall, centred in a taller cell (the landscape toolbar's row; round 10 design, 4). */
+			if (capsule && r.Height() > ScaleGUITrad(40)) r = r.WithY(CentreBounds(r.top, r.bottom + 1, ScaleGUITrad(40)), CentreBounds(r.top, r.bottom + 1, ScaleGUITrad(40)) + ScaleGUITrad(40) - 1);
+			/* A disabled Build: the go colour at 30 %, nothing behind it (round 10 design, 4). */
+			bool dim_go = capsule && this->IsDisabled() && this->colour == Colours::Green;
+			if (dim_go) {
+				DrawMobileDisabledGo(r);
+			} else {
 				/* Glass and Night: an unselected tab has no fill (round 9 design, 2.4); Build is a capsule. */
 				AutoRestoreBackup ghost(_mobile_skin_ghost_buttons, _mobile_skin_ghost_buttons || (!clicked && IsMobileGhostWidget(w, this->index)));
 				AutoRestoreBackup round(_mobile_skin_capsule, _mobile_skin_capsule || capsule);
@@ -3134,8 +3142,10 @@ void NWidgetLeaf::Draw(const Window *w)
 				AutoRestoreBackup segment(_mobile_skin_radius, IsMobileSegmentWidget(w, this->index) ? 7 : _mobile_skin_radius);
 				DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
 			}
-			if (capsule && this->GetString() != STR_MOBILE_CROSS && HasMobileIcon("check")) {
-				/* The ✓ icon before the label, both centred. */
+			/* An icon before the label, both centred: ✓ on Build, ‹ on a toolbar's Exit (round 10 design, 4). */
+			std::string_view lead = capsule && this->GetString() != STR_MOBILE_CROSS ? "check" : std::string_view{};
+			if (this->GetString() == STR_MOBILE_BUILD_EXIT && IsMobileSkinned() && GetMobileSkin().mono_icons) lead = "back";
+			if (!lead.empty() && HasMobileIcon(lead)) {
 				std::string text = GetStringForWidget(w, this);
 				int icon = ScaleGUITrad(16);
 				int gap = ScaleGUITrad(6);
@@ -3143,9 +3153,9 @@ void NWidgetLeaf::Draw(const Window *w)
 				int left = CentreBounds(r.left, r.right + 1, width);
 				bool rtl = _current_text_dir == TD_RTL;
 				Rect icon_rect = Rect{left, r.top, left + width - 1, r.bottom}.WithWidth(icon, rtl);
-				DrawMobileIconCentred("check", icon_rect, icon, MobileSkinTextPixelColour(this->IsDisabled() ? MobileSkinText::ButtonDisabled : MobileSkinText::Button));
+				DrawMobileIconCentred(lead, icon_rect, icon, MobileSkinTextPixelColour(this->IsDisabled() ? MobileSkinText::ButtonDisabled : MobileSkinText::Button));
 				Rect text_rect = Rect{left, r.top, left + width - 1, r.bottom}.Indent(icon + gap, rtl);
-				DrawString(text_rect.left, text_rect.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(this->text_size)), text, this->text_colour, AlignmentH::Centre, false, this->text_size);
+				DrawString(text_rect.left, text_rect.right, CentreBounds(r.top, r.bottom, GetCharacterHeight(this->text_size)), text, dim_go ? MobileSkinTextColour(MobileSkinText::ButtonDisabled, TextColour::Grey) : ExtendedTextColour{this->text_colour}, AlignmentH::Centre, false, this->text_size);
 				break;
 			}
 			/* Skins with mono icons: the ✕ and ‹ buttons are icons, not pixel-font symbols (round 9 design, 2.4.5). */
@@ -3240,7 +3250,8 @@ void NWidgetLeaf::Draw(const Window *w)
 	}
 	if (this->index >= 0) w->DrawWidget(r, this->index);
 
-	if (this->IsDisabled() && this->type != WWT_BOOLBTN) {
+	/* Capsules in the skins (Build, the toolbar ✕) show their disabled state themselves: no plate behind them. */
+	if (this->IsDisabled() && this->type != WWT_BOOLBTN && !(IsMobileSkinned() && IsMobileCapsuleWidget(w, this->index))) {
 		/* WWT_BOOLBTN is excluded as it draws its own disabled state. */
 		GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(this->colour, Shade::Darker), FillRectMode::Checker);
 	}

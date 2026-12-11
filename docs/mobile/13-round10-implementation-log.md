@@ -14,7 +14,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 1 | One surface per window, footer strip in TrueType skins (§1) | Built (part A): one surface; controls keep shapes. Tab track, padding 12 not yet |
 | 2 | The pill as one capsule, minimap and tree buttons, dock without border (§2) | Built (parts C, D): pill, queue chip, buttons 6 from the edge; dock check on the phone left |
 | 3 | World and list sheets, Finances, Glass Build sheet rows (§3) | Built (parts E–J): segmented tabs, title row, all World/Vehicles lists, Finances, Glass Build rows. Tab scrolling in landscape in the backlog |
-| 4 | Toolbar and More (§4) | Not started |
+| 4 | Toolbar and More (§4) | Built (part L); padding 6 and Flat ghost tools left |
 | 5 | Dropdowns anchored at their row (§6) | Not started |
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision, above); the "Mobile layout:" prefix only |
 | 7 | Station picker redesign (§5) | Not started |
@@ -150,3 +150,43 @@ Applies to the TrueType skins (`MobileSkinOneSurface()`: Flat, Glass, Night); Cl
 - **Found, for later:**
   - In Night, Settings' sub-pages show no ← back button next to "Settings" (the space is empty); the top level shows it.
   - In Night, one tap on the Interface style dropdown both opened it and picked the first entry (Classic). The list probably opened under the finger and took the release as a choice. Look at it with item 5 (dropdowns at their row).
+
+## Part L: construction toolbars and More (§4)
+
+Rail, road and the shared `MobileToolbarWindow` (water, air, landscape) all get these changes. Most hook into `widget.cpp` and the skin, so the three toolbar families need no per-window code.
+
+**Row 1:**
+- **Exit:** in skins with mono icons, `widget.cpp` draws the ‹ icon before its label (the ✓-before-Build code now takes a leading icon). `FitMobileToolLabel` widens Exit for the icon.
+- **Glass buttons are soft chips:** a translucent button inside a window already darkened drew nothing, so Exit and ✕ were bare text in Glass. `MobileSkinDrawFrame` now fills a `Button` surface in that case (borderless skins), so the button shows as its token, white 10 %.
+- **✕ and Build, one pair:**
+  - `IsMobileCapsuleWidget` covers the toolbar ✕ (`WID_RAT_CANCEL`, `WID_ROT_CANCEL`, `WID_MTB_CANCEL`) and the More sheet's ✕ in Glass and Night.
+  - `FitMobileToolLabel` sizes Build 88×40 and ✕ 40×40.
+  - `widget.cpp` draws a capsule 40 tall, centred in a taller cell (the landscape row is 56).
+- **Disabled Build:**
+  - `DrawMobileDisabledGo` draws the go colour at 30 % as a capsule, with the ✓ and label in `button.text.disabled`.
+  - The generic disabled overlay (a checker fill over the whole rectangle, which the skins turned into a square plate) is skipped for capsules in the skins.
+- **Status:** `DrawMobileToolbarStatus` (mobile_build.cpp) replaces three copies of the same code. In the TrueType skins, "Track: 3 tiles · £450" becomes two lines, each cut with "…": the tool, then the rest in `text.secondary`. Errors and statuses without ": " still wrap.
+
+**Row 2:**
+- **Type chip:** `DrawMobileTypeChip` draws a soft fill (`DrawMobileSoftFill`: the skin's button colour, radius 12) with the caption, icon, name and ▾ inside, in the TrueType skins.
+- **Selected tool:** radius 12 (`_mobile_skin_radius` around the labelled tool's frame).
+
+**More:**
+- `MOBILE_MORE_GRID_WIDGETS` (mobile_toolbar.h) is now a sheet:
+  - a title row (`WID_RMORE_TITLE`: "More rail tools", "More road tools", "More tram tools") with ✕ (`WID_RMORE_CLOSE`), both new IDs at the end of the enum;
+  - 3 equal columns of 68-tall cells, with rows 2 and 3 shown when needed (`WID_RMORE_LAST` is now `FIRST + 8`).
+- `PlaceMobileMoreSheet` makes it as wide as the toolbar and puts it 6 above it.
+- `DrawMobileMoreCell`: no fill on any cell; the tool in use is in select at radius 12. Classic keeps a frame on every cell.
+- **Rail's More** is Bridge · Tunnel · Waypoint · Demolish · Remove · Convert. The four one-direction track tools are gone from More; their buttons stay hidden in the toolbar, so the hotkeys still work.
+- **Road** keeps its one-direction road tools: second-tap piece cycling exists only for track.
+
+**Not done:**
+- The toolbar's padding and gap stay 4 (the design says 6).
+- In Flat, the tools keep their soft fills: only Glass and Night have ghost tools.
+
+**Testing:** headless in Glass, Night, Flat and Classic, portrait and landscape. A cell tap picks its tool (Bridge).
+
+**Screenshots:** `screenshots/round10/P-toolbar-glass-flat.png`, `P-more-sheet-night-classic.png`, `L-more-sheet-glass.png`.
+
+- **Tip:** `Window::GetWidget<T>` asserts when the widget isn't a `T`. Code that runs for every widget ID, such as `UpdateWidgetSize` hooks (selections pass through them too), should look the widget up as `NWidgetBase` and `dynamic_cast` it.
+- **Tip:** `pkill -f "make -j8 openttd"` in a command that then runs `make -j8 openttd` kills its own shell (the pattern matches the command line). Use `pgrep -x make` / `pkill -x make`.
