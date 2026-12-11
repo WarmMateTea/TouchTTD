@@ -56,6 +56,7 @@
 #include "mobile_vehicle_gui.h"
 #include "vehicle_base.h"
 #include "mobile_gui.h"
+#include "mobile_build.h"
 #include "mobile_skin.h"
 
 #include "safeguards.h"
@@ -312,6 +313,15 @@ static bool ConMobileResumeBanner(std::span<std::string_view> argv)
 		return true;
 	}
 	ShowMobileResumeBanner();
+	return true;
+}
+
+static bool ConMobilePieceMenu(std::span<std::string_view> argv)
+{
+	if (argv.empty() || !IsMobileLayout() || !MobileBuildShowPieceMenuForPending()) {
+		IConsolePrint(CC_HELP, "Mobile layout: open the menu of track pieces, as a long press on a single pending piece does. Lay one piece first (tap one tile with the track tool).");
+		return true;
+	}
 	return true;
 }
 
@@ -3041,6 +3051,7 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("mobile_resume_banner",    ConMobileResumeBanner);
 	IConsole::CmdRegister("mobile_skin_tokens",      ConMobileSkinTokens);
 	IConsole::CmdRegister("mobile_frosted_stats",    ConMobileFrostedStats);
+	IConsole::CmdRegister("mobile_piece_menu",       ConMobilePieceMenu);
 	IConsole::CmdRegister("script",                  ConScript);
 	IConsole::CmdRegister("zoomto",                  ConZoomToLevel);
 	IConsole::CmdRegister("scrollto",                ConScrollToTile);

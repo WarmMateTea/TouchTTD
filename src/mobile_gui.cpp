@@ -3953,3 +3953,109 @@ void PlaceMobileMoreSheet(Window *more, const Window *toolbar)
 	FitWindowTo(more, toolbar->width, more->height);
 	MoveWindowTo(more, toolbar->left, std::max(0, toolbar->top - more->height - gap));
 }
+
+/* --- Track piece menu --- */
+
+/** The long-press menu of the six track pieces, as a 3×2 grid of their icons (round 10 design, 9.3). */
+struct MobilePieceMenuWindow : Window {
+	int current; ///< The piece in review.
+	std::array<bool, 6> there; ///< Pieces already on the tile, which can't be chosen.
+	Point anchor; ///< Where its bottom left corner goes: above the toolbar's status line.
+
+	/** Icon of each piece, in the cycle's order: X, Y, then the corners top, right, bottom, left. */
+	static inline const std::string_view icons[] = {"piece_x", "piece_y", "piece_n", "piece_e", "piece_s", "piece_w"};
+	/** Name of each piece, in the cycle's order. */
+	static inline const StringID names[] = {STR_MOBILE_PIECE_X, STR_MOBILE_PIECE_Y, STR_MOBILE_PIECE_TOP, STR_MOBILE_PIECE_RIGHT, STR_MOBILE_PIECE_BOTTOM, STR_MOBILE_PIECE_LEFT};
+
+	MobilePieceMenuWindow(WindowDesc &desc, int current, const std::array<bool, 6> &there, Point anchor) : Window(desc), current(current), there(there), anchor(anchor)
+	{
+		this->InitNested(0);
+		this->flags.Reset(WindowFlag::WhiteBorder);
+	}
+
+	Point OnInitialPosition([[maybe_unused]] int16_t sm_width, int16_t sm_height, [[maybe_unused]] int window_number) override
+	{
+		return {Clamp(this->anchor.x, 0, std::max(0, _screen.width - sm_width)), std::max(0, this->anchor.y - sm_height)};
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget < WID_MPM_FIRST || widget > WID_MPM_LAST) return;
+		int i = widget - WID_MPM_FIRST;
+		bool chosen = i == this->current;
+		bool disabled = this->there[i];
+		/* One style for every cell, no fill; the piece in review in select (as More's cells). */
+		if (chosen) {
+			AutoRestoreBackup select(_mobile_skin_lowered_select, true);
+			AutoRestoreBackup radius(_mobile_skin_radius, 12);
+			DrawFrameRect(r, Colours::Grey, FrameFlag::Lowered);
+		} else if (!MobileSkinOneSurface()) {
+			DrawFrameRect(r, Colours::Grey, {});
+		}
+		int small = GetCharacterHeight(FontSize::Small);
+		int icon = ScaleGUITrad(28);
+		int gap = ScaleGUITrad(4);
+		int top = CentreBounds(r.top, r.bottom + 1, icon + gap + small);
+		int left = CentreBounds(r.left, r.right + 1, icon);
+		Rect ir{left, top, left + icon - 1, top + icon - 1};
+		if (!MobileSkinDrawMonoIcon(icons[i], ir, 28, chosen, disabled)) {
+			DrawMobileIconCentred(icons[i], ir, icon, disabled ? PC_GREY : PC_BLACK);
+		}
+		DrawString(r.left, r.right, top + icon + gap, names[i], disabled ? TextColour::Grey : TextColour::Black, AlignmentH::Centre, false, FontSize::Small);
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget < WID_MPM_FIRST || widget > WID_MPM_LAST) return;
+		int i = widget - WID_MPM_FIRST;
+		if (this->there[i]) return;
+		this->Close();
+		MobileBuildSetTrackPiece(i);
+	}
+
+	void OnFocusLost(bool closing) override
+	{
+		/* A tap anywhere else closes it, as a dropdown list. */
+		if (!closing) this->Close();
+	}
+};
+
+/** A cell of the piece menu: 68×68, icon and name. */
+#define MOBILE_PIECE_CELL(index) NWidget(WWT_EMPTY, Colours::Invalid, WID_MPM_FIRST + (index)), SetMinimalSize(68, 68), SetFill(1, 0)
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_piece_menu_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 6, 0),
+			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPIP(0, 6, 0),
+				MOBILE_PIECE_CELL(0), MOBILE_PIECE_CELL(1), MOBILE_PIECE_CELL(2),
+			EndContainer(),
+			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPIP(0, 6, 0),
+				MOBILE_PIECE_CELL(3), MOBILE_PIECE_CELL(4), MOBILE_PIECE_CELL(5),
+			EndContainer(),
+		EndContainer(),
+	EndContainer(),
+};
+
+#undef MOBILE_PIECE_CELL
+
+static WindowDesc _mobile_piece_menu_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::MobilePieceMenu, WindowClass::None,
+	{},
+	_nested_mobile_piece_menu_widgets
+);
+
+/**
+ * Open the long-press menu of track pieces above a toolbar's status line (round 10 design, 9.3).
+ * @param toolbar The construction toolbar.
+ * @param status Its status line widget.
+ * @param current The piece in review, in the cycle's order.
+ * @param there Which pieces are already on the tile.
+ */
+void ShowMobilePieceMenu(const Window *toolbar, WidgetID status, int current, const std::array<bool, 6> &there)
+{
+	CloseWindowById(WindowClass::MobilePieceMenu, 0);
+	const NWidgetBase *nwid = toolbar->GetWidget<NWidgetBase>(status);
+	Point anchor{toolbar->left + (nwid != nullptr ? static_cast<int>(nwid->pos_x) : 0), toolbar->top - MobileSkinShellGap()};
+	new MobilePieceMenuWindow(_mobile_piece_menu_desc, current, there, anchor);
+}

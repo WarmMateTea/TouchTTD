@@ -893,6 +893,12 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileBuildQueue,
 
+	/**
+	 * Mobile layout: the long-press menu of the six track pieces (round 10 design, 9.3); %Window numbers:
+	 *   - 0 = #MobilePieceMenuWidgets
+	 */
+	MobilePieceMenu,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 
