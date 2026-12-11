@@ -17,7 +17,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 4 | Toolbar and More (§4) | Built (part L); padding 6 and Flat ghost tools left |
 | 5 | Dropdowns anchored at their row (§6) | Built (part M); ▴ on the opener and short sheet titles left |
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision); prefixes dropped (part N) |
-| 7 | Station picker redesign (§5) | Not started |
+| 7 | Station picker redesign (§5) | Part O: orientation, steppers, catchment switch, hint; type chip and join colour left |
 | 8 | Queue preview (§7) | Not started |
 | 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Not started |
 | 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Not started |
@@ -239,3 +239,33 @@ All of this is in `src/dropdown.cpp` unless noted, and applies in every skin whe
   - The value buttons ("In build mode", "Invisible", the style) drew no fill in Glass. `DrawDropdownControl` now draws a soft fill (`DrawMobileSoftFill`, radius 10) in the TrueType skins.
   - The halves of an Off/On pair that aren't chosen stay plain, like a segmented control.
 - Screenshot: `screenshots/round10/P-settings-phone-glass.png`.
+
+## Part O: station picker, first part (§5)
+
+The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_station_builder_widgets`) is rebuilt to the concept.
+- **Orientation:**
+  - two buttons 75 tall, side by side and equal (`DrawMobileOrientation`): the station tile in the upper part, its label below;
+  - the chosen one in select, the other a soft fill (`DrawMobileSoftFill`), or a raised frame in Classic.
+- **Size:**
+  - two stepper rows, "Tracks − n +" and "Length − n +" (new IDs `WID_BRAS_TRACKS_MINUS/VALUE/PLUS`, `WID_BRAS_LENGTH_MINUS/VALUE/PLUS`). The buttons are 36×36 soft; − and + are drawn as bars, so they look the same in every font.
+  - Limits: 1 up to the station spread while a footprint is pending, and up to 7 for the picker's own size, as on the desktop (`GetMobileMaxSize`). The buttons are disabled at the limits.
+  - The old 1–7 buttons still exist, never shown (`WID_BRAS_SEL_MOBILE_HIDDEN`), because the picker's shared paint code enables and disables them.
+- **Catchment:**
+  - A plain row with a switch (`DrawMobileSwitch` in mobile_skin.cpp: select while on, soft while off, white knob). Classic keeps On / Off.
+  - The switch turns on when a footprint becomes pending and goes back off when it ends, if it was off before (`pending_check`, every 100 ms). A tap on it while pending keeps the player's choice.
+- **Hint:** before placing, the concept's line in `text.secondary` (it was black, unreadable on Night). Accepts and Supplies for the pending footprint were already live.
+- **✕:** round in Glass and Night: `IsMobileCapsuleWidget` covers a ✕ in any station picker, matched by its label.
+- "Platform length" is now "Length".
+
+**Not done yet:**
+- The station type chip in the header. It's hidden anyway when there's only the default station; NewGRF stations need the touch list of classes and types.
+- The pending outline in the joined station's colour.
+- "Along ↗ / ↘" labels: the labels stay "NE-SW / NW-SE", because the arrows aren't in every font.
+- The toolbar status "Station: 2 × 5 · £3,800" with "Drag a corner to resize".
+- The disabled − and + still show the generic disabled plate.
+
+**Testing:** headless in Night. Open the picker, drag a footprint (3 × 2, the catchment on), Length + (3 × 3), cancel (catchment off, hint back).
+
+**Screenshot:** `screenshots/round10/P-station-picker-night.png`.
+
+- **Incident and tip:** a Python one-liner ending in `open(p,'w').write(open(p).read())` emptied `src/rail_gui.cpp`, because `open(p,'w')` truncates the file before the read runs. The file was restored from git and the edits reapplied from script files. Write edit scripts to files, and never open the same path for writing and reading in one expression.

@@ -50,6 +50,9 @@
 
 #include "mobile_build.h"
 #include "mobile_gui.h"
+#include "mobile_skin.h"
+#include "timer/timer.h"
+#include "timer/timer_window.h"
 #include "mobile_toolbar.h"
 
 #include "widgets/rail_widget.h"
@@ -1803,6 +1806,27 @@ struct BuildRailStationWindow : public PickerWindow {
 private:
 	uint coverage_height = 0; ///< Height of the coverage texts.
 	bool mobile = false; ///< Uses the mobile layout, in the sheet slot.
+	bool was_pending = false; ///< Mobile layout: a station was pending at the last check.
+	bool coverage_for_pending = false; ///< Mobile layout: the catchment was turned on for the pending station, and goes off with it.
+
+	/**
+	 * Mobile layout: the catchment shows while a station is pending (round 10 design, 5), so the coverage is visible
+	 * during review; it goes back off afterwards when it was off before.
+	 */
+	const IntervalTimer<TimerWindow> pending_check = {std::chrono::milliseconds(100), [this](auto) {
+		if (!this->mobile) return;
+		bool pending = GetMobilePendingStationSize();
+		if (pending == this->was_pending) return;
+		this->was_pending = pending;
+		bool want = pending ? true : !this->coverage_for_pending && _settings_client.gui.station_show_coverage;
+		if (pending) this->coverage_for_pending = !_settings_client.gui.station_show_coverage;
+		if (!pending) this->coverage_for_pending = false;
+		if (want == _settings_client.gui.station_show_coverage) return;
+		_settings_client.gui.station_show_coverage = want;
+		SetViewportCatchmentStation(nullptr, true);
+		MobileBuildStationResize();
+		this->SetDirty();
+	}};
 
 	/**
 	 * The size the mobile picker shows: the pending footprint's, or the picker's own.
@@ -1818,6 +1842,17 @@ private:
 			tracks = _settings_client.gui.station_numtracks;
 			length = _settings_client.gui.station_platlength;
 		}
+	}
+
+	/**
+	 * Mobile layout: the largest number of tracks or tiles the steppers go to. A pending footprint can be as large as
+	 * the station spread; the picker's own size, like the desktop's buttons, goes up to 7.
+	 * @return The limit.
+	 */
+	uint GetMobileMaxSize() const
+	{
+		uint spread = _settings_game.station.station_spread;
+		return GetMobilePendingStationSize() ? spread : std::min<uint>(spread, 7);
 	}
 
 	/**
@@ -1851,8 +1886,15 @@ private:
 				length = widget - WID_BRAS_PLATFORM_LEN_BEGIN;
 				break;
 
+			/* The steppers (round 10 design, 5): within the limits of the game settings. */
+			case WID_BRAS_TRACKS_MINUS: if (tracks <= 1) return true; tracks--; break;
+			case WID_BRAS_TRACKS_PLUS: if (tracks >= this->GetMobileMaxSize()) return true; tracks++; break;
+			case WID_BRAS_LENGTH_MINUS: if (length <= 1) return true; length--; break;
+			case WID_BRAS_LENGTH_PLUS: if (length >= this->GetMobileMaxSize()) return true; length++; break;
+
 			case WID_BRAS_COVERAGE_TOGGLE:
 				_settings_client.gui.station_show_coverage = !_settings_client.gui.station_show_coverage;
+				this->coverage_for_pending = false; // The player's choice stays.
 				SndClickBeep();
 				SetViewportCatchmentStation(nullptr, true);
 				MobileBuildStationResize(); // Shows or hides the catchment of a pending footprint.
@@ -1936,6 +1978,7 @@ public:
 			/* The mobile layout sets its buttons' state when drawing, and has no class or type lists, so no badge
 			 * filters either (PickerWindow::OnInit() would add them to a container this layout doesn't have). */
 			this->GetWidget<NWidgetStacked>(WID_BRAS_SEL_JOIN)->SetDisplayedPlane(GetMobileStationJoinCandidates().empty() ? SZSP_HORIZONTAL : 0);
+			this->GetWidget<NWidgetStacked>(WID_BRAS_SEL_MOBILE_HIDDEN)->SetDisplayedPlane(SZSP_NONE);
 			return;
 		}
 		this->LowerWidget(WID_BRAS_PLATFORM_DIR_X + to_underlying(_station_gui.axis));
@@ -2017,6 +2060,14 @@ public:
 				this->SetWidgetDisabledState(bits + WID_BRAS_PLATFORM_LEN_1, HasBit(statspec->disallowed_lengths,   bits) || disable);
 			}
 		}
+		if (this->mobile) {
+			uint tracks, length;
+			this->GetShownSize(tracks, length);
+			this->SetWidgetDisabledState(WID_BRAS_TRACKS_MINUS, tracks <= 1);
+			this->SetWidgetDisabledState(WID_BRAS_TRACKS_PLUS, tracks >= this->GetMobileMaxSize());
+			this->SetWidgetDisabledState(WID_BRAS_LENGTH_MINUS, length <= 1);
+			this->SetWidgetDisabledState(WID_BRAS_LENGTH_PLUS, length >= this->GetMobileMaxSize());
+		}
 
 		this->DrawWidgets();
 
@@ -2029,7 +2080,7 @@ public:
 		if (statspec != nullptr) r.top = DrawBadgeNameList(r, statspec->badges, GrfSpecFeature::Stations);
 		if (this->mobile && !GetMobilePendingStationSize()) {
 			/* Without hovering there is nothing to describe until the station is placed. */
-			r.top = DrawStringMultiLine(r, STR_MOBILE_STATION_COVERAGE_LATER);
+			r.top = DrawStringMultiLine(r, STR_MOBILE_STATION_COVERAGE_LATER, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black));
 		} else {
 			r.top = DrawStationCoverageAreaText(r, SCT_ALL, rad, false) + WidgetDimensions::scaled.vsep_normal;
 			r.top = DrawStationCoverageAreaText(r, SCT_ALL, rad, true);
@@ -2068,27 +2119,36 @@ public:
 	}
 
 	/**
-	 * Mobile layout: an orientation button, with the station tile on the left and a label on the right.
+	 * Mobile layout: an orientation button, 75 tall (round 10 design, 5): the station tile showing the direction, its
+	 * label below; the chosen one in select, the other soft.
 	 * @param r The button.
 	 * @param axis The orientation it selects.
 	 */
 	void DrawMobileOrientation(const Rect &r, Axis axis) const
 	{
+		bool chosen = _station_gui.axis == axis;
+		if (chosen) {
+			AutoRestoreBackup select(_mobile_skin_lowered_select, true);
+			DrawFrameRect(r, Colours::Grey, FrameFlag::Lowered);
+		} else if (MobileSkinOneSurface()) {
+			DrawMobileSoftFill(r, 12);
+		} else {
+			DrawFrameRect(r, Colours::Grey, {});
+		}
 		Rect ir = r.Shrink(WidgetDimensions::scaled.bevel);
-		int sprite_width = std::min<int>(ir.Width() / 2, ScaleSpriteTrad(PREVIEW_WIDTH));
-		Rect sr = ir.WithWidth(sprite_width, false);
+		int line = GetCharacterHeight(FontSize::Normal);
+		Rect sr = ir.WithHeight(ir.Height() - line - ScaleGUITrad(8));
 		DrawPixelInfo tmp_dpi;
 		if (FillDrawPixelInfo(&tmp_dpi, sr)) {
 			AutoRestoreBackup dpi_backup(_cur_dpi, &tmp_dpi);
-			/* Scaled down so the tile fits the 40 pixel high button. */
 			int x = (sr.Width() - ScaleSpriteTrad(PREVIEW_WIDTH)) / 2 + ScaleSpriteTrad(PREVIEW_LEFT);
-			int y = (sr.Height() + ScaleSpriteTrad(PREVIEW_HEIGHT)) / 2 - ScaleSpriteTrad(PREVIEW_BOTTOM) + ScaleSpriteTrad(8);
+			int y = (sr.Height() + ScaleSpriteTrad(PREVIEW_HEIGHT)) / 2 - ScaleSpriteTrad(PREVIEW_BOTTOM) + ScaleSpriteTrad(6);
 			if (!DrawStationTile(x, y, _cur_railtype, axis, _station_gui.sel_class, _station_gui.sel_type)) {
 				StationPickerDrawSprite(x, y, StationType::Rail, _cur_railtype, INVALID_ROADTYPE, axis == Axis::X ? 2 : 3);
 			}
 		}
-		Rect tr = ir.Indent(sprite_width, false);
-		DrawString(tr.left, tr.right, CentreBounds(tr.top, tr.bottom, GetCharacterHeight(FontSize::Normal)), axis == Axis::X ? STR_MOBILE_STATION_ALONG_X : STR_MOBILE_STATION_ALONG_Y, TextColour::Black, AlignmentH::Centre);
+		int ty = ir.bottom - ScaleGUITrad(6) - line + 1;
+		DrawString(ir.left, ir.right, ty, axis == Axis::X ? STR_MOBILE_STATION_ALONG_X : STR_MOBILE_STATION_ALONG_Y, TextColour::Black, AlignmentH::Centre);
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
@@ -2100,11 +2160,47 @@ public:
 				case WID_BRAS_PLATFORM_DIR_X: this->DrawMobileOrientation(r, Axis::X); return;
 				case WID_BRAS_PLATFORM_DIR_Y: this->DrawMobileOrientation(r, Axis::Y); return;
 				case WID_BRAS_TITLE: DrawMobileTitle(r, GetString(STR_MOBILE_STATION_TITLE)); return;
+				case WID_BRAS_TRACKS_VALUE:
+				case WID_BRAS_LENGTH_VALUE: {
+					uint tracks, length;
+					this->GetShownSize(tracks, length);
+					DrawString(r.left, r.right, CentreBounds(r.top, r.bottom + 1, GetCharacterHeight(FontSize::Normal)), GetString(STR_JUST_INT, widget == WID_BRAS_TRACKS_VALUE ? tracks : length), TextColour::Black, AlignmentH::Centre);
+					return;
+				}
+				case WID_BRAS_TRACKS_MINUS:
+				case WID_BRAS_TRACKS_PLUS:
+				case WID_BRAS_LENGTH_MINUS:
+				case WID_BRAS_LENGTH_PLUS: {
+					/* − and + as bars, so they look the same in every font. */
+					int len = ScaleGUITrad(12);
+					int thick = std::max(1, ScaleGUITrad(2));
+					int cx = CentreBounds(r.left, r.right + 1, len);
+					int cy = CentreBounds(r.top, r.bottom + 1, thick);
+					PixelColour colour = MobileSkinTextPixelColour(this->IsWidgetDisabled(widget) ? MobileSkinText::ButtonDisabled : MobileSkinText::Button);
+					if (!IsMobileSkinned()) colour = this->IsWidgetDisabled(widget) ? PC_GREY : PC_BLACK;
+					GfxFillRect(cx, cy, cx + len - 1, cy + thick - 1, colour);
+					if (widget == WID_BRAS_TRACKS_PLUS || widget == WID_BRAS_LENGTH_PLUS) {
+						int vx = CentreBounds(r.left, r.right + 1, thick);
+						int vy = CentreBounds(r.top, r.bottom + 1, len);
+						GfxFillRect(vx, vy, vx + thick - 1, vy + len - 1, colour);
+					}
+					return;
+				}
 				case WID_BRAS_COVERAGE_TOGGLE: {
-					Rect tr = r.Shrink(WidgetDimensions::scaled.framerect).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0);
+					Rect tr = GetMobileListTextRect(r);
 					int y = CentreBounds(r.top, r.bottom, GetCharacterHeight(FontSize::Normal));
+					bool on = _settings_client.gui.station_show_coverage;
 					DrawString(tr.left, tr.right, y, STR_MOBILE_STATION_SHOW_CATCHMENT, TextColour::Black);
-					DrawString(tr.left, tr.right, y, _settings_client.gui.station_show_coverage ? STR_MOBILE_ON : STR_MOBILE_OFF, TextColour::Black, AlignmentH::End);
+					/* The skins: a switch (round 10 design, 5); Classic keeps On / Off. */
+					if (IsMobileSkinned()) {
+						int w = ScaleGUITrad(44);
+						int h = ScaleGUITrad(26);
+						int top = CentreBounds(r.top, r.bottom + 1, h);
+						Rect sw = tr.WithWidth(w, _current_text_dir != TD_RTL).WithY(top, top + h - 1);
+						DrawMobileSwitch(sw, on);
+					} else {
+						DrawString(tr.left, tr.right, y, on ? STR_MOBILE_ON : STR_MOBILE_OFF, TextColour::Black, AlignmentH::End);
+					}
 					return;
 				}
 				default: break;
@@ -2152,8 +2248,8 @@ public:
 			uint tracks, length;
 			this->GetShownSize(tracks, length);
 			switch (widget) {
-				case WID_BRAS_TRACKS_LABEL: return tracks > 7 ? GetString(STR_MOBILE_STATION_TRACKS_VALUE, tracks) : GetString(STR_MOBILE_STATION_TRACKS);
-				case WID_BRAS_LENGTH_LABEL: return length > 7 ? GetString(STR_MOBILE_STATION_LENGTH_VALUE, length) : GetString(STR_MOBILE_STATION_LENGTH);
+				case WID_BRAS_TRACKS_LABEL: return GetString(STR_MOBILE_STATION_TRACKS);
+				case WID_BRAS_LENGTH_LABEL: return GetString(STR_MOBILE_STATION_LENGTH);
 				case WID_BRAS_JOIN: {
 					StationID shown = GetMobileStationJoinShown();
 					return shown == NEW_STATION ? GetString(STR_MOBILE_STATION_NEW) : GetString(STR_MOBILE_STATION_JOIN, shown);
@@ -2383,51 +2479,62 @@ static constexpr std::initializer_list<NWidgetPart> _nested_station_builder_widg
 	EndContainer(),
 };
 
-/** The station picker in the mobile layout's sheet slot; see the round 3 design, section 3.2. */
+/** A stepper button of the mobile station picker: 36×36, soft (round 10 design, 5). */
+#define MOBILE_STATION_STEP(widget, tip) NWidget(WWT_PUSHTXTBTN, Colours::Grey, widget), SetMinimalSize(36, 36), SetStringTip(STR_EMPTY, tip)
+
+/**
+ * The station picker in the mobile layout's sheet slot (round 10 design, 5): orientation as two big buttons, size as
+ * two steppers, the catchment switch, the join row, then accepts and supplies.
+ */
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_station_builder_widgets = {
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PANEL, Colours::DarkGreen, WID_BRAS_TITLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_BRAS_CLOSE), SetMinimalSize(40, 40), SetStringTip(STR_MOBILE_CROSS, STR_MOBILE_STATION_CLOSE_TOOLTIP),
 	EndContainer(),
-	/* Every row resizes horizontally (the buttons rows through their spacers), so the picker fills a wide portrait sheet. */
+	/* Every row resizes horizontally, so the picker fills a wide portrait sheet. */
 	NWidget(WWT_PANEL, Colours::DarkGreen), SetResize(1, 1),
-		NWidget(NWID_VERTICAL), SetPIP(0, 4, 0), SetPadding(0, 4, 4, 4),
-			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
-				NWidget(WWT_PANEL, Colours::Grey, WID_BRAS_PLATFORM_DIR_X), SetMinimalSize(120, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STATION_BUILD_RAILROAD_ORIENTATION_TOOLTIP), EndContainer(),
-				NWidget(WWT_PANEL, Colours::Grey, WID_BRAS_PLATFORM_DIR_Y), SetMinimalSize(120, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STATION_BUILD_RAILROAD_ORIENTATION_TOOLTIP), EndContainer(),
+		NWidget(NWID_VERTICAL), SetPIP(0, 6, 0), SetPadding(0, 12, 12, 12),
+			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPIP(0, 6, 0),
+				NWidget(WWT_PANEL, Colours::Grey, WID_BRAS_PLATFORM_DIR_X), SetMinimalSize(120, 75), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STATION_BUILD_RAILROAD_ORIENTATION_TOOLTIP), EndContainer(),
+				NWidget(WWT_PANEL, Colours::Grey, WID_BRAS_PLATFORM_DIR_Y), SetMinimalSize(120, 75), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STATION_BUILD_RAILROAD_ORIENTATION_TOOLTIP), EndContainer(),
 			EndContainer(),
-			NWidget(WWT_TEXT, Colours::Invalid, WID_BRAS_TRACKS_LABEL), SetFill(1, 0), SetResize(1, 0), SetPadding(0, MOBILE_TEXT_INSET, 0, MOBILE_TEXT_INSET), SetTextStyle(TextColour::Black, FontSize::Normal),
-			NWidget(NWID_HORIZONTAL),
-				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_1), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_1, STR_STATION_BUILD_NUMBER_OF_TRACKS_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_2), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_2, STR_STATION_BUILD_NUMBER_OF_TRACKS_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_3), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_3, STR_STATION_BUILD_NUMBER_OF_TRACKS_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_4), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_4, STR_STATION_BUILD_NUMBER_OF_TRACKS_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_5), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_5, STR_STATION_BUILD_NUMBER_OF_TRACKS_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_6), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_6, STR_STATION_BUILD_NUMBER_OF_TRACKS_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_7), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_7, STR_STATION_BUILD_NUMBER_OF_TRACKS_TOOLTIP),
-				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
+				NWidget(WWT_TEXT, Colours::Invalid, WID_BRAS_TRACKS_LABEL), SetMinimalSize(0, 36), SetFill(1, 0), SetResize(1, 0), SetTextStyle(TextColour::Black, FontSize::Normal), SetAlignment({AlignmentH::Start, AlignmentV::Middle}),
+				MOBILE_STATION_STEP(WID_BRAS_TRACKS_MINUS, STR_MOBILE_STATION_FEWER_TRACKS_TOOLTIP),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_BRAS_TRACKS_VALUE), SetMinimalSize(36, 36),
+				MOBILE_STATION_STEP(WID_BRAS_TRACKS_PLUS, STR_MOBILE_STATION_MORE_TRACKS_TOOLTIP),
+				/* Never shown: the 1-7 buttons, which the picker's shared code still enables and disables. Inside a row,
+				 * as a hidden selection in a vertical container would stop it resizing horizontally. */
+				NWidget(NWID_SELECTION, Colours::Invalid, WID_BRAS_SEL_MOBILE_HIDDEN),
+					NWidget(NWID_HORIZONTAL),
+						NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_1), NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_2),
+						NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_3), NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_4),
+						NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_5), NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_6),
+						NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_NUM_7),
+						NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_1), NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_2),
+						NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_3), NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_4),
+						NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_5), NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_6),
+						NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_7),
+					EndContainer(),
+				EndContainer(),
 			EndContainer(),
-			NWidget(WWT_TEXT, Colours::Invalid, WID_BRAS_LENGTH_LABEL), SetFill(1, 0), SetResize(1, 0), SetPadding(0, MOBILE_TEXT_INSET, 0, MOBILE_TEXT_INSET), SetTextStyle(TextColour::Black, FontSize::Normal),
-			NWidget(NWID_HORIZONTAL),
-				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_1), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_1, STR_STATION_BUILD_PLATFORM_LENGTH_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_2), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_2, STR_STATION_BUILD_PLATFORM_LENGTH_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_3), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_3, STR_STATION_BUILD_PLATFORM_LENGTH_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_4), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_4, STR_STATION_BUILD_PLATFORM_LENGTH_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_5), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_5, STR_STATION_BUILD_PLATFORM_LENGTH_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_6), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_6, STR_STATION_BUILD_PLATFORM_LENGTH_TOOLTIP),
-				NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_PLATFORM_LEN_7), SetMinimalSize(40, 40), SetStringTip(STR_BLACK_7, STR_STATION_BUILD_PLATFORM_LENGTH_TOOLTIP),
-				NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
+				NWidget(WWT_TEXT, Colours::Invalid, WID_BRAS_LENGTH_LABEL), SetMinimalSize(0, 36), SetFill(1, 0), SetResize(1, 0), SetTextStyle(TextColour::Black, FontSize::Normal), SetAlignment({AlignmentH::Start, AlignmentV::Middle}),
+				MOBILE_STATION_STEP(WID_BRAS_LENGTH_MINUS, STR_MOBILE_STATION_SHORTER_TOOLTIP),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_BRAS_LENGTH_VALUE), SetMinimalSize(36, 36),
+				MOBILE_STATION_STEP(WID_BRAS_LENGTH_PLUS, STR_MOBILE_STATION_LONGER_TOOLTIP),
 			EndContainer(),
-			NWidget(WWT_TEXTBTN, Colours::Grey, WID_BRAS_COVERAGE_TOGGLE), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STATION_BUILD_COVERAGE_AREA_ON_TOOLTIP),
+			/* A plain row with a switch: a panel, which draws nothing on the one surface. */
+			NWidget(WWT_PANEL, Colours::Grey, WID_BRAS_COVERAGE_TOGGLE), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_STATION_BUILD_COVERAGE_AREA_ON_TOOLTIP), EndContainer(),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_BRAS_SEL_JOIN),
-				NWidget(WWT_DROPDOWN, Colours::Grey, WID_BRAS_JOIN), SetMinimalSize(0, 32), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_STATION_JOIN_TOOLTIP),
+				NWidget(WWT_DROPDOWN, Colours::Grey, WID_BRAS_JOIN), SetMinimalSize(0, 40), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_STATION_JOIN_TOOLTIP),
 			EndContainer(),
 			NWidget(WWT_EMPTY, Colours::Invalid, WID_BRAS_COVERAGE_TEXTS), SetFill(1, 1), SetResize(1, 1), SetMinimalTextLines(2, 0),
 		EndContainer(),
 	EndContainer(),
 };
+
+#undef MOBILE_STATION_STEP
 
 static WindowDesc _mobile_station_builder_desc(
 	WindowPosition::Manual, {}, 300, 300,

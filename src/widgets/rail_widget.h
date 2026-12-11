@@ -92,6 +92,13 @@ enum BuildRailStationWidgets : WidgetID {
 	WID_BRAS_JOIN,                 ///< Mobile layout: dropdown choosing the station to join.
 	WID_BRAS_TRACKS_LABEL,         ///< Mobile layout: label above the number of tracks.
 	WID_BRAS_LENGTH_LABEL,         ///< Mobile layout: label above the platform length.
+	WID_BRAS_TRACKS_MINUS,         ///< Mobile layout: one track fewer (round 10 design, 5).
+	WID_BRAS_TRACKS_VALUE,         ///< Mobile layout: the number of tracks.
+	WID_BRAS_TRACKS_PLUS,          ///< Mobile layout: one track more.
+	WID_BRAS_LENGTH_MINUS,         ///< Mobile layout: one tile shorter.
+	WID_BRAS_LENGTH_VALUE,         ///< Mobile layout: the platform length.
+	WID_BRAS_LENGTH_PLUS,          ///< Mobile layout: one tile longer.
+	WID_BRAS_SEL_MOBILE_HIDDEN,    ///< Mobile layout: never shown; holds the 1-7 buttons the shared code still sets.
 
 	WID_BRAS_PLATFORM_NUM_BEGIN = WID_BRAS_PLATFORM_NUM_1 - 1, ///< Helper for determining the chosen platform width.
 	WID_BRAS_PLATFORM_LEN_BEGIN = WID_BRAS_PLATFORM_LEN_1 - 1, ///< Helper for determining the chosen platform length.

@@ -1946,6 +1946,11 @@ bool IsMobileCapsuleWidget(const Window *w, WidgetID widget)
 	if (w == nullptr || !MobileSkinFloatingShell()) return false;
 	if (w->window_class == WindowClass::MobileHubTabs) return widget == WID_MHUB_CLOSE;
 	if (w->window_class == WindowClass::MobileRailMore) return widget == WID_RMORE_CLOSE;
+	/* A station picker's ✕ (round 10 design, 5), whichever picker it is. */
+	if (w->window_class == WindowClass::BuildStation) {
+		const NWidgetCore *nwc = dynamic_cast<const NWidgetCore *>(w->GetWidget<NWidgetBase>(widget));
+		return nwc != nullptr && nwc->GetString() == STR_MOBILE_CROSS;
+	}
 	if (w->window_class != WindowClass::BuildToolbar && w->window_class != WindowClass::ScenarioGenerateLandscape) return false;
 	/* Build, and the ✕ beside it, round 40 (round 10 design, 4). */
 	if (w->window_number == TransportType::Rail && (widget == WID_RAT_CONFIRM || widget == WID_RAT_CANCEL)) return true;
