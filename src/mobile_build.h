@@ -94,6 +94,7 @@ enum class MobileCrossing : uint8_t {
 	Water, ///< Sea, river or canal: bridged by default.
 	Road, ///< A road: a level crossing by default.
 	Rail, ///< A track across ours: a flat crossing by default.
+	Valley, ///< Lower ground between two tiles of the same height: the track follows the ground by default.
 };
 
 /** A stretch of a laid line that a bridge can cross: water, a road or a track (round 9 design, 6). */
@@ -103,10 +104,13 @@ struct MobileBridgeSpan {
 	MobileCrossing crossing; ///< What lies between.
 	bool used = false; ///< A bridge is built here.
 	uint bridge_type = 0; ///< Which.
+	bool blocked = false; ///< Water no available bridge can cross: the line can't be built (round 9 design, 6).
+	uint longest = 0; ///< For a blocked span: the longest available bridge, in tiles between its heads.
 };
 
 void PostMobileRailLine(std::span<const MobileLinePart> parts, uint8_t track, bool remove);
 size_t GetMobileBridgeSpanCount();
+int GetMobileBridgeSpanTile(TileIndex tile);
 const MobileBridgeSpan *GetMobileBridgeSpan(size_t index);
 void ShowMobileBridgeSpanList(class Window *chip, int widget, size_t index);
 void MobileBuildSetSpanBridge(size_t index, int bridge_type);

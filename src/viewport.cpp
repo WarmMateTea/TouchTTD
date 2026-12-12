@@ -182,6 +182,7 @@ struct ViewportDrawer {
 	TileSpriteToDrawVector handle_sprites_to_draw; ///< Mobile layout: handle outlines, drawn after all other tile sprites.
 	std::vector<Point> handle_knobs; ///< Mobile layout: centres of handle tiles (remapped coordinates), for their knobs.
 	std::vector<std::pair<Point, int>> queue_badges; ///< Mobile layout: queued constructions' badges (remapped centre, number).
+	std::vector<std::pair<std::array<Point, 4>, int>> span_outlines; ///< Mobile layout: bridge span tiles (remapped corners, style).
 	bool adding_handles = false; ///< AddTileSpriteToDraw() adds to #handle_sprites_to_draw.
 	ParentSpriteToDrawVector parent_sprites_to_draw;
 	ParentSpriteToSortVector parent_sprites_to_sort; ///< Parent sprite pointer array used for sorting
@@ -1182,6 +1183,16 @@ static void DrawTileSelection(const TileInfo *ti)
 		if (dir < HT_DIR_END) DrawAutorailSelection(ti, _autorail_type[dir][side]);
 		if (badge) _vd.queue_badges.push_back({RemapCoords(ti->x + TILE_SIZE / 2, ti->y + TILE_SIZE / 2, ti->z + GetPartialPixelZ(TILE_SIZE / 2, TILE_SIZE / 2, ti->tileh)), number});
 	}
+
+	/* The pending line's bridge spans (round 9 design, 6): outlined in their own colours, drawn over everything. */
+	if (int style = GetMobileBridgeSpanTile(ti->tile); style > 0) {
+		auto corner = [&](int dx, int dy) {
+			uint cx = std::min(TileX(ti->tile) + dx, Map::MaxX());
+			uint cy = std::min(TileY(ti->tile) + dy, Map::MaxY());
+			return RemapCoords(ti->x + dx * TILE_SIZE, ti->y + dy * TILE_SIZE, TileHeight(TileXY(cx, cy)) * TILE_HEIGHT);
+		};
+		_vd.span_outlines.push_back({{corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)}, style});
+	}
 }
 
 /**
@@ -1958,6 +1969,22 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 		}
 	}
 
+	if (!_vd.span_outlines.empty()) {
+		/* A bridge in select, an offered crossing dashed in amber, a span no bridge can cross in red. */
+		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
+		dp.top = UnScaleByZoom(_vd.dpi.top, zoom);
+		int width = std::max(1, ScaleGUITrad(2));
+		for (const auto &[corners, style] : _vd.span_outlines) {
+			PixelColour colour = style == 3 ? PC_RED : (style == 1 ? PC_LIGHT_BLUE : PC_ORANGE);
+			int dash = style == 2 ? ScaleGUITrad(3) : 0;
+			for (int i = 0; i < 4; i++) {
+				const Point &a = corners[i];
+				const Point &b = corners[(i + 1) % 4];
+				GfxDrawLine(UnScaleByZoom(a.x, zoom), UnScaleByZoom(a.y, zoom), UnScaleByZoom(b.x, zoom), UnScaleByZoom(b.y, zoom), colour, width, dash);
+			}
+		}
+	}
+
 	if (!_vd.queue_badges.empty()) {
 		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
 		dp.top = UnScaleByZoom(_vd.dpi.top, zoom);
@@ -1976,6 +2003,7 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 	_vd.handle_sprites_to_draw.clear();
 	_vd.handle_knobs.clear();
 	_vd.queue_badges.clear();
+	_vd.span_outlines.clear();
 	_vd.parent_sprites_to_draw.clear();
 	_vd.parent_sprites_to_sort.clear();
 	_vd.child_screen_sprites_to_draw.clear();

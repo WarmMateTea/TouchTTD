@@ -929,6 +929,10 @@ STR_MOBILE_BRIDGE_CHIP_DETAIL                                   :{NUM} tiles · 
 STR_MOBILE_BRIDGE_CHIP_OFFER_ROAD                               :Level crossing
 STR_MOBILE_BRIDGE_CHIP_OFFER_RAIL                               :Crossing
 STR_MOBILE_BRIDGE_CHIP_OFFER_DETAIL                             :Tap to bridge instead
+STR_MOBILE_BRIDGE_CHIP_OFFER_VALLEY                             :Follows the ground
+STR_MOBILE_BRIDGE_CHIP_FOLLOW_GROUND                            :Follow the ground, no bridge
+STR_MOBILE_BRIDGE_CHIP_TOO_LONG                                 :Too long for any bridge
+STR_MOBILE_BRIDGE_CHIP_LONGEST                                  :Longest: {NUM} tile{P "" s}
 STR_MOBILE_BUILD_STATUS_TRACK_PIECE_QUEUE                       :Piece {NUM}/{NUM}{}Paused · Queue adds it
 STR_MOBILE_PIECE_X                                              :Straight NE-SW
 STR_MOBILE_PIECE_Y                                              :Straight NW-SE

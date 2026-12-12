@@ -20,4 +20,6 @@ The ×8 blur (one box pass, sparse sampling) is only about 10 % cheaper than the
 
 ## Questions
 
+2. **Classic hub and dock icons at 2× (round 9 §2.1.6, your §11 item 11):** at the phone's 300 % the game already draws sprites at its most detailed zoom. A dock sprite is about 15 GUI px (45 screen px; `screenshots/round10/P-classic-dock-sprites.png`). 2× of that is 30 GUI px, more than the 24 box. The sizes that fit (about 1.5×) need non-whole scaling, which makes pixel art uneven (nearest) or soft (bilinear). Which do you prefer: (a) a taller dock cell so 2× fits, (b) 1.5× bilinear, or (c) leave them as they are?
+
 1. **Station picker, the outline of a station that joins another (§5):** the game's tile outline is a white sprite that can't take a company colour without new recolour sprites, and its blue is already the catchment ring. Would one fixed "joins" colour work for you (say select blue for the outline and a lighter ring for the catchment), or do you want the joined station's company colour (we'd add recolour sprites, or draw the outline as lines)?

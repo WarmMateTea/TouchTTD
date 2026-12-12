@@ -202,6 +202,7 @@ static struct {
 	bool undo_after_build = false; ///< Multiplayer: Undo is estimated once the server has built it.
 	Money undo_cost = 0; ///< Estimated cost of undoing.
 	bool undo_keep_rail = false; ///< Undoing a station keeps the track that was there before.
+	std::vector<std::pair<PendingSelection, bool>> undo_more; ///< The queue's other constructions (with their keep_rail), undone with #undo (round 9 design, 7: one Undo for the queue).
 
 	bool moving = false; ///< The drag moves the pending selection.
 	PendingSelection move_from; ///< The pending selection before the move.
@@ -436,6 +437,21 @@ static std::array<int, RAILTYPE_END> _last_bridge_pick = [] { std::array<int, RA
  * @param[out] type The bridge.
  * @return \c false when no bridge is available for that length.
  */
+/**
+ * The longest bridge that can be built now, in tiles between its heads.
+ * @return The length; 0 when no bridge is available.
+ */
+static uint GetLongestAvailableBridge()
+{
+	uint longest = 0;
+	for (BridgeType bt = 0; bt < MAX_BRIDGES; bt++) {
+		/* Available at length 1 at all; then as long as its spec and the game allow. */
+		if (CheckBridgeAvailability(bt, 1).Failed()) continue;
+		longest = std::max<uint>(longest, std::min<uint>(GetBridgeSpec(bt)->max_length, _settings_game.construction.max_bridge_length));
+	}
+	return longest;
+}
+
 static bool PickOfferedBridge(uint length, RailType railtype, BridgeType &type)
 {
 	if (int last = _last_bridge_pick[railtype]; last >= 0 && CheckBridgeAvailability(last, length).Succeeded()) {
@@ -517,6 +533,14 @@ static void AddOfferedBridges(PendingSelection &sel)
 			if (IsWaterTile(head)) break; // Water to the end: no land for the far head; the plain line shows the error.
 			span.to = head;
 			span.used = true;
+		} else if (int z = GetTileMaxZ(t - step); GetTileMaxZ(t) < z) {
+			/* A valley: lower ground until a tile as high as the one before it. The track follows the ground unless the
+			 * player bridges it (round 9 design, 6). */
+			TileIndex head = t;
+			while (head != end && GetTileMaxZ(head) < z && !IsWaterTile(head)) head += step;
+			if (GetTileMaxZ(head) != z || IsWaterTile(head)) continue;
+			span.to = head;
+			span.crossing = MobileCrossing::Valley;
 		} else if (IsTileType(t, TileType::Road) && IsNormalRoad(t)) {
 			span.to = t + step;
 			span.crossing = MobileCrossing::Road;
@@ -528,6 +552,14 @@ static void AddOfferedBridges(PendingSelection &sel)
 		}
 		BridgeType type = 0;
 		if (!PickOfferedBridge(DistanceManhattan(span.from, span.to) - 1, railtype, type)) {
+			/* Water no bridge can cross: a red span, and the line can't be built (round 9 design, 6). */
+			if (span.crossing == MobileCrossing::Water) {
+				span.used = false;
+				span.blocked = true;
+				span.longest = GetLongestAvailableBridge();
+				sel.spans.push_back(span);
+				if (span.to == end) break;
+			}
 			t = span.to - step;
 			continue;
 		}
@@ -1827,6 +1859,7 @@ void MobileBuildBridgeResult(bool success, Money cost, TileIndex start, const st
 	_mb.done_tiles = built.TileCount();
 	_mb.done_cost = cost;
 	_mb.undo = {};
+	_mb.undo_more.clear();
 	_mb.undo.cls = built.cls;
 	_mb.undo.num = built.num;
 	_mb.undo.tunnel = true; // Undo by demolishing one head; see MobileBuildUndo().
@@ -1893,6 +1926,101 @@ static bool SelectionHasStation(const PendingSelection &sel)
 	return false;
 }
 
+static MobileBuildKind GetSelectionKind(const PendingSelection &sel);
+
+/** What Undo needs to know about a construction, found before it is built. */
+struct UndoPlan {
+	bool offer; ///< A plain construction Undo can remove (track, road, a waypoint) on tiles that had none.
+	bool station; ///< A station not over an existing one.
+	bool keep_rail; ///< The tiles had track: undoing a station keeps it.
+};
+
+/**
+ * Before building a selection: can Undo remove it later, and how.
+ * @param sel The selection.
+ * @return The plan.
+ */
+static UndoPlan PlanUndo(const PendingSelection &sel)
+{
+	UndoPlan plan;
+	plan.offer = GetSelectionKind(sel) == MobileBuildKind::Build && !sel.tunnel && !sel.depot && !sel.station && (sel.IsWaypoint() || !SelectionHasTrack(sel));
+	/* A station over existing track is undone keeping the track; over an existing station, not at all. */
+	plan.station = sel.station && !SelectionHasStation(sel);
+	/* One-way changes and conversions have no undo of their own; landscaping, trees and canals neither. */
+	if (sel.one_way || (!sel.IsRail() && !sel.IsRoad())) plan.offer = false;
+	plan.keep_rail = SelectionHasTrack(sel);
+	return plan;
+}
+
+/**
+ * After building a selection: what Undo removes.
+ * @param sel What was built.
+ * @param result Its result.
+ * @param plan Its plan, made before building.
+ * @param[out] undo What to remove.
+ * @param[out] keep_rail Undoing a station keeps the track that was there.
+ * @return Whether Undo is offered.
+ */
+static bool MakeUndo(const PendingSelection &sel, const BuildResult &result, const UndoPlan &plan, PendingSelection &undo, bool &keep_rail)
+{
+	keep_rail = false;
+	if ((sel.tunnel || sel.depot || sel.tap_post != nullptr) && result.valid) {
+		/* Undo a tunnel by demolishing its entrance, which removes the whole tunnel; a depot by demolishing it. */
+		undo = sel;
+		if (sel.depot || sel.tap_post != nullptr) {
+			/* Clearing one of its tiles removes the whole thing (a lock, a dock, an airport). */
+			undo.tunnel = true;
+			undo.tunnel_start = sel.tap_post != nullptr ? sel.tap_tile : sel.StartTile();
+		}
+		return true;
+	}
+	if (plan.station && result.valid) {
+		undo = sel;
+		keep_rail = plan.keep_rail;
+		return true;
+	}
+	if (plan.offer) {
+		undo = sel;
+		undo.remove = true;
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Remove a construction, or estimate removing it.
+ * @param undo What to remove.
+ * @param keep_rail For a station: keep the track that was there.
+ * @param estimate Only estimate.
+ * @return The result.
+ */
+static BuildResult PerformUndo(const PendingSelection &undo, bool keep_rail, bool estimate)
+{
+	BuildResult result;
+	if (undo.tunnel) {
+		CommandResultCapture capture(estimate);
+		Command<Commands::LandscapeClear>::Post(STR_ERROR_CAN_T_CLEAR_THIS_AREA, undo.tunnel_start);
+		result.failed = capture.failed;
+		result.cost = capture.cost;
+		if (capture.failed && !estimate) result.error = capture.error.GetDecodedString();
+	} else if (undo.station) {
+		AutoRestoreBackup keep(_mb.undo_keep_rail, keep_rail);
+		CommandResultCapture capture(estimate);
+		PostStationUndo(undo);
+		result.failed = capture.failed;
+		result.cost = capture.cost;
+		if (capture.failed && !estimate) result.error = capture.error.GetDecodedString();
+	} else if (estimate) {
+		result = TrySelection(undo, true);
+	} else {
+		HighLightStyle place_mode = _thd.place_mode;
+		result = TrySelection(undo, false);
+		_thd.place_mode = place_mode;
+		SetTileSelectSize(1, 1);
+	}
+	return result;
+}
+
 /** Build the pending selection. */
 static void EstimateUndo();
 
@@ -1916,13 +2044,7 @@ void MobileBuildConfirm()
 	}
 
 	PendingSelection sel = _mb.sel;
-	bool is_waypoint = sel.IsWaypoint();
-	bool offer_undo = GetMobileBuildKind() == MobileBuildKind::Build && !sel.tunnel && !sel.depot && !sel.station && (is_waypoint || !SelectionHasTrack(sel));
-	/* A station over existing track is undone keeping the track; over an existing station, not at all. */
-	bool undo_station = sel.station && !SelectionHasStation(sel);
-	/* One-way changes and conversions have no undo of their own; landscaping, trees and canals neither. */
-	if (sel.one_way || (!sel.IsRail() && !sel.IsRoad())) offer_undo = false;
-	bool keep_rail = SelectionHasTrack(sel);
+	UndoPlan plan = PlanUndo(sel);
 
 	ReleaseHighlight();
 	BuildResult result = TrySelection(sel, false);
@@ -1939,23 +2061,8 @@ void MobileBuildConfirm()
 	_mb.done_cost = (IsMobileBuildWaiting() && result.cost == 0) ? _mb.estimate.cost : result.cost;
 	_mb.undo_available = false;
 	_mb.undo_keep_rail = false;
-	if ((sel.tunnel || sel.depot || sel.tap_post != nullptr) && result.valid) {
-		/* Undo a tunnel by demolishing its entrance, which removes the whole tunnel; a depot by demolishing it. */
-		_mb.undo = sel;
-		if (sel.depot || sel.tap_post != nullptr) {
-			/* Clearing one of its tiles removes the whole thing (a lock, a dock, an airport). */
-			_mb.undo.tunnel = true;
-			_mb.undo.tunnel_start = sel.tap_post != nullptr ? sel.tap_tile : sel.StartTile();
-		}
-		offer_undo = true;
-	} else if (undo_station && result.valid) {
-		_mb.undo = sel;
-		_mb.undo_keep_rail = keep_rail;
-		offer_undo = true;
-	} else if (offer_undo) {
-		_mb.undo = sel;
-		_mb.undo.remove = true;
-	}
+	_mb.undo_more.clear();
+	bool offer_undo = MakeUndo(sel, result, plan, _mb.undo, _mb.undo_keep_rail);
 	_mb.undo_after_build = false;
 	if (offer_undo && IsMobileBuildWaiting()) {
 		/* Multiplayer: the server builds it a moment later; Undo can only be estimated then. */
@@ -1978,24 +2085,17 @@ bool IsMobileBuildWaiting()
 /** Work out whether Undo can remove what was just built, and its cost. */
 static void EstimateUndo()
 {
-	{
-		BuildResult undo_estimate;
-		if (_mb.undo.tunnel) {
-			CommandResultCapture capture(true);
-			Command<Commands::LandscapeClear>::Post(STR_ERROR_CAN_T_CLEAR_THIS_AREA, _mb.undo.tunnel_start);
-			undo_estimate.failed = capture.failed;
-			undo_estimate.cost = capture.cost;
-		} else if (_mb.undo.station) {
-			CommandResultCapture capture(true);
-			PostStationUndo(_mb.undo);
-			undo_estimate.failed = capture.failed;
-			undo_estimate.cost = capture.cost;
-		} else {
-			undo_estimate = TrySelection(_mb.undo, true);
-		}
-		_mb.undo_available = !undo_estimate.failed;
-		_mb.undo_cost = undo_estimate.cost;
+	/* The last construction and (a queue's) the others: Undo is offered when all of them can be removed. */
+	BuildResult undo_estimate = PerformUndo(_mb.undo, _mb.undo_keep_rail, true);
+	bool ok = !undo_estimate.failed;
+	Money cost = undo_estimate.cost;
+	for (const auto &[undo, keep_rail] : _mb.undo_more) {
+		BuildResult more = PerformUndo(undo, keep_rail, true);
+		ok = ok && !more.failed;
+		cost += more.cost;
 	}
+	_mb.undo_available = ok;
+	_mb.undo_cost = cost;
 }
 
 /** Multiplayer: once the server has built it, offer Undo. */
@@ -2019,24 +2119,15 @@ void MobileBuildUndo()
 	if (!MobileBuildHasUndo()) return;
 	_mb.undo_available = false;
 
-	BuildResult result;
-	if (_mb.undo.tunnel) {
-		CommandResultCapture capture(false);
-		Command<Commands::LandscapeClear>::Post(STR_ERROR_CAN_T_CLEAR_THIS_AREA, _mb.undo.tunnel_start);
-		result.failed = capture.failed;
-		if (capture.failed) result.error = capture.error.GetDecodedString();
-	} else if (_mb.undo.station) {
-		CommandResultCapture capture(false);
-		PostStationUndo(_mb.undo);
-		result.failed = capture.failed;
-		if (capture.failed) result.error = capture.error.GetDecodedString();
-	} else {
-		HighLightStyle place_mode = _thd.place_mode;
-		result = TrySelection(_mb.undo, false);
-		_thd.place_mode = place_mode;
-		SetTileSelectSize(1, 1);
+	/* The last construction, then (a queue's) the others, latest first. */
+	BuildResult result = PerformUndo(_mb.undo, _mb.undo_keep_rail, false);
+	std::string error = result.failed ? result.error : std::string{};
+	for (auto it = _mb.undo_more.rbegin(); it != _mb.undo_more.rend(); ++it) {
+		BuildResult more = PerformUndo(it->first, it->second, false);
+		if (more.failed && error.empty()) error = more.error;
 	}
-	_mb.message = result.failed ? result.error : std::string{};
+	_mb.undo_more.clear();
+	_mb.message = error;
 	SetState(MobileBuildState::Idle);
 }
 
@@ -2099,25 +2190,31 @@ MobileBuildState GetMobileBuildState()
 	return _mb.state;
 }
 
-MobileBuildKind GetMobileBuildKind()
+static MobileBuildKind GetSelectionKind(const PendingSelection &sel)
 {
-	switch (_mb.sel.proc) {
-		case DDSP_DEMOLISH_AREA: return _mb.sel.tap_post != nullptr ? MobileBuildKind::Build : MobileBuildKind::Demolish;
+	switch (sel.proc) {
+		case DDSP_DEMOLISH_AREA: return sel.tap_post != nullptr ? MobileBuildKind::Build : MobileBuildKind::Demolish;
 		case DDSP_CONVERT_RAIL:
 		case DDSP_CONVERT_ROAD: return MobileBuildKind::Convert;
 		case DDSP_PLACE_ROAD_X_DIR:
 		case DDSP_PLACE_ROAD_Y_DIR:
 		case DDSP_PLACE_AUTOROAD:
-			if (_mb.sel.one_way) return MobileBuildKind::Change;
-			return _mb.sel.remove ? MobileBuildKind::Remove : MobileBuildKind::Build;
+			if (sel.one_way) return MobileBuildKind::Change;
+			return sel.remove ? MobileBuildKind::Remove : MobileBuildKind::Build;
 		case DDSP_BUILD_SIGNALS:
-			if (_mb.sel.remove) return MobileBuildKind::Remove;
+			if (sel.remove) return MobileBuildKind::Remove;
 			if (IsMobileSignalConvertOn()) return MobileBuildKind::Convert;
 			/* A tap on a signal that's there turns it. */
-			if (_mb.sel.IsSingleTile() && IsPlainRailTile(_mb.sel.StartTile()) && HasSignals(_mb.sel.StartTile())) return MobileBuildKind::Change;
+			if (sel.IsSingleTile() && IsPlainRailTile(sel.StartTile()) && HasSignals(sel.StartTile())) return MobileBuildKind::Change;
 			return MobileBuildKind::Build;
-		default: return _mb.sel.remove ? MobileBuildKind::Remove : MobileBuildKind::Build;
+		default: return sel.remove ? MobileBuildKind::Remove : MobileBuildKind::Build;
 	}
+}
+
+/** @return What confirming the pending selection does. */
+MobileBuildKind GetMobileBuildKind()
+{
+	return GetSelectionKind(_mb.sel);
 }
 
 static std::string GetMobileBuildStatusText(TextColour &colour);
@@ -2206,6 +2303,8 @@ bool MobileBuildCanQueue()
 
 bool MobileBuildCanConfirm()
 {
+	/* Water no bridge can cross: the line can't be built (round 9 design, 6). */
+	if (_mb.state == MobileBuildState::Pending && std::ranges::any_of(_mb.sel.spans, [](const MobileBridgeSpan &s) { return s.blocked; })) return false;
 	if (MobileBuildCanQueue()) return true;
 	return _mb.state == MobileBuildState::Pending && _mb.estimate.valid && !_mb.estimate.failed && !IsMobileBuildWaiting();
 }
@@ -2293,6 +2392,7 @@ std::string GetMobileBridgeSpanDetail(size_t index)
 {
 	const MobileBridgeSpan *span = GetMobileBridgeSpan(index);
 	if (span == nullptr) return {};
+	if (span->blocked) return GetString(STR_MOBILE_BRIDGE_CHIP_LONGEST, span->longest);
 	if (!span->used) return GetString(STR_MOBILE_BRIDGE_CHIP_OFFER_DETAIL);
 	const BridgeSpec *spec = GetBridgeSpec(span->bridge_type);
 	return GetString(STR_MOBILE_BRIDGE_CHIP_DETAIL, DistanceManhattan(span->from, span->to) + 1, PackVelocity(spec->speed, VehicleType::Train), std::max<Money>(0, EstimateSpanBridge(*span, span->bridge_type)));
@@ -2308,7 +2408,7 @@ std::string GetMobileBridgeSpanDetail(size_t index)
 void ShowMobileBridgeSpanList(Window *chip, int widget, size_t index)
 {
 	const MobileBridgeSpan *span = GetMobileBridgeSpan(index);
-	if (span == nullptr) return;
+	if (span == nullptr || span->blocked) return; // No bridge fits: nothing to choose.
 	uint length = DistanceManhattan(span->from, span->to) - 1;
 	DropDownList list;
 	Dimension icon{};
@@ -2322,7 +2422,14 @@ void ShowMobileBridgeSpanList(Window *chip, int widget, size_t index)
 		if (cost < 0) continue;
 		list.push_back(std::make_unique<DropDownListIconItem>(icon, spec->sprite, spec->pal, GetString(STR_MOBILE_BRIDGE_CHIP_ITEM, spec->material, PackVelocity(spec->speed, VehicleType::Train), cost), bt, false));
 	}
-	list.push_back(MakeDropDownListStringItem(span->crossing == MobileCrossing::Water ? STR_MOBILE_BRIDGE_CHIP_NONE : (span->crossing == MobileCrossing::Road ? STR_MOBILE_BRIDGE_CHIP_LEVEL_CROSSING : STR_MOBILE_BRIDGE_CHIP_FLAT_CROSSING), -1));
+	StringID none;
+	switch (span->crossing) {
+		case MobileCrossing::Water: none = STR_MOBILE_BRIDGE_CHIP_NONE; break;
+		case MobileCrossing::Road: none = STR_MOBILE_BRIDGE_CHIP_LEVEL_CROSSING; break;
+		case MobileCrossing::Rail: none = STR_MOBILE_BRIDGE_CHIP_FLAT_CROSSING; break;
+		default: none = STR_MOBILE_BRIDGE_CHIP_FOLLOW_GROUND; break;
+	}
+	list.push_back(MakeDropDownListStringItem(none, -1));
 	ShowDropDownList(chip, std::move(list), span->used ? static_cast<int>(span->bridge_type) : -1, widget);
 }
 
@@ -2484,16 +2591,42 @@ static void RunMobileBuildQueue()
 	std::vector<QueuedConstruction> queue = std::move(_mobile_build_queue);
 	ClearMobileBuildQueue();
 	uint built = 0;
+	uint tiles = 0;
 	Money cost = 0;
 	std::string first_error;
+	/* One Undo for the whole queue (round 9 design, 7): offered when every construction that was built can be removed. */
+	std::vector<std::pair<PendingSelection, bool>> undos;
+	bool undoable = true;
 	for (const QueuedConstruction &item : queue) {
+		UndoPlan plan = PlanUndo(item.sel);
 		BuildResult result = TrySelection(item.sel, false);
 		if (result.failed) {
 			if (first_error.empty()) first_error = result.error;
 			continue;
 		}
 		built++;
+		tiles += item.sel.TileCount();
 		cost += result.cost;
+		PendingSelection undo;
+		bool keep_rail;
+		if (MakeUndo(item.sel, result, plan, undo, keep_rail)) {
+			undos.emplace_back(undo, keep_rail);
+		} else {
+			undoable = false;
+		}
+	}
+	/* Not while the player is drawing another construction: that keeps its review. */
+	if (undoable && !undos.empty() && (_mb.state == MobileBuildState::Idle || _mb.state == MobileBuildState::Done)) {
+		_mb.undo = undos.back().first;
+		_mb.undo_keep_rail = undos.back().second;
+		undos.pop_back();
+		_mb.undo_more = std::move(undos);
+		_mb.done_tiles = tiles;
+		_mb.done_cost = cost;
+		_mb.undo_available = false;
+		_mb.undo_after_build = IsMobileBuildWaiting();
+		if (!_mb.undo_after_build) EstimateUndo();
+		SetState(MobileBuildState::Done);
 	}
 	if (built == queue.size()) {
 		ShowMobileQueueResult(GetString(STR_MOBILE_BUILD_QUEUE_DONE, built, cost), false);
@@ -2637,4 +2770,20 @@ void DrawMobileToolbarStatus(const Rect &r, bool tools_hidden)
 	int lines_height = std::min<int>(tr.Height(), line * 2);
 	tr.top = CentreBounds(r.top, r.bottom, std::min(lines_height, GetStringHeight(status, tr.Width())));
 	DrawStringMultiLineWithClipping(tr.WithHeight(lines_height), status, colour);
+}
+
+/**
+ * How a tile of the pending line's bridge spans is outlined (round 9 design, 6): a bridge in select, an offered
+ * crossing dashed in amber, a span no bridge can cross in red.
+ * @param tile The tile.
+ * @return 1 for a bridge, 2 for an offer, 3 for a blocked span; 0 when the tile is in no span.
+ */
+int GetMobileBridgeSpanTile(TileIndex tile)
+{
+	if (_mb.state != MobileBuildState::Pending && _mb.state != MobileBuildState::BridgePicking) return 0;
+	for (const MobileBridgeSpan &s : _mb.sel.spans) {
+		if (!TileArea(s.from, s.to).Contains(tile)) continue;
+		return s.blocked ? 3 : (s.used ? 1 : 2);
+	}
+	return 0;
 }

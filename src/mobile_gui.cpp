@@ -2817,6 +2817,7 @@ struct MobileBridgeChipWindow : Window {
 	std::string title; ///< The bridge's name, or the crossing.
 	std::string detail; ///< Its length, speed and cost, or "Tap to bridge instead".
 	bool used = false; ///< A bridge is built there.
+	bool blocked = false; ///< No bridge can cross there: the line can't be built.
 
 	MobileBridgeChipWindow(WindowDesc &desc, size_t index) : Window(desc)
 	{
@@ -2831,10 +2832,19 @@ struct MobileBridgeChipWindow : Window {
 		const MobileBridgeSpan *span = GetMobileBridgeSpan(this->window_number);
 		if (span == nullptr) return;
 		this->used = span->used;
-		if (span->used) {
+		this->blocked = span->blocked;
+		if (span->blocked) {
+			this->title = GetString(STR_MOBILE_BRIDGE_CHIP_TOO_LONG);
+		} else if (span->used) {
 			this->title = GetString(GetBridgeSpec(span->bridge_type)->material);
 		} else {
-			this->title = GetString(span->crossing == MobileCrossing::Road ? STR_MOBILE_BRIDGE_CHIP_OFFER_ROAD : STR_MOBILE_BRIDGE_CHIP_OFFER_RAIL);
+			StringID offer;
+			switch (span->crossing) {
+				case MobileCrossing::Road: offer = STR_MOBILE_BRIDGE_CHIP_OFFER_ROAD; break;
+				case MobileCrossing::Valley: offer = STR_MOBILE_BRIDGE_CHIP_OFFER_VALLEY; break;
+				default: offer = STR_MOBILE_BRIDGE_CHIP_OFFER_RAIL; break;
+			}
+			this->title = GetString(offer);
 		}
 		this->detail = GetMobileBridgeSpanDetail(this->window_number);
 		this->SetDirty();
@@ -2843,9 +2853,9 @@ struct MobileBridgeChipWindow : Window {
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		if (widget != WID_MBC_CHIP) return;
-		/* White, with a border in the selection colour for a bridge, amber for an offer. */
+		/* White, with a border in the selection colour for a bridge, amber for an offer, red where no bridge fits. */
 		int px = std::max(1, ScaleGUITrad(2));
-		GfxFillRect(r, this->used ? PixelColour{MobileClassicColourIndex(0x2F6FE0)} : PixelColour{MobileClassicColourIndex(0xF2A20C)});
+		GfxFillRect(r, this->blocked ? PixelColour{MobileClassicColourIndex(0xC93C3C)} : (this->used ? PixelColour{MobileClassicColourIndex(0x2F6FE0)} : PixelColour{MobileClassicColourIndex(0xF2A20C)}));
 		GfxFillRect(r.Shrink(px), PC_WHITE);
 		Rect tr = r.Shrink(px + ScaleGUITrad(6), px);
 		int line = GetCharacterHeight(FontSize::Normal);
