@@ -121,6 +121,8 @@ bool MobileBuildCanQueue();
 void MobileBuildStatusClicked();
 bool MobileBuildShowPieceMenu(TileIndex tile);
 bool MobileBuildShowPieceMenuForPending();
+bool MobileBuildAskRemoveQueued(TileIndex tile);
+int GetMobileQueueOverlap(size_t index);
 void MobileBuildSetTrackPiece(int index);
 void StyleMobileBuildConfirm(class NWidgetCore *confirm, MobileBuildKind kind);
 size_t GetMobileBuildQueueSize();

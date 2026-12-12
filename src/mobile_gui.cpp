@@ -2725,7 +2725,15 @@ struct MobileBuildQueueWindow : Window {
 						DrawString(x.left, x.right, CentreBounds(x.top, x.bottom + 1, line), STR_MOBILE_CROSS, TextColour::Black, AlignmentH::Centre);
 					}
 					Rect tr = row.Indent(badge + ScaleGUITrad(10), rtl).Indent(ScaleGUITrad(44), !rtl);
-					DrawString(tr.left, tr.right, CentreBounds(row.top, row.bottom + 1, line), text, TextColour::Black);
+					/* An item over an earlier one may fail: say so on a second line (round 10 design, 7). */
+					if (int overlap = GetMobileQueueOverlap(i); overlap > 0) {
+						int small = GetCharacterHeight(FontSize::Small);
+						int top = CentreBounds(row.top, row.bottom + 1, line + small);
+						DrawString(tr.left, tr.right, top, text, TextColour::Black);
+						DrawString(tr.left, tr.right, top + line, GetString(STR_MOBILE_QUEUE_OVERLAP, overlap), MobileSkinTextColour(MobileSkinText::Warning, TextColour::Orange), AlignmentH::Start, false, FontSize::Small);
+					} else {
+						DrawString(tr.left, tr.right, CentreBounds(row.top, row.bottom + 1, line), text, TextColour::Black);
+					}
 					DrawMobileRowLine(r.left, r.right, row.bottom);
 					row = row.Translate(0, ScaleGUITrad(ROW));
 				}

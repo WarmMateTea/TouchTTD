@@ -18,7 +18,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 5 | Dropdowns anchored at their row (§6) | Built (part M); ▴ on the opener and short sheet titles left |
 | 6 | The Build setting's default (§8) | **Not doing** (the user's decision); prefixes dropped (part N) |
 | 7 | Station picker redesign (§5) | Parts O, P: orientation, steppers, catchment switch, hint, status, type chip; join colour left |
-| 8 | Queue preview (§7) | Parts Q, R: only the changed tiles, pieces, first-tile badge, tap opens its row; long press and overlaps left |
+| 8 | Queue preview (§7) | Parts Q, R, X: changed tiles, pieces, badge, tap opens its row, long press removes, overlap warning; real sprites at 60 % left |
 | 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Built (parts S, T) |
 | 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Built (part U); phone checks and the frame time left |
 | 11 | Round 9 leftovers | Part V: valleys, red spans, span outlines, one Undo for the queue; road lines and Classic 2× left (asked) |
@@ -396,3 +396,10 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 - `MOBILE_TOOLBAR_PORTRAIT_BEGIN` (mobile_toolbar.h): the tool row no longer has equal sizes. Each tool is as wide as its label, and the spare width is shared out (the tools fill).
 - The category button, an icon only, has a 40-wide minimum (tools stay 52).
 - Fits in Night, Flat and Classic (`screenshots/round10/P-water-toolbar-fits.png`). Airports and Landscaping use the same macro with fewer tools.
+
+## Part X: the rest of §7 — remove by long press, overlap warning
+
+- **Long press** on a queued construction with no tool active asks "Queued item n · Remove from the queue? <what it is>" (Remove / Cancel), via `MobileBuildAskRemoveQueued`, called from `ShowLongPress` (mobile_touch.cpp) after the piece menu. It needs a real touch, so **check it on the phone**.
+- **Overlaps:** a queued item whose area overlaps an earlier one gets a second line in the queue sheet, "May fail: overlaps item n", in `text.warning` (`GetMobileQueueOverlap`, `TileArea::Intersects`). Both items still draw on the map.
+- Tested headless: two overlapping lines queued; the sheet shows the warning on item 2 (`screenshots/round10/P-queue-overlap.png`).
+- Item 8 (§7) is now done, except the real sprites at 60 %.
