@@ -131,8 +131,10 @@ Window *GetMobileToolbar();
 				MOBILE_TOOLBAR_CONFIRM_PARTS, \
 			EndContainer(), \
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_MTB_SEL_TOOLS), \
-				NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), \
-					MOBILE_TOOLBAR_TOOL(WID_MTB_CATEGORY, category_sprite, STR_MOBILE_TOOLBAR_CATEGORY_TOOLTIP), SetFill(1, 0), SetResize(1, 0)
+				/* Not equal sizes: each tool as wide as its label, the spare width shared, so a toolbar with many tools \
+				 * (water: seven) still fits a phone held upright. */ \
+				NWidget(NWID_HORIZONTAL), \
+					MOBILE_TOOLBAR_TOOL(WID_MTB_CATEGORY, category_sprite, STR_MOBILE_TOOLBAR_CATEGORY_TOOLTIP), SetMinimalSize(40, 56), SetFill(1, 0), SetResize(1, 0)
 
 /** End of a portrait mobile toolbar, after its tools (each with SetFill(1, 0), SetResize(1, 0)). */
 #define MOBILE_TOOLBAR_PORTRAIT_END \
