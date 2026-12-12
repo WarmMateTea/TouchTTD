@@ -37,6 +37,11 @@ On a phone the corner under the finger is hard to hit and to see. Dragging an ar
 
 Tell us which of these to build and how they should look (Landscaping toolbar, its More, the status line).
 
+## New from the user (12 Dec): built, please design the details
+
+- **Level the ground for stations:** when a station needs flat land, the status says "Ground isn't level · Build levels it first: £187, then builds the station", and Build reads "Level & build". Setting "Offer to level the ground for stations", on by default. Does the status line work for you, or would you show the levelled area on the map?
+- **Curve tool:** "Curve" in the rail More: tap two tiles, and the game lays the smoothest track between them (no 90° turns, few bends, continuing existing track at an end). It uses the track icon for now: please give it an icon, and say where it belongs (More, or the main row instead of a one-direction tool).
+
 ## Questions
 
 2. **Classic hub and dock icons at 2× (round 9 §2.1.6, your §11 item 11):** at the phone's 300 % the game already draws sprites at its most detailed zoom. A dock sprite is about 15 GUI px (45 screen px; `screenshots/round10/P-classic-dock-sprites.png`). 2× of that is 30 GUI px, more than the 24 box. The sizes that fit (about 1.5×) need non-whole scaling, which makes pixel art uneven (nearest) or soft (bilinear). Which do you prefer: (a) a taller dock cell so 2× fits, (b) 1.5× bilinear, or (c) leave them as they are?

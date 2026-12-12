@@ -25,6 +25,8 @@
 #include "textbuf_gui.h"
 #include "terraform_cmd.h"
 #include <map>
+#include <queue>
+#include "track_func.h"
 #include "window_gui.h"
 #include "window_func.h"
 #include "viewport_func.h"
@@ -103,6 +105,7 @@ struct PendingSelection {
 	std::vector<MobileLinePart> line_parts; ///< A track line with bridges in it: its parts; empty for a plain line.
 	std::vector<MobileBridgeSpan> spans; ///< The stretches of a track line that a bridge can cross (round 9 design, 6).
 	bool one_way = false; ///< The road toolbar's one-way tool: toggles the direction of existing road.
+	std::vector<std::pair<TileIndex, Track>> curve; ///< The Curve tool: the track pieces of the path between the two ends.
 
 	void (*tap_post)(TileIndex tile) = nullptr; ///< A tapped thing (lock, buoy, dock, aqueduct, airport): posts it at #tap_tile.
 	TileIndex tap_tile = INVALID_TILE; ///< Where the thing was tapped (for an airport: its north tile).
@@ -147,6 +150,8 @@ struct PendingSelection {
 	{
 		uint dx = Delta(TileX(this->StartTile()), TileX(this->EndTile())) + 1;
 		uint dy = Delta(TileY(this->StartTile()), TileY(this->EndTile())) + 1;
+		/* A curve: its pieces, not its rectangle. */
+		if (this->proc == DDSP_MOBILE_CURVE) return static_cast<uint>(this->curve.size());
 		switch (this->proc) {
 			case DDSP_DEMOLISH_AREA:
 			case DDSP_CONVERT_RAIL:
@@ -295,6 +300,127 @@ static void RestoreSelection(const PendingSelection &sel)
  * Perform (or, under an estimating capture, test) the construction of a selection.
  * @param sel The selection.
  */
+/**
+ * Can the Curve tool lay track on a tile? Bare land, trees and plain track: not water, buildings, stations or
+ * steep slopes. Whether it really can is up to the estimate.
+ * @param tile The tile.
+ * @return \c true when the path may use it.
+ */
+static bool IsCurvePassable(TileIndex tile)
+{
+	if (!IsValidTile(tile) || IsSteepSlope(GetTileSlope(tile))) return false;
+	switch (GetTileType(tile)) {
+		case TileType::Clear:
+		case TileType::Trees:
+			return true;
+		case TileType::Railway:
+			return IsPlainRail(tile) && IsTileOwner(tile, _local_company);
+		default:
+			return false;
+	}
+}
+
+/**
+ * The Curve tool (the user's request, 12 Dec): the smoothest track from one tile to another. A shortest-path search
+ * over track pieces (tile and direction of travel): a straight piece costs 10, a diagonal half piece 7, each 45° bend 6
+ * more; 90° turns are never made. The ends: a tile with track continues one of its pieces (that piece isn't built
+ * again); a bare tile gets the piece the path needs. The search stays within the two tiles' rectangle, widened by 8.
+ * @param from One end.
+ * @param to The other end.
+ * @param[out] pieces The pieces to build, in order; empty when nothing fits.
+ */
+void PlanMobileCurve(TileIndex from, TileIndex to, std::vector<std::pair<TileIndex, Track>> &pieces)
+{
+	pieces.clear();
+	if (from == to || !IsValidTile(from) || !IsValidTile(to)) return;
+	constexpr int MARGIN = 8;
+	int x0 = std::max(0, std::min<int>(TileX(from), TileX(to)) - MARGIN);
+	int y0 = std::max(0, std::min<int>(TileY(from), TileY(to)) - MARGIN);
+	int x1 = std::min<int>(Map::MaxX(), std::max<int>(TileX(from), TileX(to)) + MARGIN);
+	int y1 = std::min<int>(Map::MaxY(), std::max<int>(TileY(from), TileY(to)) + MARGIN);
+	auto inside = [&](TileIndex t) { return static_cast<int>(TileX(t)) >= x0 && static_cast<int>(TileX(t)) <= x1 && static_cast<int>(TileY(t)) >= y0 && static_cast<int>(TileY(t)) <= y1; };
+	auto existing = [](TileIndex t) { return IsPlainRailTile(t) ? GetTrackBits(t) : TrackBits{}; };
+	auto piece_cost = [](Trackdir td) { return IsDiagonalTrackdir(td) ? 10 : 7; };
+
+	using State = std::pair<TileIndex, Trackdir>;
+	std::map<State, int> best;
+	std::map<State, State> parent;
+	using Item = std::tuple<int, uint32_t, uint8_t>; // cost, tile, trackdir
+	std::priority_queue<Item, std::vector<Item>, std::greater<>> open;
+
+	TrackBits from_bits = existing(from);
+	for (Trackdir td : TRACKDIR_BIT_MASK) {
+		/* A tile with track: continue one of its pieces, for free. A bare tile: any piece. */
+		if (from_bits.Any() && !from_bits.Test(TrackdirToTrack(td))) continue;
+		if (from_bits.None() && !IsCurvePassable(from)) return;
+		int cost = from_bits.Any() ? 0 : piece_cost(td);
+		best[{from, td}] = cost;
+		open.push({cost, from.base(), to_underlying(td)});
+	}
+
+	TrackBits to_bits = existing(to);
+	std::optional<State> goal;
+	while (!open.empty()) {
+		auto [cost, tile_base, td_raw] = open.top();
+		open.pop();
+		State cur{TileIndex{tile_base}, static_cast<Trackdir>(td_raw)};
+		if (best[cur] < cost) continue;
+		if (cur.first == to) {
+			goal = cur;
+			break;
+		}
+		DiagDirection exit = TrackdirToExitdir(cur.second);
+		TileIndex next = cur.first + TileOffsByDiagDir(exit);
+		if (!IsValidTile(next) || !inside(next)) continue;
+		bool at_end = next == to;
+		if (!at_end && !IsCurvePassable(next)) continue;
+		if (at_end && to_bits.None() && !IsCurvePassable(next)) continue;
+		/* Pieces the train can go on to, without a 90° turn. */
+		TrackdirBits reach = DiagdirReachesTrackdirs(exit);
+		reach.Reset(TrackdirCrossesTrackdirs(cur.second));
+		for (Trackdir td : reach) {
+			if (at_end && to_bits.Any() && !to_bits.Test(TrackdirToTrack(td))) continue;
+			int step = (at_end && to_bits.Any()) ? 0 : piece_cost(td);
+			if (td != cur.second) step += 6; // A bend.
+			State n{next, td};
+			auto it = best.find(n);
+			if (it != best.end() && it->second <= cost + step) continue;
+			best[n] = cost + step;
+			parent[n] = cur;
+			open.push({cost + step, next.base(), to_underlying(td)});
+		}
+	}
+	if (!goal.has_value()) return;
+
+	/* Back from the goal: the pieces not already there. */
+	for (State s = *goal;; s = parent[s]) {
+		if (!existing(s.first).Test(TrackdirToTrack(s.second))) pieces.emplace_back(s.first, TrackdirToTrack(s.second));
+		if (parent.find(s) == parent.end()) break;
+	}
+	std::ranges::reverse(pieces);
+}
+
+/**
+ * The pending curve's pieces on a tile, for the map.
+ * @param tile The tile.
+ * @return The tracks; none when the tile isn't on a pending curve.
+ */
+TrackBits GetMobileCurveTracks(TileIndex tile)
+{
+	if ((_mb.state != MobileBuildState::Pending && _mb.state != MobileBuildState::Dragging) || _mb.sel.proc != DDSP_MOBILE_CURVE) return {};
+	TrackBits bits{};
+	for (const auto &[t, track] : _mb.sel.curve) {
+		if (t == tile) bits.Set(track);
+	}
+	return bits;
+}
+
+/** @return Whether a curve is pending or being dragged: its rectangle isn't drawn, only its pieces. */
+bool IsMobileCurveShown()
+{
+	return (_mb.state == MobileBuildState::Pending || _mb.state == MobileBuildState::Dragging) && _mb.sel.proc == DDSP_MOBILE_CURVE;
+}
+
 static void ReplaySelection(const PendingSelection &sel)
 {
 	Window *w = GetSelectionToolbar(sel);
@@ -303,6 +429,17 @@ static void ReplaySelection(const PendingSelection &sel)
 	bool road = sel.IsRoad();
 	if (sel.tap_post != nullptr) {
 		sel.tap_post(sel.tap_tile);
+		return;
+	}
+	if (sel.proc == DDSP_MOBILE_CURVE) {
+		/* The curve's pieces one by one: each can have its own track. */
+		for (const auto &[tile, track] : sel.curve) {
+			if (sel.remove) {
+				Command<Commands::RemoveRail>::Post(STR_ERROR_CAN_T_REMOVE_RAILROAD_TRACK, tile, track);
+			} else {
+				Command<Commands::BuildRail>::Post(STR_ERROR_CAN_T_BUILD_RAILROAD_TRACK, tile, static_cast<RailType>(GetMobileRailToolbarType()), track, _settings_client.gui.auto_remove_signals);
+			}
+		}
 		return;
 	}
 	if (sel.depot) {
@@ -494,6 +631,14 @@ static BuildResult TrySelectionOnce(const PendingSelection &sel, bool estimate_o
  */
 static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 {
+	if (sel.proc == DDSP_MOBILE_CURVE && sel.curve.empty()) {
+		/* No path: say so rather than an empty estimate. */
+		BuildResult none;
+		none.valid = true;
+		none.failed = true;
+		none.error = GetString(STR_MOBILE_BUILD_CURVE_NONE);
+		return none;
+	}
 	BuildResult result = TrySelectionOnce(sel, estimate_only);
 	if (estimate_only && result.failed && !result.paused && sel.station && !sel.IsRoadStop() && _settings_client.gui.mobile_level_for_stations &&
 			result.error.find(GetString(STR_ERROR_FLAT_LAND_REQUIRED)) != std::string::npos) {
@@ -678,6 +823,7 @@ static PendingSelection SnapshotSelection(const Window *w)
 	sel.one_way = sel.IsRoad() && IsRoadOneWayModeActive();
 	sel.fract = _tile_fract_coords;
 	AddOfferedBridges(sel);
+	if (sel.proc == DDSP_MOBILE_CURVE) PlanMobileCurve(sel.StartTile(), sel.EndTile(), sel.curve);
 	return sel;
 }
 
@@ -950,6 +1096,7 @@ static std::string GetSelectionCostText(const PendingSelection &sel, Money cost)
 		if (join != NEW_STATION && Station::IsValidID(join)) return GetString(STR_MOBILE_BUILD_STATUS_STOP_JOIN, stops, join, money);
 		return GetString(STR_MOBILE_BUILD_STATUS_STOP, stops, money);
 	}
+	if (sel.proc == DDSP_MOBILE_CURVE) return GetString(STR_MOBILE_BUILD_STATUS_CURVE, sel.curve.size(), money);
 	if (sel.one_way) {
 		if (sel.cycles > 1) return GetString(STR_MOBILE_BUILD_STATUS_ONE_WAY_TIMES, sel.cycles, money);
 		return GetString(STR_MOBILE_BUILD_STATUS_ONE_WAY, money);
@@ -1048,6 +1195,7 @@ bool MobileBuildReviewWanted(const Window *w)
 		case DDSP_DEMOLISH_AREA:
 		case DDSP_CONVERT_RAIL:
 		case DDSP_BUILD_BRIDGE:
+		case DDSP_MOBILE_CURVE: // A curve is always reviewed: it is worked out for the player.
 		case DDSP_BUILD_SIGNALS: // Signals are always reviewed (round 5 design, batch 3).
 			return true;
 
@@ -1234,7 +1382,7 @@ void MobileBuildOnSizingUpdate(Window *w)
 	}
 
 	TileIndex end = sel.EndTile();
-	bool estimate = sel.proc == DDSP_PLACE_RAIL || sel.proc == DDSP_DEMOLISH_AREA || sel.proc == DDSP_CONVERT_RAIL || sel.proc == DDSP_BUILD_SIGNALS || sel.station || sel.depot;
+	bool estimate = sel.proc == DDSP_PLACE_RAIL || sel.proc == DDSP_MOBILE_CURVE || sel.proc == DDSP_DEMOLISH_AREA || sel.proc == DDSP_CONVERT_RAIL || sel.proc == DDSP_BUILD_SIGNALS || sel.station || sel.depot;
 	if (end != _mb.estimated_end || sel.StartTile() != _mb.estimated_start) {
 		_mb.estimated_end = end;
 		_mb.estimated_start = sel.StartTile();
@@ -1346,6 +1494,7 @@ static bool WaitsForSecondTap(const PendingSelection &sel)
 		case DDSP_PLANT_TREES:
 		case DDSP_CREATE_WATER:
 		case DDSP_BUILD_BRIDGE: // A bridge from one end to the other (round 9 design, 6.7).
+		case DDSP_MOBILE_CURVE: // A curve from one end to the other.
 			return true;
 		default:
 			return false;

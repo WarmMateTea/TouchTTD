@@ -46,6 +46,7 @@ enum RailToolbarWidgets : WidgetID {
 	WID_RAT_SEL_OPT_BRIDGE, ///< Mobile layout, landscape: hides Bridge (into More) when the status line would be too narrow.
 	WID_RAT_SEL_OPT_TUNNEL, ///< Mobile layout, landscape: hides Tunnel likewise.
 	WID_RAT_SEL_OPT_DEMOLISH, ///< Mobile layout, landscape: hides Demolish likewise.
+	WID_RAT_CURVE, ///< Mobile layout: lay the smoothest track between two tapped tiles.
 };
 
 /** Widgets of the mobile layout's More flyout of the rail toolbar. */

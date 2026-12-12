@@ -19,6 +19,7 @@
 #include "station_type.h"
 #include "direction_type.h"
 #include "tilehighlight_type.h"
+#include "track_type.h"
 
 struct Viewport;
 
@@ -122,6 +123,9 @@ void MobileBuildStatusClicked();
 bool MobileBuildShowPieceMenu(TileIndex tile);
 bool MobileBuildShowPieceMenuForPending();
 bool MobileBuildAskRemoveQueued(TileIndex tile);
+void PlanMobileCurve(TileIndex from, TileIndex to, std::vector<std::pair<TileIndex, Track>> &pieces);
+TrackBits GetMobileCurveTracks(TileIndex tile);
+bool IsMobileCurveShown();
 int GetMobileQueueOverlap(size_t index);
 void MobileBuildSetTrackPiece(int index);
 void StyleMobileBuildConfirm(class NWidgetCore *confirm, MobileBuildKind kind);

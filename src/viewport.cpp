@@ -1184,6 +1184,9 @@ static void DrawTileSelection(const TileInfo *ti)
 		if (badge) _vd.queue_badges.push_back({RemapCoords(ti->x + TILE_SIZE / 2, ti->y + TILE_SIZE / 2, ti->z + GetPartialPixelZ(TILE_SIZE / 2, TILE_SIZE / 2, ti->tileh)), number});
 	}
 
+	/* The Curve tool's pending track: its pieces, as the autorail highlight draws them. */
+	for (Track track : GetMobileCurveTracks(ti->tile)) DrawAutorailSelection(ti, static_cast<HighLightStyle>(to_underlying(track)));
+
 	/* The pending line's bridge spans (round 9 design, 6): outlined in their own colours, drawn over everything. */
 	if (int style = GetMobileBridgeSpanTile(ti->tile); style > 0) {
 		auto corner = [&](int dx, int dy) {
@@ -1224,7 +1227,8 @@ static void DrawTileSelectionArea(const TileInfo *ti)
 			IsInsideBS(ti->y, _thd.pos.y, _thd.size.y)) {
 draw_inner:
 		if (_thd.drawstyle & HT_RECT) {
-			if (!is_redsq) DrawTileSelectionRect(ti, _thd.make_square_red ? PALETTE_SEL_TILE_RED : PAL_NONE);
+			/* Mobile layout, the Curve tool: only its pieces show (DrawTileSelection()), not the rectangle. */
+			if (!is_redsq && !IsMobileCurveShown()) DrawTileSelectionRect(ti, _thd.make_square_red ? PALETTE_SEL_TILE_RED : PAL_NONE);
 		} else if (_thd.drawstyle & HT_POINT) {
 			/* Figure out the Z coordinate for the single dot. */
 			int z = 0;

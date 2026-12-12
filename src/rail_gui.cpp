@@ -612,8 +612,8 @@ struct BuildRailToolbarWindow : Window {
 	/** The tools that the mobile layout keeps in its More flyout, in that flyout's order. */
 	/* No one-direction track tools: tapping a tile again changes the piece (round 10 design, 4). Their buttons stay,
 	 * hidden, for the hotkeys. */
-	static inline const WidgetID more_tools_landscape[] = {WID_RAT_BUILD_WAYPOINT, WID_RAT_REMOVE, WID_RAT_CONVERT_RAIL};
-	static inline const WidgetID more_tools_portrait[] = {WID_RAT_BUILD_BRIDGE, WID_RAT_BUILD_TUNNEL, WID_RAT_BUILD_WAYPOINT, WID_RAT_DEMOLISH, WID_RAT_REMOVE, WID_RAT_CONVERT_RAIL};
+	static inline const WidgetID more_tools_landscape[] = {WID_RAT_CURVE, WID_RAT_BUILD_WAYPOINT, WID_RAT_REMOVE, WID_RAT_CONVERT_RAIL};
+	static inline const WidgetID more_tools_portrait[] = {WID_RAT_CURVE, WID_RAT_BUILD_BRIDGE, WID_RAT_BUILD_TUNNEL, WID_RAT_BUILD_WAYPOINT, WID_RAT_DEMOLISH, WID_RAT_REMOVE, WID_RAT_CONVERT_RAIL};
 
 	BuildRailToolbarWindow(WindowDesc &desc, RailType railtype, bool mobile = false, bool landscape = false) : Window(desc), railtype(railtype), mobile(mobile), landscape(landscape)
 	{
@@ -724,6 +724,7 @@ struct BuildRailToolbarWindow : Window {
 				case WID_RAT_BUILD_Y:
 				case WID_RAT_AUTORAIL: hint = _remove_button_clicked ? STR_MOBILE_BUILD_HINT_REMOVE_TRACK : STR_MOBILE_BUILD_HINT_TRACK; break;
 				case WID_RAT_DEMOLISH: hint = STR_MOBILE_BUILD_HINT_DEMOLISH; break;
+				case WID_RAT_CURVE: hint = STR_MOBILE_BUILD_HINT_CURVE; break;
 				case WID_RAT_BUILD_BRIDGE: hint = STR_MOBILE_BUILD_HINT_BRIDGE; break;
 				case WID_RAT_BUILD_TUNNEL: hint = STR_MOBILE_BUILD_HINT_TUNNEL; break;
 				case WID_RAT_CONVERT_RAIL: hint = STR_MOBILE_BUILD_HINT_CONVERT; break;
@@ -966,6 +967,7 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_BUILD_EW: return GetRailTypeInfo(_cur_railtype)->cursor.rail_ew;
 			case WID_RAT_BUILD_Y: return GetRailTypeInfo(_cur_railtype)->cursor.rail_nwse;
 			case WID_RAT_AUTORAIL: return GetRailTypeInfo(_cur_railtype)->cursor.autorail;
+			case WID_RAT_CURVE: return GetRailTypeInfo(_cur_railtype)->cursor.autorail;
 			case WID_RAT_DEMOLISH: return ANIMCURSOR_DEMOLISH;
 			case WID_RAT_BUILD_DEPOT: return GetRailTypeInfo(_cur_railtype)->cursor.depot;
 			case WID_RAT_BUILD_WAYPOINT: return SPR_CURSOR_WAYPOINT;
@@ -991,6 +993,7 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_BUILD_EW: return HT_LINE | HT_DIR_HL;
 			case WID_RAT_BUILD_Y: return HT_LINE | HT_DIR_Y;
 			case WID_RAT_AUTORAIL: return HT_RAIL;
+			case WID_RAT_CURVE: return HT_RECT;
 			case WID_RAT_DEMOLISH: return HT_RECT | HT_DIAGONAL;
 			case WID_RAT_BUILD_DEPOT: return HT_RECT;
 			case WID_RAT_BUILD_WAYPOINT: return HT_RECT;
@@ -1102,6 +1105,11 @@ struct BuildRailToolbarWindow : Window {
 
 			case WID_RAT_AUTORAIL:
 				VpStartPlaceSizing(tile, VPM_RAILDIRS, DDSP_PLACE_RAIL);
+				break;
+
+			case WID_RAT_CURVE:
+				/* Any two tiles: the mobile review lays the smoothest track between them. */
+				VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_MOBILE_CURVE);
 				break;
 
 			case WID_RAT_DEMOLISH:
@@ -1378,7 +1386,8 @@ static WindowDesc _build_rail_desc(
 	MOBILE_RAIL_TOOL(WID_RAT_BUILD_Y, SPR_IMG_RAIL_NW, STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_TRACK), \
 	MOBILE_RAIL_TOOL(WID_RAT_BUILD_WAYPOINT, SPR_IMG_WAYPOINT, STR_RAIL_TOOLBAR_TOOLTIP_CONVERT_RAIL_TO_WAYPOINT), \
 	MOBILE_RAIL_TOOL(WID_RAT_CONVERT_RAIL, SPR_IMG_CONVERT_RAIL, STR_RAIL_TOOLBAR_TOOLTIP_CONVERT_RAIL), \
-	MOBILE_RAIL_TOOL(WID_RAT_REMOVE, SPR_IMG_REMOVE, STR_RAIL_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR)
+	MOBILE_RAIL_TOOL(WID_RAT_REMOVE, SPR_IMG_REMOVE, STR_RAIL_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR), \
+	MOBILE_RAIL_TOOL(WID_RAT_CURVE, SPR_IMG_AUTORAIL, STR_MOBILE_TOOL_CURVE_TOOLTIP)
 
 /** Rail toolbar of the mobile layout in landscape: one bar along the bottom of the map. */
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_landscape_widgets = {

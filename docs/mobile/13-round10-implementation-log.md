@@ -423,3 +423,27 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 **Screenshot:** `screenshots/round10/P-station-level-and-build.png`.
 
 **Terraforming:** the user finds terraforming on a phone very awkward. The request to design a touch-first way to shape the land is in `handoffs/21-impl-to-design-round11.md`, with ideas: area tools with "Level to…", a brush, height feedback, review and Undo.
+
+## Part Z: the Curve tool (the user's request, 12 Dec)
+
+"You point out 2 points, say I want a curve here, and it lays down the best curve."
+
+- **The tool:** "Curve", first in the rail More sheet.
+  - `WID_RAT_CURVE` at the end of the rail toolbar's widget enum; a hidden button in the mobile layouts only; the autorail cursor; `HT_RECT`.
+  - Its placement is `VPM_X_AND_Y` with a new `DDSP_MOBILE_CURVE` at the end of the plain DDSP enum (not saved).
+  - Tap one end, then the other (second-tap). It's always reviewed: the pieces show on the map with the autorail highlight, the rectangle isn't drawn, and the status reads "Curve: 13 pieces · £1,305". Build, Cancel and Undo work as for track.
+- **The path** (`PlanMobileCurve`, mobile_build.cpp): a cheapest-path search over track pieces (tile and direction of travel).
+  - Costs: a straight piece 10, a diagonal half piece 7, each 45° bend 6 more. 90° turns are never made (`TrackdirCrossesTrackdirs`).
+  - An end on existing track continues one of its pieces, and that piece isn't built again. A bare end gets whatever piece the path needs.
+  - The path may use bare land, trees and the company's plain track, not water, buildings, stations or steep slopes (`IsCurvePassable`). The search stays in the two ends' rectangle widened by 8 tiles.
+  - When nothing fits: "No smooth track fits between these tiles", and Build is off.
+- **Building:** one `Commands::BuildRail` per piece, each with its own track (`RemoveRail` for Undo). `PendingSelection::curve` holds the pieces; `TileCount()` counts them.
+- **Tested headless (Night):**
+  - two free tiles: an L of 13 pieces, built, Undo offered;
+  - from the end of a 4-tile line to a tile behind it: the curve continues the line, then bends through two 45° turns.
+- **Screenshots:** `screenshots/round10/P-curve-pending.png`, `P-curve-from-track-end.png`.
+- **Not done:**
+  - Bridges, tunnels and levelling on a curve's way.
+  - Slopes aren't considered beyond "not steep": the estimate reports a piece that can't go on its slope.
+  - Each piece floats its own "Cost:" text when built (one command per piece).
+  - A design for the tool's icon and its place in the More sheet (asked in the handoff).

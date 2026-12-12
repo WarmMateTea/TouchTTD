@@ -1866,6 +1866,7 @@ StringID GetMobileToolLabel(const Window *w, WidgetID widget)
 				case WID_RAT_REMOVE: return STR_MOBILE_TOOL_REMOVE;
 				case WID_RAT_BUILD_WAYPOINT: return STR_MOBILE_RAIL_WAYPOINT;
 				case WID_RAT_CONVERT_RAIL: return STR_MOBILE_RAIL_CONVERT;
+				case WID_RAT_CURVE: return STR_MOBILE_TOOL_CURVE;
 				case WID_RAT_BUILD_NS: return STR_MOBILE_RAIL_NS;
 				case WID_RAT_BUILD_EW: return STR_MOBILE_RAIL_EW;
 				case WID_RAT_BUILD_X: return STR_MOBILE_RAIL_X;
