@@ -77,3 +77,9 @@ The original path still holds. The new code adds examples that are **closer to y
 - **A font chain** (`FontCache::LoadFontCaches`, `src/fontcache.cpp`, and `MapCharToGlyph` in `freetypefontcache.cpp`). A skin font sits on OpenTTD's font, which sits on the sprite font. Glyph IDs are only meaningful inside their own font, hence the `PARENT_GLYPH` tag. It shows how a "fallback" needs to carry where a value came from.
 - **Dangling temporaries in range-for loops**: `for (char32_t c : Utf8View(GetString(x)))` crashed (round 7 log, part E). The loop keeps the view alive, not the string it points into. A two-line fix (`std::string s = GetString(x);` first) and a C++ rule worth knowing well.
 - **Palette search with constraints** (`TokenIndex`, `src/mobile_skin.cpp`): nearest colour, a saturation rule and a WCAG contrast check in about 40 lines. It's a compact example of turning design rules into code.
+
+## Shortest-path search on track pieces (12 Dec)
+
+`PlanMobileCurve` in `src/mobile_build.cpp` is a compact Dijkstra search, and a good one to read before OpenTTD's own pathfinders (YAPF, in `src/pathfinder/yapf/`). The state is a (tile, trackdir) pair; the moves come from `DiagdirReachesTrackdirs` (which pieces a train leaving through a tile edge can go on to); `TrackdirCrossesTrackdirs` removes the 90° turns; and the costs make straight runs cheap and bends dear. Try changing the bend penalty (6) and the diagonal cost (7) and see how the curves change shape.
+
+The same file shows another pattern worth knowing: `TrySelection` (estimate a construction under a `CommandResultCapture`) and why captures can't nest (part Y of the round 10 log).
