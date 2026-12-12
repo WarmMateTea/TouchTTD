@@ -123,7 +123,18 @@ void MobileBuildStatusClicked();
 bool MobileBuildShowPieceMenu(TileIndex tile);
 bool MobileBuildShowPieceMenuForPending();
 bool MobileBuildAskRemoveQueued(TileIndex tile);
-void PlanMobileCurve(TileIndex from, TileIndex to, std::vector<std::pair<TileIndex, Track>> &pieces);
+/** A part of a curve laid by the Curve tool: a track piece, or a bridge or tunnel on a straight run. */
+struct MobileCurvePart {
+	enum Kind : uint8_t { Piece, Bridge, Tunnel, Level };
+	Kind kind = Piece; ///< What it is.
+	TileIndex tile; ///< The piece's tile; a bridge's or tunnel's first head; for levelling, one corner of the area.
+	Track track; ///< The piece's track; for a bridge or tunnel, the straight track it carries.
+	TileIndex end = INVALID_TILE; ///< A bridge's or tunnel's other head; for levelling, the corner whose height the area gets.
+	TileIndex levelled = INVALID_TILE; ///< For levelling: the tile it flattens for a piece.
+	uint bridge_type = 0; ///< A bridge's type.
+};
+
+void PlanMobileCurve(TileIndex from, TileIndex to, std::vector<MobileCurvePart> &parts);
 TrackBits GetMobileCurveTracks(TileIndex tile);
 bool IsMobileCurveShown();
 int GetMobileQueueOverlap(size_t index);

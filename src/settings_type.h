@@ -247,6 +247,7 @@ struct GUISettings {
 	bool mobile_tap_closes_panels; ///< in the mobile layout, a tap on the map that does nothing else closes the open panel
 	bool mobile_offer_bridges; ///< in the mobile layout, track lines laid across water get bridges over it
 	bool mobile_level_for_stations; ///< in the mobile layout, a station on uneven ground offers to level it first
+	uint8_t mobile_curve_style; ///< in the mobile layout, how gently the Curve tool bends: 0 tight, 1 normal, 2 gentle
 	uint8_t mobile_tree_button; ///< in the mobile layout, when the button hiding the trees shows: 0 never, 1 in build mode, 2 always
 	uint8_t mobile_tree_hide_style; ///< in the mobile layout, how the tree button hides trees: 0 invisible, 1 see-through
 	bool mobile_show_navigation_bar; ///< on Android, keep the navigation bar (back, home, recent apps) on screen

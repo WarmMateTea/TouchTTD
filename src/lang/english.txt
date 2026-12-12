@@ -948,7 +948,10 @@ STR_MOBILE_BUILD_HINT_REMOVE_TRACK                              :Drag to remove 
 STR_MOBILE_BUILD_HINT_CURVE                                     :Tap one end, then the other: the smoothest track between them
 STR_MOBILE_TOOL_CURVE                                           :Curve
 STR_MOBILE_TOOL_CURVE_TOOLTIP                                   :{BLACK}Lay the smoothest track between two tiles: no sharp turns, as few bends as it can
-STR_MOBILE_BUILD_STATUS_CURVE                                   :Curve: {NUM} piece{P "" s} · {RAW_STRING}
+STR_MOBILE_BUILD_STATUS_CURVE                                   :Curve: {RAW_STRING} · {RAW_STRING}
+STR_MOBILE_BUILD_CURVE_PIECES                                   :{NUM} piece{P "" s}
+STR_MOBILE_BUILD_CURVE_PIECES_CROSSINGS                         :{NUM} piece{P "" s} + {NUM} bridge{P "" s} or tunnel{P "" s}
+STR_MOBILE_BUILD_CURVE_LEVELS                                   :{RAW_STRING}, levels {NUM} tile{P "" s}
 STR_MOBILE_BUILD_CURVE_NONE                                     :No smooth track fits between these tiles
 STR_MOBILE_BUILD_HINT_DEMOLISH                                  :Drag over an area to demolish
 STR_MOBILE_BUILD_HINT_BRIDGE                                    :Drag from one bridge end to the other
@@ -3000,6 +3003,11 @@ STR_CONFIG_SETTING_MOBILE_BUILD_PICKER_HELPTEXT                 :When off, the B
 STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS                       :Dragging in build mode moves the map: {STRING2}
 STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS_HELPTEXT              :When on, dragging one finger with a construction tool moves the map. Tap where the construction starts, then tap the other end, or drag a handle to stretch it. When off, dragging lays the track or area at once
 STR_CONFIG_SETTING_MOBILE_TAP_CLOSES_PANELS                     :Tap the map to close panels: {STRING2}
+STR_CONFIG_SETTING_MOBILE_CURVE_STYLE                           :Curves the Curve tool lays: {STRING2}
+STR_CONFIG_SETTING_MOBILE_CURVE_STYLE_HELPTEXT                  :Tight curves turn soon and take the shortest way; gentle curves keep their bends far apart, for faster trains
+STR_CONFIG_SETTING_MOBILE_CURVE_STYLE_TIGHT                     :Tight
+STR_CONFIG_SETTING_MOBILE_CURVE_STYLE_NORMAL                    :Normal
+STR_CONFIG_SETTING_MOBILE_CURVE_STYLE_GENTLE                    :Gentle
 STR_CONFIG_SETTING_MOBILE_LEVEL_FOR_STATIONS                    :Offer to level the ground for stations: {STRING2}
 STR_CONFIG_SETTING_MOBILE_LEVEL_FOR_STATIONS_HELPTEXT           :When a station can't be built because the ground isn't level, Build offers to level it first: to the height most of the station's ground already has. You see the cost and choose
 STR_CONFIG_SETTING_MOBILE_OFFER_BRIDGES                         :Offer bridges when laying track: {STRING2}

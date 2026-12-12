@@ -26,6 +26,8 @@
 #include "terraform_cmd.h"
 #include <map>
 #include <queue>
+#include <set>
+#include "texteff.hpp"
 #include "track_func.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -105,7 +107,7 @@ struct PendingSelection {
 	std::vector<MobileLinePart> line_parts; ///< A track line with bridges in it: its parts; empty for a plain line.
 	std::vector<MobileBridgeSpan> spans; ///< The stretches of a track line that a bridge can cross (round 9 design, 6).
 	bool one_way = false; ///< The road toolbar's one-way tool: toggles the direction of existing road.
-	std::vector<std::pair<TileIndex, Track>> curve; ///< The Curve tool: the track pieces of the path between the two ends.
+	std::vector<MobileCurvePart> curve; ///< The Curve tool: the parts of the path between the two ends.
 
 	void (*tap_post)(TileIndex tile) = nullptr; ///< A tapped thing (lock, buoy, dock, aqueduct, airport): posts it at #tap_tile.
 	TileIndex tap_tile = INVALID_TILE; ///< Where the thing was tapped (for an airport: its north tile).
@@ -151,7 +153,7 @@ struct PendingSelection {
 		uint dx = Delta(TileX(this->StartTile()), TileX(this->EndTile())) + 1;
 		uint dy = Delta(TileY(this->StartTile()), TileY(this->EndTile())) + 1;
 		/* A curve: its pieces, not its rectangle. */
-		if (this->proc == DDSP_MOBILE_CURVE) return static_cast<uint>(this->curve.size());
+		if (this->proc == DDSP_MOBILE_CURVE) return static_cast<uint>(std::ranges::count_if(this->curve, [](const MobileCurvePart &p) { return p.kind != MobileCurvePart::Level; }));
 		switch (this->proc) {
 			case DDSP_DEMOLISH_AREA:
 			case DDSP_CONVERT_RAIL:
@@ -300,104 +302,218 @@ static void RestoreSelection(const PendingSelection &sel)
  * Perform (or, under an estimating capture, test) the construction of a selection.
  * @param sel The selection.
  */
-/**
- * Can the Curve tool lay track on a tile? Bare land, trees and plain track: not water, buildings, stations or
- * steep slopes. Whether it really can is up to the estimate.
- * @param tile The tile.
- * @return \c true when the path may use it.
- */
-static bool IsCurvePassable(TileIndex tile)
-{
-	if (!IsValidTile(tile) || IsSteepSlope(GetTileSlope(tile))) return false;
-	switch (GetTileType(tile)) {
-		case TileType::Clear:
-		case TileType::Trees:
-			return true;
-		case TileType::Railway:
-			return IsPlainRail(tile) && IsTileOwner(tile, _local_company);
-		default:
-			return false;
-	}
-}
+static bool PickOfferedBridge(uint length, RailType railtype, BridgeType &type);
+static bool PlanAreaLevelling(const TileArea &ta, TileIndex &tile, TileIndex &start);
+
+/** Pieces the Curve tool lays between two bends, for each gui.mobile_curve_style: tight, normal, gentle. */
+static constexpr uint CURVE_MIN_RUN[] = {0, 1, 3};
 
 /**
- * The Curve tool (the user's request, 12 Dec): the smoothest track from one tile to another. A shortest-path search
- * over track pieces (tile and direction of travel): a straight piece costs 10, a diagonal half piece 7, each 45° bend 6
- * more; 90° turns are never made. The ends: a tile with track continues one of its pieces (that piece isn't built
- * again); a bare tile gets the piece the path needs. The search stays within the two tiles' rectangle, widened by 8.
+ * The Curve tool (the user's request, 12 Dec): the smoothest track from one tile to another. A cheapest-path search
+ * over track pieces (tile and direction of travel):
+ * - a straight piece costs 10, a diagonal half piece 7, each 45° bend 6 more; between two bends lie at least the
+ *   pieces gui.mobile_curve_style asks for (none, 1 or 3), so a gentle curve is a wide one;
+ * - 90° turns are never made;
+ * - every piece is tested with the game's own command, so slopes, obstacles and ownership are as the build will find
+ *   them;
+ * - a straight run may bridge what's in the way (water, roads, track) or tunnel through a hill, at a higher cost.
+ * An end on track (plain track, a station's or a waypoint's) continues one of its pieces, which isn't built again; a bare
+ * end gets the piece the path needs. The search stays within the two ends' rectangle widened by 8 tiles.
  * @param from One end.
  * @param to The other end.
- * @param[out] pieces The pieces to build, in order; empty when nothing fits.
+ * @param[out] parts The parts to build, in order; empty when nothing fits.
  */
-void PlanMobileCurve(TileIndex from, TileIndex to, std::vector<std::pair<TileIndex, Track>> &pieces)
+void PlanMobileCurve(TileIndex from, TileIndex to, std::vector<MobileCurvePart> &parts)
 {
-	pieces.clear();
-	if (from == to || !IsValidTile(from) || !IsValidTile(to)) return;
+	parts.clear();
+	if (from == to || !IsValidTile(from) || !IsValidTile(to) || !Company::IsValidID(_local_company)) return;
+	Backup<CompanyID> cur_company(_current_company, _local_company);
+	RailType railtype = static_cast<RailType>(GetMobileRailToolbarType());
 	constexpr int MARGIN = 8;
 	int x0 = std::max(0, std::min<int>(TileX(from), TileX(to)) - MARGIN);
 	int y0 = std::max(0, std::min<int>(TileY(from), TileY(to)) - MARGIN);
 	int x1 = std::min<int>(Map::MaxX(), std::max<int>(TileX(from), TileX(to)) + MARGIN);
 	int y1 = std::min<int>(Map::MaxY(), std::max<int>(TileY(from), TileY(to)) + MARGIN);
-	auto inside = [&](TileIndex t) { return static_cast<int>(TileX(t)) >= x0 && static_cast<int>(TileX(t)) <= x1 && static_cast<int>(TileY(t)) >= y0 && static_cast<int>(TileY(t)) <= y1; };
-	auto existing = [](TileIndex t) { return IsPlainRailTile(t) ? GetTrackBits(t) : TrackBits{}; };
+	auto inside = [&](TileIndex t) { return IsValidTile(t) && static_cast<int>(TileX(t)) >= x0 && static_cast<int>(TileX(t)) <= x1 && static_cast<int>(TileY(t)) >= y0 && static_cast<int>(TileY(t)) <= y1; };
+	/* Track already on a tile: plain track, or a station's or waypoint's. */
+	auto existing = [](TileIndex t) {
+		if (IsPlainRailTile(t)) return GetTrackBits(t);
+		if (IsTileType(t, TileType::Station) && HasStationRail(t)) return TrackBits{GetRailStationTrack(t)};
+		return TrackBits{};
+	};
+	/* Can this piece go here? Asked once per tile and track. A piece on a slope it can't sit on may go there once the
+	 * tile is levelled: it is then remembered as needing that. */
+	std::map<std::pair<uint32_t, uint8_t>, bool> fits_cache;
+	std::set<uint32_t> needs_level;
+	auto fits = [&](TileIndex t, Track track) {
+		auto key = std::make_pair(t.base(), to_underlying(track));
+		auto it = fits_cache.find(key);
+		if (it != fits_cache.end()) return it->second;
+		/* Only bare land, trees, plain track and roads (a level crossing). The command's "not on water" flag is
+		 * checked when it is posted, not by Do(); and its test lets a track onto a station tile that building refuses. */
+		TileType type = GetTileType(t);
+		bool kind_ok = type == TileType::Clear || type == TileType::Trees || type == TileType::Road || (type == TileType::Railway && IsPlainRail(t));
+		if (!kind_ok || HasTileWaterGround(t)) {
+			fits_cache[key] = false;
+			return false;
+		}
+		CommandCost res = Command<Commands::BuildRail>::Do(DoCommandFlags{}, t, railtype, track, false);
+		bool ok = res.Succeeded();
+		if (!ok && res.GetErrorMessage() == STR_ERROR_LAND_SLOPED_IN_WRONG_DIRECTION) {
+			TileIndex a, b;
+			if (PlanAreaLevelling(TileArea(t, 1, 1), a, b) && std::get<0>(Command<Commands::LevelLand>::Do(DoCommandFlags{}, a, b, false, LevelMode::Level)).Succeeded()) {
+				ok = true;
+				needs_level.insert(t.base());
+			}
+		}
+		fits_cache[key] = ok;
+		return ok;
+	};
 	auto piece_cost = [](Trackdir td) { return IsDiagonalTrackdir(td) ? 10 : 7; };
+	uint min_run = CURVE_MIN_RUN[std::min<uint>(_settings_client.gui.mobile_curve_style, std::size(CURVE_MIN_RUN) - 1)];
+	constexpr int BEND = 6;
+	/* Where a train on a piece is heading, of 8 ways: a diagonal run alternates two half pieces going the same way, so a
+	 * bend is a change of heading, not of trackdir. Indexed by trackdir; 6 and 7 are unused. */
+	static constexpr Direction HEADING[] = {
+		Direction::NE, Direction::SE, Direction::E, Direction::E, Direction::S, Direction::S, Direction::N, Direction::N,
+		Direction::SW, Direction::NW, Direction::W, Direction::W, Direction::N, Direction::N,
+	};
+	auto heading = [](Trackdir td) { return HEADING[to_underlying(td)]; };
 
-	using State = std::pair<TileIndex, Trackdir>;
+	/* A state: the tile, and the trackdir with the pieces laid since the last bend (up to 15) above it. */
+	using State = std::pair<TileIndex, uint8_t>;
+	auto td_of = [](const State &s) { return static_cast<Trackdir>(s.second & 0xF); };
+	auto run_of = [](const State &s) { return static_cast<uint>(s.second >> 4); };
+	auto make = [](TileIndex t, Trackdir td, uint run) { return State{t, static_cast<uint8_t>(to_underlying(td) | (std::min(run, 15u) << 4))}; };
 	std::map<State, int> best;
 	std::map<State, State> parent;
+	std::map<State, MobileCurvePart> jump; ///< States reached by a bridge or tunnel: the part.
 	using Item = std::tuple<int, uint32_t, uint8_t>; // cost, tile, trackdir
 	std::priority_queue<Item, std::vector<Item>, std::greater<>> open;
 
 	TrackBits from_bits = existing(from);
 	for (Trackdir td : TRACKDIR_BIT_MASK) {
-		/* A tile with track: continue one of its pieces, for free. A bare tile: any piece. */
 		if (from_bits.Any() && !from_bits.Test(TrackdirToTrack(td))) continue;
-		if (from_bits.None() && !IsCurvePassable(from)) return;
+		if (from_bits.None() && !fits(from, TrackdirToTrack(td))) continue;
 		int cost = from_bits.Any() ? 0 : piece_cost(td);
-		best[{from, td}] = cost;
-		open.push({cost, from.base(), to_underlying(td)});
+		State start = make(from, td, min_run); // An end may bend at once.
+		best[start] = cost;
+		open.push({cost, from.base(), start.second});
 	}
 
 	TrackBits to_bits = existing(to);
 	std::optional<State> goal;
+	auto relax = [&](const State &cur, const State &n, int cost) {
+		auto it = best.find(n);
+		if (it != best.end() && it->second <= cost) return false;
+		best[n] = cost;
+		parent[n] = cur;
+		open.push({cost, n.first.base(), n.second});
+		return true;
+	};
 	while (!open.empty()) {
 		auto [cost, tile_base, td_raw] = open.top();
 		open.pop();
-		State cur{TileIndex{tile_base}, static_cast<Trackdir>(td_raw)};
+		State cur{TileIndex{tile_base}, td_raw};
 		if (best[cur] < cost) continue;
 		if (cur.first == to) {
 			goal = cur;
 			break;
 		}
-		DiagDirection exit = TrackdirToExitdir(cur.second);
-		TileIndex next = cur.first + TileOffsByDiagDir(exit);
-		if (!IsValidTile(next) || !inside(next)) continue;
+		Trackdir cur_td = td_of(cur);
+		DiagDirection exit = TrackdirToExitdir(cur_td);
+		TileIndexDiff delta = TileOffsByDiagDir(exit);
+		TileIndex next = cur.first + delta;
+		if (!inside(next)) continue;
 		bool at_end = next == to;
-		if (!at_end && !IsCurvePassable(next)) continue;
-		if (at_end && to_bits.None() && !IsCurvePassable(next)) continue;
 		/* Pieces the train can go on to, without a 90° turn. */
 		TrackdirBits reach = DiagdirReachesTrackdirs(exit);
-		reach.Reset(TrackdirCrossesTrackdirs(cur.second));
+		reach.Reset(TrackdirCrossesTrackdirs(cur_td));
+		bool straight_blocked = false;
 		for (Trackdir td : reach) {
-			if (at_end && to_bits.Any() && !to_bits.Test(TrackdirToTrack(td))) continue;
-			int step = (at_end && to_bits.Any()) ? 0 : piece_cost(td);
-			if (td != cur.second) step += 6; // A bend.
-			State n{next, td};
-			auto it = best.find(n);
-			if (it != best.end() && it->second <= cost + step) continue;
-			best[n] = cost + step;
-			parent[n] = cur;
-			open.push({cost + step, next.base(), to_underlying(td)});
+			Track track = TrackdirToTrack(td);
+			bool there = existing(next).Test(track);
+			if (at_end && to_bits.Any() && !there) continue;
+			if (!at_end && there) continue; // Not through track that's already there: it may be someone's line.
+			if (!there && !fits(next, track)) {
+				if (td == cur_td && IsDiagonalTrackdir(td)) straight_blocked = true;
+				continue;
+			}
+			int step = there ? 0 : piece_cost(td);
+			if (!there && needs_level.contains(next.base())) step += 25; // Levelling first: dearer, avoided when it can be.
+			/* Bends need the style's run of pieces between them (gui.mobile_curve_style): gentle curves for fast trains. */
+			bool bends = heading(td) != heading(cur_td);
+			if (bends && run_of(cur) < min_run) continue;
+			if (bends) step += BEND;
+			relax(cur, make(next, td, bends ? 0 : run_of(cur) + 1), cost + step);
+		}
+
+		/* Straight runs only: a bridge over what's in the way, or a tunnel through a hill. */
+		if (!IsDiagonalTrackdir(cur_td)) continue;
+		Track straight = TrackdirToTrack(cur_td);
+		if (straight_blocked || (inside(next + delta) && !fits(next + delta, straight))) {
+			/* A bridge from the next tile (its first head) over one or more tiles to a far head. */
+			uint max_len = std::min<uint>(_settings_game.construction.max_bridge_length, 16);
+			for (uint len = 1; len <= max_len; len++) {
+				TileIndex far = next + delta * static_cast<int>(len + 1);
+				if (!inside(far) || far == to) break;
+				BridgeType type = 0;
+				if (!PickOfferedBridge(len, railtype, type)) continue;
+				if (Command<Commands::BuildBridge>::Do(DoCommandFlags{}, far, next, TransportType::Rail, type, railtype, INVALID_ROADTYPE).Failed()) continue;
+				State n = make(far, cur_td, run_of(cur) + len + 2);
+				if (relax(cur, n, cost + 14 * static_cast<int>(len + 2))) {
+					MobileCurvePart part{MobileCurvePart::Bridge, next, straight};
+					part.end = far;
+					part.bridge_type = type;
+					jump[n] = part;
+				}
+				break; // The shortest bridge that works.
+			}
+		}
+		if (DiagDirection up = GetInclinedSlopeDirection(GetTileSlope(next)); up == exit && Command<Commands::BuildTunnel>::Do(DoCommandFlags{}, next, TransportType::Rail, railtype, INVALID_ROADTYPE).Succeeded()) {
+			/* A tunnel: the game finds its far end where the ground is as high again. */
+			int z = GetTileZ(next);
+			TileIndex far = next;
+			uint max_len = std::min<uint>(_settings_game.construction.max_tunnel_length, 32);
+			for (uint len = 0; len <= max_len; len++) {
+				far += delta;
+				if (!IsValidTile(far)) break;
+				if (GetTileZ(far) == z) break;
+			}
+			if (inside(far) && far != to && GetTileZ(far) == z) {
+				State n = make(far, cur_td, run_of(cur) + DistanceManhattan(next, far) + 1);
+				if (relax(cur, n, cost + 20 * static_cast<int>(DistanceManhattan(next, far) + 1))) {
+					MobileCurvePart part{MobileCurvePart::Tunnel, next, straight};
+					part.end = far;
+					jump[n] = part;
+				}
+			}
 		}
 	}
 	if (!goal.has_value()) return;
 
-	/* Back from the goal: the pieces not already there. */
+	/* Back from the goal: the pieces not already there, and the bridges and tunnels. */
 	for (State s = *goal;; s = parent[s]) {
-		if (!existing(s.first).Test(TrackdirToTrack(s.second))) pieces.emplace_back(s.first, TrackdirToTrack(s.second));
-		if (parent.find(s) == parent.end()) break;
+		if (auto it = jump.find(s); it != jump.end()) {
+			parts.push_back(it->second);
+		} else if (!existing(s.first).Test(TrackdirToTrack(td_of(s)))) {
+			parts.push_back({MobileCurvePart::Piece, s.first, TrackdirToTrack(td_of(s))});
+		}
+		if (!parent.contains(s)) break;
 	}
-	std::ranges::reverse(pieces);
+	std::ranges::reverse(parts);
+
+	/* The tiles to level go first: levelling next to track already laid could fail. */
+	std::vector<MobileCurvePart> levels;
+	for (const MobileCurvePart &p : parts) {
+		if (p.kind != MobileCurvePart::Piece || !needs_level.contains(p.tile.base())) continue;
+		MobileCurvePart l{MobileCurvePart::Level, p.tile, p.track};
+		if (PlanAreaLevelling(TileArea(p.tile, 1, 1), l.tile, l.end)) {
+			l.levelled = p.tile;
+			levels.push_back(l);
+		}
+	}
+	parts.insert(parts.begin(), levels.begin(), levels.end());
 }
 
 /**
@@ -409,8 +525,9 @@ TrackBits GetMobileCurveTracks(TileIndex tile)
 {
 	if ((_mb.state != MobileBuildState::Pending && _mb.state != MobileBuildState::Dragging) || _mb.sel.proc != DDSP_MOBILE_CURVE) return {};
 	TrackBits bits{};
-	for (const auto &[t, track] : _mb.sel.curve) {
-		if (t == tile) bits.Set(track);
+	for (const MobileCurvePart &p : _mb.sel.curve) {
+		if (p.kind == MobileCurvePart::Level) continue;
+		if (p.kind == MobileCurvePart::Piece ? p.tile == tile : TileArea(p.tile, p.end).Contains(tile)) bits.Set(p.track);
 	}
 	return bits;
 }
@@ -432,13 +549,38 @@ static void ReplaySelection(const PendingSelection &sel)
 		return;
 	}
 	if (sel.proc == DDSP_MOBILE_CURVE) {
-		/* The curve's pieces one by one: each can have its own track. */
-		for (const auto &[tile, track] : sel.curve) {
-			if (sel.remove) {
-				Command<Commands::RemoveRail>::Post(STR_ERROR_CAN_T_REMOVE_RAILROAD_TRACK, tile, track);
-			} else {
-				Command<Commands::BuildRail>::Post(STR_ERROR_CAN_T_BUILD_RAILROAD_TRACK, tile, static_cast<RailType>(GetMobileRailToolbarType()), track, _settings_client.gui.auto_remove_signals);
+		/* The curve's parts one by one: each piece can have its own track. One cost text for all of it, at the end. */
+		RailType railtype = static_cast<RailType>(GetMobileRailToolbarType());
+		{
+			AutoRestoreBackup quiet(_mobile_quiet_costs, true);
+			bool estimating = CommandResultCapture::active != nullptr && CommandResultCapture::active->estimate_only;
+			for (const MobileCurvePart &p : sel.curve) {
+				if (p.kind == MobileCurvePart::Level) {
+					/* Levelling stays: Undo removes the track, not the levelling. */
+					/* Levelling one tile may already have flattened the next one: then there's nothing to do there. */
+					if (!sel.remove && GetTileSlope(p.levelled) != SLOPE_FLAT) Command<Commands::LevelLand>::Post(STR_ERROR_CAN_T_LEVEL_LAND_HERE, p.tile, p.end, false, LevelMode::Level);
+					continue;
+				}
+				/* Estimating: a piece on a tile still to be levelled can't be tested until it is. */
+				if (estimating && p.kind == MobileCurvePart::Piece && std::ranges::any_of(sel.curve, [&p](const MobileCurvePart &l) { return l.kind == MobileCurvePart::Level && l.levelled == p.tile; })) continue;
+				if (sel.remove) {
+					if (p.kind == MobileCurvePart::Piece) {
+						Command<Commands::RemoveRail>::Post(STR_ERROR_CAN_T_REMOVE_RAILROAD_TRACK, p.tile, p.track);
+					} else {
+						Command<Commands::LandscapeClear>::Post(STR_ERROR_CAN_T_CLEAR_THIS_AREA, p.tile);
+					}
+				} else if (p.kind == MobileCurvePart::Bridge) {
+					Command<Commands::BuildBridge>::Post(STR_ERROR_CAN_T_BUILD_BRIDGE_HERE, p.end, p.tile, TransportType::Rail, p.bridge_type, railtype, INVALID_ROADTYPE);
+				} else if (p.kind == MobileCurvePart::Tunnel) {
+					Command<Commands::BuildTunnel>::Post(STR_ERROR_CAN_T_BUILD_TUNNEL_HERE, p.tile, TransportType::Rail, railtype, INVALID_ROADTYPE);
+				} else {
+					Command<Commands::BuildRail>::Post(STR_ERROR_CAN_T_BUILD_RAILROAD_TRACK, p.tile, railtype, p.track, _settings_client.gui.auto_remove_signals);
+				}
 			}
+		}
+		if (const CommandResultCapture *c = CommandResultCapture::active; c != nullptr && !c->estimate_only && !c->failed && !sel.curve.empty() && c->cost != 0) {
+			TileIndex last = sel.curve.back().kind == MobileCurvePart::Piece ? sel.curve.back().tile : sel.curve.back().end;
+			ShowCostOrIncomeAnimation(TileX(last) * TILE_SIZE + TILE_SIZE / 2, TileY(last) * TILE_SIZE + TILE_SIZE / 2, GetSlopePixelZ(TileX(last) * TILE_SIZE + TILE_SIZE / 2, TileY(last) * TILE_SIZE + TILE_SIZE / 2), c->cost);
 		}
 		return;
 	}
@@ -534,17 +676,16 @@ bool MobileBuildUnaffordable(Money cost, std::string &error)
 }
 
 /**
- * How to level the ground under a station: the area of its tiles' corners, to the height most of those corners
+ * How to level the ground under some tiles (a station, a curve's piece): the area of their corners, to the height most of those corners
  * already have (the least earth to move). The level command takes the height from one corner of the area, so the
  * area's corner nearest that height is used.
- * @param sel The station footprint.
+ * @param ta The tiles.
  * @param[out] tile One corner of the corner area.
  * @param[out] start The opposite corner, whose height the area gets.
  * @return \c false when the ground is level already.
  */
-static bool PlanStationLevelling(const PendingSelection &sel, TileIndex &tile, TileIndex &start)
+static bool PlanAreaLevelling(const TileArea &ta, TileIndex &tile, TileIndex &start)
 {
-	TileArea ta = sel.Area();
 	uint x0 = TileX(ta.tile), y0 = TileY(ta.tile);
 	uint x1 = std::min<uint>(x0 + ta.w, Map::MaxX()), y1 = std::min<uint>(y0 + ta.h, Map::MaxY());
 	std::map<uint, uint> count;
@@ -643,7 +784,7 @@ static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 	if (estimate_only && result.failed && !result.paused && sel.station && !sel.IsRoadStop() && _settings_client.gui.mobile_level_for_stations &&
 			result.error.find(GetString(STR_ERROR_FLAT_LAND_REQUIRED)) != std::string::npos) {
 		Money cost;
-		if (PlanStationLevelling(sel, result.level_tile, result.level_start) && LevelStationGround(result.level_tile, result.level_start, true, cost)) {
+		if (PlanAreaLevelling(sel.Area(), result.level_tile, result.level_start) && LevelStationGround(result.level_tile, result.level_start, true, cost)) {
 			result.level_offer = true;
 			result.level_cost = cost;
 		}
@@ -1096,7 +1237,14 @@ static std::string GetSelectionCostText(const PendingSelection &sel, Money cost)
 		if (join != NEW_STATION && Station::IsValidID(join)) return GetString(STR_MOBILE_BUILD_STATUS_STOP_JOIN, stops, join, money);
 		return GetString(STR_MOBILE_BUILD_STATUS_STOP, stops, money);
 	}
-	if (sel.proc == DDSP_MOBILE_CURVE) return GetString(STR_MOBILE_BUILD_STATUS_CURVE, sel.curve.size(), money);
+	if (sel.proc == DDSP_MOBILE_CURVE) {
+		size_t pieces = std::ranges::count_if(sel.curve, [](const MobileCurvePart &p) { return p.kind == MobileCurvePart::Piece; });
+		size_t levels = std::ranges::count_if(sel.curve, [](const MobileCurvePart &p) { return p.kind == MobileCurvePart::Level; });
+		size_t crossings = sel.curve.size() - pieces - levels;
+		std::string what = crossings > 0 ? GetString(STR_MOBILE_BUILD_CURVE_PIECES_CROSSINGS, pieces, crossings) : GetString(STR_MOBILE_BUILD_CURVE_PIECES, pieces);
+		if (levels > 0) what = GetString(STR_MOBILE_BUILD_CURVE_LEVELS, what, levels);
+		return GetString(STR_MOBILE_BUILD_STATUS_CURVE, what, money);
+	}
 	if (sel.one_way) {
 		if (sel.cycles > 1) return GetString(STR_MOBILE_BUILD_STATUS_ONE_WAY_TIMES, sel.cycles, money);
 		return GetString(STR_MOBILE_BUILD_STATUS_ONE_WAY, money);

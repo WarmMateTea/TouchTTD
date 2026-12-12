@@ -93,6 +93,8 @@ template <Commands TCmd, typename T, bool THasTile> struct CommandHelper;
  * Used by the mobile layout to estimate a construction before it is confirmed, and to show the outcome
  * of a confirmed construction in its toolbar instead of in error windows.
  */
+extern bool _mobile_quiet_costs;
+
 struct CommandResultCapture {
 	bool estimate_only; ///< Whether commands are only tested (like holding Shift), never executed.
 	Money cost = 0; ///< Summed cost of the successful commands.

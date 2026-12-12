@@ -187,6 +187,8 @@ void CommandHelperBase::InternalDoAfter(CommandCost &res, DoCommandFlags flags, 
 	}
 }
 
+bool _mobile_quiet_costs = false; ///< Mobile layout: a construction of many commands shows one cost text of its own, not one each.
+
 /**
  * Decide what to do with the command depending on current game state.
  * @param cmd Command to execute.
@@ -292,7 +294,7 @@ void CommandHelperBase::InternalPostResult(CommandCost &res, TileIndex tile, boo
 		}
 	} else if (estimate_only) {
 		ShowEstimatedCostOrIncome(res.GetCost(), x, y);
-	} else if (!only_sending && tile != 0 && IsLocalCompany() && _game_mode != GameMode::Editor) {
+	} else if (!only_sending && tile != 0 && IsLocalCompany() && _game_mode != GameMode::Editor && !_mobile_quiet_costs) {
 		/* Only show the cost animation when we did actually
 		 * execute the command, i.e. we're not sending it to
 		 * the server, when it has cost the local company

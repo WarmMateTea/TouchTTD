@@ -447,3 +447,43 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
   - Slopes aren't considered beyond "not steep": the estimate reports a piece that can't go on its slope.
   - Each piece floats its own "Cost:" text when built (one command per piece).
   - A design for the tool's icon and its place in the More sheet (asked in the handoff).
+
+## Part AA: the Curve tool, finished (the user's request, 12 Dec)
+
+What part Z left out, and the two improvements offered:
+
+**Per-piece checks:**
+- `PlanMobileCurve` asks the game itself whether each piece can go on its tile: `Command<Commands::BuildRail>::Do` in test mode, as the local company, cached per tile and track. Slopes, obstacles and ownership are judged as the build will judge them.
+- Two things `Do()` doesn't catch are checked first:
+  - water: the command's `NoWater` flag is only checked when a command is posted;
+  - station tiles: the test passes, but the build fails.
+  Pieces go only on bare land, trees, plain track and roads (a level crossing).
+
+**Bridges and tunnels:**
+- A straight run may bridge what's in the way: water, roads, track. The shortest bridge that the game accepts (`BuildBridge::Do`), of the type `PickOfferedBridge` chooses (the player's last pick, else the cheapest one fast enough).
+- A straight run may also tunnel into a slope that rises ahead of it, with the far end where the ground is as high again, as the game finds it.
+- Both cost more than track, so they're used only when they help.
+- Status: "Curve: 2 pieces + 1 bridge or tunnel · £1,014". Tested: a curve over a canal built its bridge.
+
+**Levelling on the way:**
+- A piece that fails with "Land sloped in wrong direction" can still be used if its tile can be levelled (to the height most of its corners have, `PlanAreaLevelling`, shared with the stations of part Y), at a penalty of 25.
+- All the levelling is done first, then the track. A tile that an earlier levelling already flattened is skipped (it failed as "Already flat" before this fix).
+- Estimating can't test a piece on ground still to be levelled, so those pieces are left out of the estimate.
+- Status: "Curve: 5 pieces, levels 5 tiles · £1,900". Tested over three raised tiles: levelled and built.
+- Undo removes the track, not the levelling.
+
+**Ends on a station:**
+- A curve may start or end on a station's or waypoint's track (`HasStationRail`, after checking the tile is a station: it asserts otherwise, and the first version crashed). The station's track is continued, never built on.
+- Tested from a platform's end: 9 pieces, built.
+
+**How gently it curves:** new setting "Curves the Curve tool lays" (`gui.mobile_curve_style`): Tight, Normal (default), Gentle, in Settings › Phone.
+- It sets the least number of pieces between two bends: 0, 1 or 3. A bigger bend penalty alone only lowers the number of bends and doesn't widen them.
+- A bend is a change of heading (8 ways), not of trackdir: a diagonal run alternates two half pieces going the same way. Counting trackdir changes made every diagonal step a bend, so Gentle found no path at all.
+
+**One cost text:** a curve's commands run with `_mobile_quiet_costs` set (checked in `CommandHelperBase::InternalPostResult`, mobile only), and one "Cost: £…" for the total floats at the curve's end.
+
+**Screenshots:** `screenshots/round10/P-curve-bridge.png`, `P-curve-levelled.png`, `P-curve-from-station.png`.
+
+**Still not done:**
+- Curves through someone else's track (refused on purpose).
+- Tunnels are found but not seen in a test: the headless map has no hill in reach.
