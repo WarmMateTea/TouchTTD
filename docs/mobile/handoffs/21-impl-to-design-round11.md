@@ -18,6 +18,25 @@ _To fill in from the progress table of the round 10 log at the end of the round.
 
 The ×8 blur (one box pass, sparse sampling) is only about 10 % cheaper than the full blur: the write-back, which blends every pixel with the tint, dominates, and the plain tint has to do it as well. Your rule is built in: the game times the first ten fast blurs and keeps the plain tint while panning when they average more than 0.75 ms a panel (about 1.5 ms a frame). _Phone frame time: to fill in._
 
+## Request from the user: a better way to terraform on a phone
+
+The user: terraforming on mobile is "very awkward". Today Landscaping is the desktop's tools in a toolbar:
+- raise and lower one corner;
+- level an area by dragging;
+- buy land;
+- signs.
+
+On a phone the corner under the finger is hard to hit and to see. Dragging an area to level works, but nothing shows what height it levels to.
+
+**Please design a touch-first way to shape the land.** Things we can build on:
+- **Area tools:** select an area by drag or two taps, with handles, like track. Then show its heights (contour shading or numbers) and offer "Level to…" (lowest / highest / most common / a chosen tile), "Raise by 1", "Lower by 1", "Smooth".
+- **Review before building:** show the cost as in the review flow, and make Undo work.
+- **Big brush:** a "paint" mode where dragging raises or lowers whole tiles under the finger, one step per pass.
+- **Height feedback:** heights visible while the tool is open (a heat map, or contour lines).
+- **Hints from construction:** stations already offer to level their footprint (this round). Should track lines and depots do the same?
+
+Tell us which of these to build and how they should look (Landscaping toolbar, its More, the status line).
+
 ## Questions
 
 2. **Classic hub and dock icons at 2× (round 9 §2.1.6, your §11 item 11):** at the phone's 300 % the game already draws sprites at its most detailed zoom. A dock sprite is about 15 GUI px (45 screen px; `screenshots/round10/P-classic-dock-sprites.png`). 2× of that is 30 GUI px, more than the 24 box. The sizes that fit (about 1.5×) need non-whole scaling, which makes pixel art uneven (nearest) or soft (bilinear). Which do you prefer: (a) a taller dock cell so 2× fits, (b) 1.5× bilinear, or (c) leave them as they are?

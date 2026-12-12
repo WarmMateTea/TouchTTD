@@ -23,6 +23,8 @@
 #include "mobile_gui.h"
 #include "mobile_skin.h"
 #include "textbuf_gui.h"
+#include "terraform_cmd.h"
+#include <map>
 #include "window_gui.h"
 #include "window_func.h"
 #include "viewport_func.h"
@@ -171,6 +173,10 @@ struct BuildResult {
 	std::string error; ///< Its error when it failed.
 	bool paused = false; ///< It can't be built because the game is paused.
 	bool queueable = false; ///< Paused, but it would build: it can wait in the queue (round 9 design, 7).
+	bool level_offer = false; ///< A station that needs flat land: Build can level the ground first (the user's request, 12 Dec).
+	Money level_cost = 0; ///< What levelling costs.
+	TileIndex level_tile = INVALID_TILE; ///< The corner area to level: from here...
+	TileIndex level_start = INVALID_TILE; ///< ...to here, to this corner's height.
 };
 
 /** Constructions confirmed while paused, built in order when the game runs again (round 9 design, 7). */
@@ -390,7 +396,60 @@ bool MobileBuildUnaffordable(Money cost, std::string &error)
 	return true;
 }
 
-static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
+/**
+ * How to level the ground under a station: the area of its tiles' corners, to the height most of those corners
+ * already have (the least earth to move). The level command takes the height from one corner of the area, so the
+ * area's corner nearest that height is used.
+ * @param sel The station footprint.
+ * @param[out] tile One corner of the corner area.
+ * @param[out] start The opposite corner, whose height the area gets.
+ * @return \c false when the ground is level already.
+ */
+static bool PlanStationLevelling(const PendingSelection &sel, TileIndex &tile, TileIndex &start)
+{
+	TileArea ta = sel.Area();
+	uint x0 = TileX(ta.tile), y0 = TileY(ta.tile);
+	uint x1 = std::min<uint>(x0 + ta.w, Map::MaxX()), y1 = std::min<uint>(y0 + ta.h, Map::MaxY());
+	std::map<uint, uint> count;
+	for (uint y = y0; y <= y1; y++) {
+		for (uint x = x0; x <= x1; x++) count[TileHeight(TileXY(x, y))]++;
+	}
+	if (count.size() <= 1) return false;
+	uint target = std::ranges::max_element(count, {}, [](const auto &p) { return p.second; })->first;
+	TileIndex corners[] = {TileXY(x0, y0), TileXY(x1, y0), TileXY(x0, y1), TileXY(x1, y1)};
+	TileIndex opposite[] = {TileXY(x1, y1), TileXY(x0, y1), TileXY(x1, y0), TileXY(x0, y0)};
+	int best = 0;
+	for (int i = 1; i < 4; i++) {
+		if (Delta(TileHeight(corners[i]), target) < Delta(TileHeight(corners[best]), target)) best = i;
+	}
+	start = corners[best];
+	tile = opposite[best];
+	return true;
+}
+
+/**
+ * Level the ground for a station, or estimate it.
+ * @param tile One corner of the corner area.
+ * @param start The opposite corner, whose height the area gets.
+ * @param estimate_only Only estimate.
+ * @param[out] cost What it costs.
+ * @return Whether it works.
+ */
+static bool LevelStationGround(TileIndex tile, TileIndex start, bool estimate_only, Money &cost)
+{
+	CommandResultCapture capture(estimate_only);
+	Command<Commands::LevelLand>::Post(STR_ERROR_CAN_T_LEVEL_LAND_HERE, tile, start, false, LevelMode::Level);
+	cost = capture.cost;
+	return !capture.failed;
+}
+
+/**
+ * Build a selection, or estimate it, once: one command capture.
+ * @param sel The selection.
+ * @param estimate_only Only estimate.
+ * @return The result.
+ */
+static BuildResult TrySelectionOnce(const PendingSelection &sel, bool estimate_only)
 {
 	CommandResultCapture capture(estimate_only);
 	/* Building a depot (or a road stop) also lays track or road to connect it where it can; whether that works doesn't matter. */
@@ -422,6 +481,27 @@ static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 			result.error = GetString(result.queueable ? STR_MOBILE_BUILD_STATUS_PAUSED_QUEUE : STR_MOBILE_BUILD_STATUS_PAUSED);
 		}
 		result.paused = true;
+	}
+	return result;
+}
+
+/**
+ * Build a selection, or estimate it. A station on uneven ground offers to level it first (gui.mobile_level_for_stations);
+ * that estimate is its own capture, so it runs after the station's (captures don't nest).
+ * @param sel The selection.
+ * @param estimate_only Only estimate.
+ * @return The result.
+ */
+static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
+{
+	BuildResult result = TrySelectionOnce(sel, estimate_only);
+	if (estimate_only && result.failed && !result.paused && sel.station && !sel.IsRoadStop() && _settings_client.gui.mobile_level_for_stations &&
+			result.error.find(GetString(STR_ERROR_FLAT_LAND_REQUIRED)) != std::string::npos) {
+		Money cost;
+		if (PlanStationLevelling(sel, result.level_tile, result.level_start) && LevelStationGround(result.level_tile, result.level_start, true, cost)) {
+			result.level_offer = true;
+			result.level_cost = cost;
+		}
 	}
 	return result;
 }
@@ -2045,6 +2125,23 @@ void MobileBuildConfirm()
 	}
 
 	PendingSelection sel = _mb.sel;
+
+	/* Level the ground first, then estimate the station again: in multiplayer the levelling is only sent, so the
+	 * station waits for a second tap on Build once the server has levelled it. */
+	if (_mb.estimate.level_offer) {
+		Money cost;
+		if (!LevelStationGround(_mb.estimate.level_tile, _mb.estimate.level_start, false, cost)) {
+			_mb.estimate = TrySelection(sel, true);
+			_mb.estimate.level_offer = false;
+			SetState(MobileBuildState::Pending);
+			return;
+		}
+		_mb.estimate = TrySelection(sel, true);
+		if (_mb.estimate.failed || IsMobileBuildWaiting()) {
+			SetState(MobileBuildState::Pending);
+			return;
+		}
+	}
 	UndoPlan plan = PlanUndo(sel);
 
 	ReleaseHighlight();
@@ -2253,6 +2350,7 @@ static std::string GetMobileBuildStatusText(TextColour &colour)
 			if (_mb.estimate.queueable && IsSingleTrackPiece(_mb.sel)) {
 				return GetString(STR_MOBILE_BUILD_STATUS_TRACK_PIECE_QUEUE, GetTrackPieceIndex(_mb.sel) + 1, std::size(TRACK_PIECE_CYCLE));
 			}
+			if (_mb.estimate.level_offer) return GetString(STR_MOBILE_BUILD_STATUS_LEVEL_OFFER, _mb.estimate.level_cost);
 			if (_mb.estimate.failed) {
 				colour = TextColour::Red;
 				return GetString(STR_MOBILE_BUILD_STATUS_ERROR, CapitaliseError(_mb.estimate.error));
@@ -2307,6 +2405,7 @@ bool MobileBuildCanConfirm()
 	/* Water no bridge can cross: the line can't be built (round 9 design, 6). */
 	if (_mb.state == MobileBuildState::Pending && std::ranges::any_of(_mb.sel.spans, [](const MobileBridgeSpan &s) { return s.blocked; })) return false;
 	if (MobileBuildCanQueue()) return true;
+	if (_mb.state == MobileBuildState::Pending && _mb.estimate.level_offer && !IsMobileBuildWaiting()) return true;
 	return _mb.state == MobileBuildState::Pending && _mb.estimate.valid && !_mb.estimate.failed && !IsMobileBuildWaiting();
 }
 
@@ -2321,6 +2420,12 @@ void StyleMobileBuildConfirm(NWidgetCore *confirm, MobileBuildKind kind)
 	if (MobileBuildCanQueue()) {
 		confirm->colour = Colours::LightBlue;
 		confirm->SetString(STR_MOBILE_BUILD_CONFIRM_QUEUE);
+		return;
+	}
+	if (_mb.state == MobileBuildState::Pending && _mb.estimate.level_offer) {
+		/* The station needs flat land: Build levels it first; the status line says what it costs. */
+		confirm->colour = Colours::Green;
+		confirm->SetString(STR_MOBILE_BUILD_CONFIRM_LEVEL);
 		return;
 	}
 	confirm->colour = !MobileBuildCanConfirm() ? Colours::Grey : ((kind == MobileBuildKind::Build || kind == MobileBuildKind::Change) ? Colours::Green : Colours::Red);

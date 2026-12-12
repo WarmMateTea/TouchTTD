@@ -403,3 +403,23 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 - **Overlaps:** a queued item whose area overlaps an earlier one gets a second line in the queue sheet, "May fail: overlaps item n", in `text.warning` (`GetMobileQueueOverlap`, `TileArea::Intersects`). Both items still draw on the map.
 - Tested headless: two overlapping lines queued; the sheet shows the warning on item 2 (`screenshots/round10/P-queue-overlap.png`).
 - Item 8 (§7) is now done, except the real sprites at 60 %.
+
+## Part Y: the user's requests of 12 Dec — level the ground for stations; a terraforming request
+
+**Stations on uneven ground:**
+- New setting **"Offer to level the ground for stations"** (`gui.mobile_level_for_stations`, on by default; Settings › Phone and the desktop's interface list).
+- When a rail station's estimate fails with `STR_ERROR_FLAT_LAND_REQUIRED`, `TrySelection` works out a levelling:
+  - `PlanStationLevelling`: the area of the footprint's tile corners, levelled to the height most of those corners already have (least earth to move). `LevelLand` takes the height from one corner of its area, so the area's corner nearest that height is used.
+  - `LevelStationGround`: the `Commands::LevelLand` estimate of it.
+- **The choice:** the status line says "Station: Ground isn't level" / "Build levels it first: £187, then builds the station", and Build reads "Level & build". Cancel or ✕ declines. Tapping it levels the ground, estimates the station again, and builds it.
+- Multiplayer: the levelling is only sent, so the station waits for a second tap on Build once the server has levelled.
+- Undo removes the station, not the levelling.
+- The Build capsule is now sized for its longest possible label ("Level & build", "Demolish", …), since its label changes after layout.
+
+**Finding:** `CommandResultCapture` can't nest (it asserts). The levelling estimate is its own capture, so `TrySelection` is now a wrapper around `TrySelectionOnce` that adds the offer after the station's capture has closed. The first version crashed the game here.
+
+**Testing:** headless (Night): two raised tiles, a 4 × 2 station dragged over them; the offer showed; Level & build levelled it and built the station.
+
+**Screenshot:** `screenshots/round10/P-station-level-and-build.png`.
+
+**Terraforming:** the user finds terraforming on a phone very awkward. The request to design a touch-first way to shape the land is in `handoffs/21-impl-to-design-round11.md`, with ideas: area tools with "Level to…", a brush, height feedback, review and Undo.

@@ -964,6 +964,7 @@ STR_MOBILE_BUILD_NOT_ENOUGH_MONEY                               :Not enough mone
 STR_MOBILE_BUILD_STATUS_BUILT                                   :Built {COMMA} tile{P "" s} · {RAW_STRING}
 STR_MOBILE_BUILD_STATUS_PICK_BRIDGE                             :Pick a bridge for {COMMA} tile{P "" s}
 STR_MOBILE_BUILD_LABEL_TILES                                    :{COMMA} tile{P "" s}
+STR_MOBILE_BUILD_CONFIRM_LEVEL                                  :{WHITE}Level & build
 STR_MOBILE_BUILD_CONFIRM_BUILD                                  :{WHITE}Build
 STR_MOBILE_BUILD_CONFIRM_REMOVE                                 :{WHITE}Remove
 STR_MOBILE_BUILD_CONFIRM_DEMOLISH                               :{WHITE}Demolish
@@ -1055,6 +1056,7 @@ STR_MOBILE_ROAD_ONE_WAY                                         :One-way
 STR_MOBILE_ROAD_X                                               :Road NE-SW
 STR_MOBILE_ROAD_Y                                               :Road NW-SE
 STR_MOBILE_BUILD_HINT_WAYPOINT                                  :Tap or drag along a straight track
+STR_MOBILE_BUILD_STATUS_LEVEL_OFFER                             :Ground isn't level{}Build levels it first: {CURRENCY_LONG}, then builds the station
 STR_MOBILE_BUILD_STATUS_STATION                                 :Station: {NUM} × {NUM} · {RAW_STRING}{}Drag a corner to resize
 STR_MOBILE_BUILD_STATUS_STATION_JOIN                            :Station: {NUM} × {NUM} · {RAW_STRING}{}Joins {STATION} · drag a corner to resize
 STR_MOBILE_BUILD_STATUS_BUILT_STATION                           :Built station · {RAW_STRING}
@@ -2993,6 +2995,8 @@ STR_CONFIG_SETTING_MOBILE_BUILD_PICKER_HELPTEXT                 :When off, the B
 STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS                       :Dragging in build mode moves the map: {STRING2}
 STR_CONFIG_SETTING_MOBILE_BUILD_DRAG_PANS_HELPTEXT              :When on, dragging one finger with a construction tool moves the map. Tap where the construction starts, then tap the other end, or drag a handle to stretch it. When off, dragging lays the track or area at once
 STR_CONFIG_SETTING_MOBILE_TAP_CLOSES_PANELS                     :Tap the map to close panels: {STRING2}
+STR_CONFIG_SETTING_MOBILE_LEVEL_FOR_STATIONS                    :Offer to level the ground for stations: {STRING2}
+STR_CONFIG_SETTING_MOBILE_LEVEL_FOR_STATIONS_HELPTEXT           :When a station can't be built because the ground isn't level, Build offers to level it first: to the height most of the station's ground already has. You see the cost and choose
 STR_CONFIG_SETTING_MOBILE_OFFER_BRIDGES                         :Offer bridges when laying track: {STRING2}
 STR_CONFIG_SETTING_MOBILE_OFFER_BRIDGES_HELPTEXT                :When on, a straight line of track laid across water gets a bridge over it: the cheapest one that isn't slower than the track. When off, bridges are only built with the Bridge tool
 STR_CONFIG_SETTING_MOBILE_TREE_BUTTON                           :Tree button: {STRING2}

@@ -1927,7 +1927,16 @@ void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size)
 	if (nwc == nullptr) return;
 	if (IsMobileCapsuleWidget(w, widget)) {
 		bool build = nwc->colour == Colours::Green;
-		size.width = build ? std::max<uint>(size.width, ScaleGUITrad(88)) : ScaleGUITrad(40);
+		if (build) {
+			/* Its label changes with what it does: room for the longest, with the ✓ and the insets. */
+			uint widest = 0;
+			for (StringID label : {STR_MOBILE_BUILD_CONFIRM_BUILD, STR_MOBILE_BUILD_CONFIRM_REMOVE, STR_MOBILE_BUILD_CONFIRM_DEMOLISH, STR_MOBILE_BUILD_CONFIRM_CONVERT, STR_MOBILE_BUILD_CONFIRM_CHANGE, STR_MOBILE_BUILD_CONFIRM_QUEUE, STR_MOBILE_BUILD_CONFIRM_LEVEL}) {
+				widest = std::max(widest, GetStringBoundingBox(label, MobileBoldFont()).width);
+			}
+			size.width = std::max<uint>({size.width, static_cast<uint>(ScaleGUITrad(88)), widest + ScaleGUITrad(16 + 6 + 2 * 14)});
+		} else {
+			size.width = ScaleGUITrad(40);
+		}
 		size.height = ScaleGUITrad(40);
 		return;
 	}

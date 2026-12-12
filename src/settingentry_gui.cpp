@@ -660,6 +660,7 @@ SettingsContainer &GetSettingsTree()
 			interface->Add(new SettingEntry("gui.mobile_build_drag_pans"));
 			interface->Add(new SettingEntry("gui.mobile_tap_closes_panels"));
 			interface->Add(new SettingEntry("gui.mobile_offer_bridges"));
+			interface->Add(new SettingEntry("gui.mobile_level_for_stations"));
 			interface->Add(new SettingEntry("gui.mobile_tree_button"));
 			interface->Add(new SettingEntry("gui.mobile_tree_hide_style"));
 			interface->Add(new SettingEntry("gui.mobile_all_signals"));
