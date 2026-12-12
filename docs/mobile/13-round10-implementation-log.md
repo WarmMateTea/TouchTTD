@@ -21,7 +21,7 @@ The design handoff is `handoffs/20-design-to-impl-round10.md`; its concept image
 | 8 | Queue preview (§7) | Parts Q, R: only the changed tiles, pieces, first-tile badge, tap opens its row; long press and overlaps left |
 | 9 | Bold as a second weight; piece icons in the long-press menu (§9.2, §9.3) | Built (parts S, T) |
 | 10 | Frosted ×8 while panning; drag/tap and tab rules (§9.1, §9.5, §9.6) | Built (part U); phone checks and the frame time left |
-| 11 | Round 9 leftovers | Not started |
+| 11 | Round 9 leftovers | Part V: valleys, red spans, span outlines, one Undo for the queue; road lines and Classic 2× left (asked) |
 
 ## Part A: one window, one surface (§1)
 
@@ -357,3 +357,35 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 - A drag starting in the 12 px band above a hub sheet's top edge grabs the sheet (`StartDrag`).
 
 **Not testable headless** (xdotool sends mouse events, not touches): the drag/tap rules, the tab drag and the grab band. Check them on the phone.
+
+## Part V: round 9 leftovers (item 11)
+
+**Bridges while laying track** (`AddOfferedBridges`, mobile_build.cpp):
+- **Valleys:** lower ground between two tiles of the same height becomes a `MobileCrossing::Valley` span. The track follows the ground by default; the chip says "Follows the ground" / "Tap to bridge instead", and the list's last row is "Follow the ground, no bridge".
+- **Red spans:**
+  - Water that no available bridge can cross is a blocked span (`blocked`, `longest` from `GetLongestAvailableBridge`).
+  - Its chip has a red border and says "Too long for any bridge" / "Longest: n tiles"; its list doesn't open.
+  - `MobileBuildCanConfirm` refuses the line, so Build is disabled.
+- **Span outlines:**
+  - Every span is outlined on the map, its whole stretch from head to head: a bridge in light blue, an offered crossing dashed in orange, a blocked span in red.
+  - `GetMobileBridgeSpanTile` and the viewport's `span_outlines` pass draw each tile's edges with `GfxDrawLine`, after the tiles, like the handle knobs.
+  - The palette colours stand in for select, amber and stop.
+- **Not done:** road lines (spans for the road toolbar); a "blocked" for "something in the way" (only too-long water is detected).
+
+**One Undo for the whole queue (round 9 design, 7):**
+- `RunMobileBuildQueue` now records what Undo would remove for every queued construction that was built.
+- When all of them can be undone and the player isn't reviewing something else, the toolbar shows Undo for all of it, with the summed refund.
+- `MobileBuildUndo` removes the last one, then the others, latest first.
+- **Refactor:**
+  - `PlanUndo` / `MakeUndo` / `PerformUndo` replace the inline code in `MobileBuildConfirm`, `MobileBuildUndo` and `EstimateUndo`.
+  - `GetSelectionKind(sel)` takes any selection, not only the pending one; `GetMobileBuildKind()` wraps it.
+- Tested: two queued lines, resumed: "2 built · £945", Undo +£530.
+
+**Classic hub sprites at 2×:** not done. At 300 % the sprites are already at their most detailed zoom and 2× doesn't fit the 24 box. Asked the designer (handoff draft, question 2).
+
+**Findings:**
+- **Missing glyphs swap the skin's font.** "⚠" in a new string made the game's missing-glyph check pick a fallback font for the normal size (FreeSans, height 25 against Manrope's 41 for the large size). From then on the bold first status line overlapped the second, since the two sizes no longer had the same height. The string now has no "⚠". **Tip:** a new string in a TrueType skin must only use glyphs Manrope has; check with a font-height print, as in this part.
+- With "Build button always opens the category picker" off, Build reopens the last toolbar. To get to another one, use the type chip's "Something else…" or the category button.
+- `setting max_bridge_length` is `construction.max_bridge_length` in the console.
+
+**Screenshots:** `screenshots/round10/P-bridge-span-outline.png`, `P-bridge-span-blocked.png`, `P-queue-one-undo.png`.
