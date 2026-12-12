@@ -1111,6 +1111,10 @@ STR_MOBILE_QUEUE_TITLE                                          :Queued while pa
 STR_MOBILE_QUEUE_NOTE                                           :Built in this order when the game resumes. Total {CURRENCY_LONG} (you have {CURRENCY_LONG}). Money is not set aside: if something costs more by then, it may fail.
 STR_MOBILE_QUEUE_CLEAR                                          :{RED}Clear all...
 STR_MOBILE_QUEUE_RESUME                                         :{WHITE}Resume and build
+STR_MOBILE_QUEUE_REMOVE_CAPTION                                 :Queued item {NUM}
+STR_MOBILE_QUEUE_REMOVE_QUERY                                   :Remove from the queue? {RAW_STRING}
+STR_MOBILE_QUEUE_REMOVE                                         :Remove
+STR_MOBILE_QUEUE_OVERLAP                                        :May fail: overlaps item {NUM}
 STR_MOBILE_QUEUE_CLEAR_CAPTION                                  :{WHITE}Clear the queue
 STR_MOBILE_QUEUE_CLEAR_QUERY                                    :{YELLOW}Drop the {NUM} queued construction{P "" s}? Nothing has been spent on them.
 STR_MOBILE_QUEUE_CLEAR_VERB                                     :Clear all

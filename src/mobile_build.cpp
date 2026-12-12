@@ -22,6 +22,7 @@
 #include "company_base.h"
 #include "mobile_gui.h"
 #include "mobile_skin.h"
+#include "textbuf_gui.h"
 #include "window_gui.h"
 #include "window_func.h"
 #include "viewport_func.h"
@@ -2784,6 +2785,42 @@ int GetMobileBridgeSpanTile(TileIndex tile)
 	for (const MobileBridgeSpan &s : _mb.sel.spans) {
 		if (!TileArea(s.from, s.to).Contains(tile)) continue;
 		return s.blocked ? 3 : (s.used ? 1 : 2);
+	}
+	return 0;
+}
+
+/**
+ * A long press on a queued construction, with no tool active: ask "Remove from queue?" (round 10 design, 7).
+ * @param tile The tile under the finger.
+ * @return \c true when the question was asked.
+ */
+bool MobileBuildAskRemoveQueued(TileIndex tile)
+{
+	if ((_thd.place_mode & HT_DRAG_MASK) != HT_NONE || _mobile_build_queue.empty()) return false;
+	bool badge;
+	HighLightStyle dir;
+	uint side;
+	int number = GetMobileQueueTile(tile, badge, dir, side);
+	if (number == 0) return false;
+	static size_t asked;
+	asked = static_cast<size_t>(number - 1);
+	ShowQuery(GetEncodedString(STR_MOBILE_QUEUE_REMOVE_CAPTION, number), GetEncodedString(STR_MOBILE_QUEUE_REMOVE_QUERY, _mobile_build_queue[asked].text), nullptr, [](Window *, bool yes) {
+		if (yes) RemoveMobileBuildQueueItem(asked);
+	}, false, STR_MOBILE_QUEUE_REMOVE);
+	return true;
+}
+
+/**
+ * Does a queued construction overlap an earlier one? It may then fail when the queue runs (round 10 design, 7).
+ * @param index The construction.
+ * @return The earlier one's number (1 for the first), or 0 for none.
+ */
+int GetMobileQueueOverlap(size_t index)
+{
+	if (index >= _mobile_build_queue.size()) return 0;
+	TileArea a = _mobile_build_queue[index].sel.Area();
+	for (size_t i = 0; i < index; i++) {
+		if (a.Intersects(_mobile_build_queue[i].sel.Area())) return static_cast<int>(i + 1);
 	}
 	return 0;
 }
