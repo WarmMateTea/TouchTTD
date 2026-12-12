@@ -389,3 +389,10 @@ The mobile layout of `BuildRailStationWindow` (rail_gui.cpp, `_nested_mobile_sta
 - `setting max_bridge_length` is `construction.max_bridge_length` in the console.
 
 **Screenshots:** `screenshots/round10/P-bridge-span-outline.png`, `P-bridge-span-blocked.png`, `P-queue-one-undo.png`.
+
+## Part W: the water toolbar fits a phone held upright
+
+- Seen while testing part V: in portrait, the Water toolbar was wider than the screen, so Build and Demolish were cut off at the right. Its seven tools plus the category button sat in an `EqualSize` row, which made every cell as wide as the widest label ("Aqueduct").
+- `MOBILE_TOOLBAR_PORTRAIT_BEGIN` (mobile_toolbar.h): the tool row no longer has equal sizes. Each tool is as wide as its label, and the spare width is shared out (the tools fill).
+- The category button, an icon only, has a 40-wide minimum (tools stay 52).
+- Fits in Night, Flat and Classic (`screenshots/round10/P-water-toolbar-fits.png`). Airports and Landscaping use the same macro with fewer tools.
