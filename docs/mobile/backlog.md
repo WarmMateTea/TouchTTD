@@ -159,3 +159,12 @@ The design wants the pending station's outline drawn in the colour of the statio
   - (b) draw the outline as lines in screen space (as the handles are) in the joined station's company colour;
   - (c) ask the designer for one "joins" colour.
 - Asked in `handoffs/21-impl-to-design-round11.md`.
+
+## Small round 10 leftovers (12 Dec)
+
+- **Toolbar padding and gap 6** (round 10 design, 4): still 4. With 6, the portrait Water toolbar (seven tools) no longer fits a 1222 px wide phone at 300 % (round 10 log, part W). Needs either fewer tools in that row (a More for water) or smaller cells.
+- **Flat's tools without fill**: only Glass and Night have ghost tools (`IsMobileGhostWidget` checks `MobileSkinFloatingShell()`).
+- **Finances' Borrow ▾ / Repay ▾** use the pixel-font triangle in the TrueType skins; use the mono "dropdown" icon as elsewhere.
+- **Bridge chip for a blocked span** still shows its ▾, though its list doesn't open.
+- **Road lines** don't offer bridges (spans exist only for rail, `AddOfferedBridges`).
+- **Queued ghosts as real sprites at 60 %** (round 10 design, 7): today the autorail highlight shows the pieces.
