@@ -67,6 +67,7 @@ StringID GetMobileToolLabel(const Window *w, WidgetID widget);
 void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size);
 bool IsMobileGhostWidget(const Window *w, WidgetID widget);
 bool IsMobileSegmentWidget(const Window *w, WidgetID widget);
+bool MobileWidgetDrawsOwnDisabled(const Window *w, WidgetID widget);
 void UpdateMobileBridgeChips();
 bool GetMobileSheetRect(Rect &r);
 bool IsMobileCapsuleWidget(const Window *w, WidgetID widget);

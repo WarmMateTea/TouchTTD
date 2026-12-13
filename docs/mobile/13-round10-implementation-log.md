@@ -487,3 +487,36 @@ What part Z left out, and the two improvements offered:
 **Still not done:**
 - Curves through someone else's track (refused on purpose).
 - Tunnels are found but not seen in a test: the headless map has no hill in reach.
+
+## Part AB: the pending leftovers (13 Dec)
+
+Everything in the backlog that doesn't wait on the phone or the designer:
+
+- **Toolbar padding and gaps 6** (§4): rail, road and `mobile_toolbar.h` (landscape and portrait). With part W's label-wide tools, the portrait Water toolbar still fits in Flat, Night and Classic.
+- **Flat's tools without fill:** `IsMobileGhostWidget` now covers the labelled tools in every TrueType skin (Flat too), not only Glass and Night. The hub tabs' ghosting stays Glass and Night.
+- **Finances' Borrow ▾ / Repay ▾:** in skins with mono icons the label is plain ("Borrow") and `DrawWidget` adds the mono ▾ after it.
+- **Blocked bridge chip:** a warning icon instead of ▾ (its list doesn't open).
+- **Station steppers:** `MobileWidgetDrawsOwnDisabled` (capsules and the four steppers) skips the generic disabled plate, so a disabled − is just dimmed.
+- **▴ on an open dropdown** (§6): `DrawButtonDropdown` draws `SPR_ARROW_UP` while its list is open in the mobile layout; the mono icon set maps it to `expand`. The type chips draw their own ▾ and aren't covered.
+- **Short titles for long lists:** `MobileIndustryDirectoryWindow::GetMobileDropDownTitle` gives "Produces" and "Accepts" instead of the tooltip sentence.
+- **Tabs in landscape:**
+  - When equal widths don't fit, each tab is as wide as its label and stays in the segmented track.
+  - Only when even that doesn't fit do they take the whole width without a track.
+  - The five World tabs now fit the landscape slot in the track. A scrolling strip isn't needed for any hub today, so it stays in the backlog for when one would overflow.
+- **Bridges on road lines:**
+  - `AddOfferedBridges` takes road lines too (x, y and auto road, not one-way), for water only: a road meets roads and track at junctions and level crossings.
+  - `PickOfferedRoadBridge` picks the cheapest bridge not slower than the road type, else the fastest.
+  - `PostMobileRoadLine` (road_gui.cpp) builds the bridges first, then the road parts.
+  - The estimate of a span and the line's replay pick the road or rail version. The last pick per rail type is kept for rail only.
+- **Tested headless:**
+  - toolbars in Flat, Night and Classic;
+  - Finances;
+  - the station steppers;
+  - landscape World tabs;
+  - Produces opening with ▴ and the title "Produces";
+  - a road over a canal: "Road: 2 tiles + 1 bridge (3 tiles) · £963", built, Undo offered.
+- **Screenshots:** `screenshots/round10/P-road-bridge.png`, `L-dropdown-short-title.png`, `P-toolbars-6px-flat-night.png`.
+
+**Still waiting:**
+- on the designer: the joined-station outline colour, Classic's 2× hub sprites, and the queued ghosts as real sprites at 60 % (asked together with the outline question);
+- on the phone: the touch checks, Frosted's frame time, the screenshots, and the release.

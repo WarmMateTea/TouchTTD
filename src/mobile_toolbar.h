@@ -107,9 +107,9 @@ Window *GetMobileToolbar();
 /** Start of a landscape mobile toolbar, up to its tools (the category button first). */
 #define MOBILE_TOOLBAR_LANDSCAPE_BEGIN(category_sprite) \
 	NWidget(WWT_PANEL, Colours::Grey), \
-		NWidget(NWID_HORIZONTAL), SetPadding(3, 4, 3, 4), SetPIP(0, 4, 0), \
+		NWidget(NWID_HORIZONTAL), SetPadding(6), SetPIP(0, 6, 0), \
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_MTB_SEL_TOOLS), \
-				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0), \
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0), \
 					MOBILE_TOOLBAR_TOOL(WID_MTB_CATEGORY, category_sprite, STR_MOBILE_TOOLBAR_CATEGORY_TOOLTIP), \
 					NWidget(NWID_SPACER), SetMinimalSize(0, 0)
 
@@ -125,8 +125,8 @@ Window *GetMobileToolbar();
 /** Start of a portrait mobile toolbar: row A (Exit, status, Cancel, Build), then row B up to its tools. */
 #define MOBILE_TOOLBAR_PORTRAIT_BEGIN(category_sprite) \
 	NWidget(WWT_PANEL, Colours::Grey), \
-		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0), \
-			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0), \
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 6, 0), \
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0), \
 				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTB_EXIT), SetMinimalSize(56, 40), SetStringTip(STR_MOBILE_BUILD_EXIT, STR_MOBILE_BUILD_EXIT_TOOLTIP), \
 				MOBILE_TOOLBAR_CONFIRM_PARTS, \
 			EndContainer(), \

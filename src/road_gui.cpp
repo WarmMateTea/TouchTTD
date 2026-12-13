@@ -38,6 +38,7 @@
 #include "core/geometry_func.hpp"
 #include "station_cmd.h"
 #include "tunnelbridge_cmd.h"
+#include "landscape_cmd.h"
 #include "waypoint_cmd.h"
 #include "road_cmd.h"
 #include "newgrf_badge_gui.h"
@@ -1438,9 +1439,9 @@ struct BuildRoadToolbarWindow : Window {
 /** Road (and tram) toolbar of the mobile layout in landscape: one bar along the bottom of the map (round 5 design, 6.1). */
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_landscape_widgets = {
 	NWidget(WWT_PANEL, Colours::Grey),
-		NWidget(NWID_HORIZONTAL), SetPadding(3, 4, 3, 4), SetPIP(0, 4, 0),
+		NWidget(NWID_HORIZONTAL), SetPadding(6), SetPIP(0, 6, 0),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_ROT_SEL_TOOLS),
-				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
 					/* Round 8 design, 1.2: the type chip, then Road · Bus stop · Lorry stop · Depot · Bridge · Tunnel · Demolish · More. */
 					NWidget(WWT_PANEL, Colours::Brown, WID_ROT_CATEGORY), SetMinimalSize(100, 56), SetFill(0, 1), SetToolTip(STR_MOBILE_ROAD_CATEGORY_TOOLTIP), EndContainer(),
 					NWidget(NWID_SPACER), SetMinimalSize(0, 0),
@@ -1477,8 +1478,8 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_landscap
 /** Road (and tram) toolbar of the mobile layout in portrait: two rows replacing the dock; row B holds 8 buttons. */
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_portrait_widgets = {
 	NWidget(WWT_PANEL, Colours::Grey),
-		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0),
-			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 6, 0),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
 				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_ROT_EXIT), SetMinimalSize(56, 40), SetStringTip(STR_MOBILE_BUILD_EXIT, STR_MOBILE_BUILD_EXIT_TOOLTIP),
 				MOBILE_ROAD_CONFIRM_PARTS,
 				/* Inside this row rather than below it: in a vertical container, a child that can't resize
@@ -1493,7 +1494,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_road_portrait
 				EndContainer(),
 			EndContainer(),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_ROT_SEL_TOOLS),
-				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
 				/* The road or tram type chip, then the tools in equal widths (round 8 design, 1.2). */
 				NWidget(WWT_PANEL, Colours::Brown, WID_ROT_CATEGORY), SetMinimalSize(92, 56), SetFill(0, 1), SetToolTip(STR_MOBILE_ROAD_CATEGORY_TOOLTIP), EndContainer(),
 				NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
@@ -1531,6 +1532,35 @@ static WindowDesc _mobile_road_portrait_desc(
 	_nested_mobile_road_portrait_widgets,
 	&BuildRoadToolbarWindow::road_hotkeys
 );
+
+/**
+ * Post a road line in parts: plain road, and bridges over water (the mobile layout's offered bridges). The bridges go
+ * first, so the road parts next to them have something to connect to.
+ * @param parts The parts, along the line.
+ * @param remove Remove the road (and the bridges) instead.
+ */
+void PostMobileRoadLine(std::span<const MobileLinePart> parts, bool remove)
+{
+	if (parts.empty()) return;
+	Axis axis = TileY(parts.front().from) == TileY(parts.back().to) ? Axis::X : Axis::Y;
+	bool start_half = axis == Axis::Y ? _place_road_start_half_y : _place_road_start_half_x;
+	for (const MobileLinePart &part : parts) {
+		if (!part.bridge) continue;
+		if (remove) {
+			Command<Commands::LandscapeClear>::Post(STR_ERROR_CAN_T_CLEAR_THIS_AREA, part.from);
+		} else {
+			Command<Commands::BuildBridge>::Post(STR_ERROR_CAN_T_BUILD_BRIDGE_HERE, CcBuildBridge, part.to, part.from, TransportType::Road, part.bridge_type, INVALID_RAILTYPE, _cur_roadtype);
+		}
+	}
+	for (const MobileLinePart &part : parts) {
+		if (part.bridge) continue;
+		if (remove) {
+			Command<Commands::RemoveRoadLong>::Post(GetRoadTypeInfo(_cur_roadtype)->strings.err_remove_road, CcPlaySound_CONSTRUCTION_OTHER, part.to, part.from, _cur_roadtype, axis, start_half, _place_road_end_half);
+		} else {
+			Command<Commands::BuildRoadLong>::Post(GetRoadTypeInfo(_cur_roadtype)->strings.err_build_road, CcPlaySound_CONSTRUCTION_OTHER, part.to, part.from, _cur_roadtype, axis, _one_way_button_clicked ? DisallowedRoadDirection::Northbound : DisallowedRoadDirections{}, start_half, _place_road_end_half, false);
+		}
+	}
+}
 
 /** Flyout of the mobile road toolbar with the tools that don't fit in the toolbar (as the rail toolbar's). */
 struct MobileRoadMoreWindow : Window {

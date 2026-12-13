@@ -359,6 +359,16 @@ struct MobileIndustryDirectoryWindow : Window {
 		}
 	}
 
+	std::string GetMobileDropDownTitle(WidgetID widget) const override
+	{
+		/* Short names for the long lists' sheets (round 10 design, 6); the tooltip is a sentence. */
+		switch (widget) {
+			case WID_MIND_PRODUCES: return GetString(STR_MOBILE_INDUSTRY_FILTER_PRODUCES);
+			case WID_MIND_ACCEPTS: return GetString(STR_MOBILE_INDUSTRY_FILTER_ACCEPTS);
+			default: return {};
+		}
+	}
+
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		if (widget != WID_MIND_LIST) return;

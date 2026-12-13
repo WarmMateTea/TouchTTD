@@ -224,8 +224,12 @@ struct MobileFinancesWindow : Window {
 		switch (widget) {
 			case WID_MFIN_YEAR: return GetString(STR_MOBILE_FINANCES_SO_FAR, TimerGameEconomy::year);
 			case WID_MFIN_COMPARE: return GetString(STR_JUST_INT, TimerGameEconomy::year - this->compare);
-			default: return this->Window::GetWidgetString(widget, stringid);
+			/* Skins with mono icons: the ▾ is an icon (DrawWidget()), not the pixel font's arrow. */
+			case WID_MFIN_BORROW: if (IsMobileSkinned() && GetMobileSkin().mono_icons) return GetString(STR_MOBILE_FINANCES_BORROW_PLAIN); break;
+			case WID_MFIN_REPAY: if (IsMobileSkinned() && GetMobileSkin().mono_icons) return GetString(STR_MOBILE_FINANCES_REPAY_PLAIN); break;
+			default: break;
 		}
+		return this->Window::GetWidgetString(widget, stringid);
 	}
 
 	/**
@@ -324,6 +328,19 @@ struct MobileFinancesWindow : Window {
 					}
 					y += h;
 				}
+				break;
+			}
+
+			case WID_MFIN_BORROW:
+			case WID_MFIN_REPAY: {
+				if (!IsMobileSkinned() || !GetMobileSkin().mono_icons) break;
+				/* ▾ after the centred label. */
+				std::string label = this->GetWidgetString(widget, STR_NULL);
+				int text_width = GetStringBoundingBox(label).width;
+				int icon = ScaleGUITrad(12);
+				int x = CentreBounds(r.left, r.right + 1, 0) + text_width / 2 + ScaleGUITrad(4);
+				if (rtl) x = CentreBounds(r.left, r.right + 1, 0) - text_width / 2 - ScaleGUITrad(4) - icon;
+				DrawMobileIconCentred("dropdown", Rect{x, r.top, x + icon - 1, r.bottom}, icon, MobileSkinTextPixelColour(MobileSkinText::Button));
 				break;
 			}
 

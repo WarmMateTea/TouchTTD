@@ -945,14 +945,25 @@ struct MobileHubTabsWindow : Window {
 			size.height = ScaleGUITrad(32);
 			const HubInfo &info = _hubs[to_underlying(this->hub)];
 			uint widest = 0;
+			uint total = 0;
 			for (size_t i = 0; i < info.tabs.size(); ++i) {
 				WidgetID tab = WID_MHUB_TAB_FIRST + static_cast<WidgetID>(i);
-				widest = std::max(widest, GetStringBoundingBox(this->GetWidgetString(tab, this->GetWidget<NWidgetCore>(tab)->GetString())).width + padding.width);
+				uint w = GetStringBoundingBox(this->GetWidgetString(tab, this->GetWidget<NWidgetCore>(tab)->GetString())).width + padding.width;
+				widest = std::max(widest, w);
+				total += std::max<uint>(w, ScaleGUITrad(40));
 			}
 			widest = std::max<uint>(widest, ScaleGUITrad(56));
 			int room = GetSheetSlot().Width() - ScaleGUITrad(2 * 12 + 2 * 3);
-			bool fits = static_cast<int>(widest * info.tabs.size()) <= room;
-			if (fits) size.width = widest;
+			/* Equal widths when they fit; else each tab as wide as its label, still in the track (the landscape slot);
+			 * only when even that doesn't fit, the whole width without a track. */
+			bool equal = static_cast<int>(widest * info.tabs.size()) <= room;
+			bool fits = equal || static_cast<int>(total) <= room;
+			if (equal) {
+				size.width = widest;
+			} else if (fits) {
+				uint own = GetStringBoundingBox(this->GetWidgetString(widget, this->GetWidget<NWidgetCore>(widget)->GetString())).width + padding.width;
+				size.width = std::max<uint>(own, ScaleGUITrad(40));
+			}
 			/* The segmented control, 12 from the sides, its track padded 3; when the tabs don't fit (the landscape
 			 * slot) they take the whole width instead. Set here, as the containers are sized after their tabs. */
 			if (widget == WID_MHUB_TAB_FIRST) {
@@ -1984,9 +1995,24 @@ bool IsMobileCapsuleWidget(const Window *w, WidgetID widget)
 bool IsMobileGhostWidget(const Window *w, WidgetID widget)
 {
 	if (IsMobileSegmentWidget(w, widget)) return true;
-	if (w == nullptr || !MobileSkinFloatingShell()) return false;
-	if (w->window_class == WindowClass::MobileHubTabs) return widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST;
-	return GetMobileToolLabel(w, widget) != STR_NULL;
+	if (w == nullptr) return false;
+	if (w->window_class == WindowClass::MobileHubTabs) return MobileSkinFloatingShell() && widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST;
+	/* The construction tools: without fill in every TrueType skin, Flat too (round 10 design, 4). */
+	return MobileSkinOneSurface() && GetMobileToolLabel(w, widget) != STR_NULL;
+}
+
+/**
+ * Does a widget show its disabled state itself, so the generic disabled plate isn't drawn over it? Capsules (Build, ✕)
+ * and the station picker's steppers (round 10 design, 4 and 5).
+ * @param w The window.
+ * @param widget The widget.
+ * @return \c true for such a widget.
+ */
+bool MobileWidgetDrawsOwnDisabled(const Window *w, WidgetID widget)
+{
+	if (IsMobileCapsuleWidget(w, widget)) return true;
+	if (w == nullptr || w->window_class != WindowClass::BuildStation) return false;
+	return widget == WID_BRAS_TRACKS_MINUS || widget == WID_BRAS_TRACKS_PLUS || widget == WID_BRAS_LENGTH_MINUS || widget == WID_BRAS_LENGTH_PLUS;
 }
 
 /**
@@ -2880,7 +2906,12 @@ struct MobileBridgeChipWindow : Window {
 		int small = GetCharacterHeight(FontSize::Small);
 		int top = CentreBounds(r.top, r.bottom + 1, line + small);
 		Rect icon = tr.WithWidth(ScaleGUITrad(16), _current_text_dir != TD_RTL);
-		DrawMobileIconCentred("dropdown", icon.WithY(top, top + line - 1), ScaleGUITrad(12), PixelColour{MobileClassicColourIndex(0x1B2230)});
+		/* No list to open where no bridge fits: a warning sign instead of ▾. */
+		if (this->blocked) {
+			DrawMobileIconCentred("warning", icon.WithY(top, top + line - 1), ScaleGUITrad(14), PixelColour{MobileClassicColourIndex(0xC93C3C)});
+		} else {
+			DrawMobileIconCentred("dropdown", icon.WithY(top, top + line - 1), ScaleGUITrad(12), PixelColour{MobileClassicColourIndex(0x1B2230)});
+		}
 		tr = tr.Indent(ScaleGUITrad(18), _current_text_dir != TD_RTL);
 		DrawString(tr.left, tr.right, top, this->title, ExtendedTextColour{PixelColour{MobileClassicColourIndex(0x1B2230)}});
 		DrawString(tr.left, tr.right, top + line, this->detail, ExtendedTextColour{PixelColour{MobileClassicColourIndex(0x4A5566)}}, AlignmentH::Start, false, FontSize::Small);

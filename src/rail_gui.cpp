@@ -1392,9 +1392,9 @@ static WindowDesc _build_rail_desc(
 /** Rail toolbar of the mobile layout in landscape: one bar along the bottom of the map. */
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_landscape_widgets = {
 	NWidget(WWT_PANEL, Colours::Grey),
-		NWidget(NWID_HORIZONTAL), SetPadding(3, 4, 3, 4), SetPIP(0, 4, 0),
+		NWidget(NWID_HORIZONTAL), SetPadding(6), SetPIP(0, 6, 0),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_RAT_SEL_TOOLS),
-				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
 					/* Round 8 design, 1.2: the rail type chip, then Track · Station · Signals · Depot · Bridge · Tunnel · Demolish · More. */
 					NWidget(WWT_PANEL, Colours::Brown, WID_RAT_CATEGORY), SetMinimalSize(100, 56), SetFill(0, 1), SetToolTip(STR_MOBILE_RAIL_CATEGORY_TOOLTIP), EndContainer(),
 					NWidget(NWID_SPACER), SetMinimalSize(0, 0),
@@ -1442,8 +1442,8 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_landscap
 /** Rail toolbar of the mobile layout in portrait: two rows replacing the dock. */
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_portrait_widgets = {
 	NWidget(WWT_PANEL, Colours::Grey),
-		NWidget(NWID_VERTICAL), SetPadding(4), SetPIP(0, 4, 0),
-			NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 6, 0),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
 				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_RAT_EXIT), SetMinimalSize(56, 40), SetStringTip(STR_MOBILE_BUILD_EXIT, STR_MOBILE_BUILD_EXIT_TOOLTIP),
 				NWidget(WWT_INSET, Colours::Grey, WID_RAT_STATUS), SetMinimalSize(120, 40), SetFill(1, 0), SetResize(1, 0), EndContainer(),
 				NWidget(NWID_SELECTION, Colours::Invalid, WID_RAT_SEL_ROTATE),
@@ -1469,7 +1469,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_rail_portrait
 				EndContainer(),
 			EndContainer(),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_RAT_SEL_TOOLS),
-				NWidget(NWID_HORIZONTAL), SetPIP(0, 4, 0),
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
 				/* The rail type chip, then the tools in equal widths (round 8 design, 1.2). */
 				NWidget(WWT_PANEL, Colours::Brown, WID_RAT_CATEGORY), SetMinimalSize(92, 56), SetFill(0, 1), SetToolTip(STR_MOBILE_RAIL_CATEGORY_TOOLTIP), EndContainer(),
 				NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),

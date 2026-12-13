@@ -1353,6 +1353,10 @@ STR_MOBILE_FINANCES_LOAN                                        :Loan {CURRENCY_
 STR_MOBILE_FINANCES_BALANCE                                     :Bank balance {CURRENCY_LONG}
 STR_MOBILE_FINANCES_BORROW                                      :Borrow {DOWN_ARROW}
 STR_MOBILE_FINANCES_REPAY                                       :Repay {DOWN_ARROW}
+STR_MOBILE_INDUSTRY_FILTER_PRODUCES                             :Produces
+STR_MOBILE_INDUSTRY_FILTER_ACCEPTS                              :Accepts
+STR_MOBILE_FINANCES_BORROW_PLAIN                                :Borrow
+STR_MOBILE_FINANCES_REPAY_PLAIN                                 :Repay
 STR_MOBILE_FINANCES_BORROW_MAX                                  :Maximum ({CURRENCY_LONG})
 STR_MOBILE_FINANCES_REPAY_ALL                                   :Everything ({CURRENCY_LONG})
 STR_MOBILE_FINANCES_MAXIMUM_REACHED                             :Maximum reached

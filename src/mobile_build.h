@@ -110,6 +110,7 @@ struct MobileBridgeSpan {
 };
 
 void PostMobileRailLine(std::span<const MobileLinePart> parts, uint8_t track, bool remove);
+void PostMobileRoadLine(std::span<const MobileLinePart> parts, bool remove);
 size_t GetMobileBridgeSpanCount();
 int GetMobileBridgeSpanTile(TileIndex tile);
 const MobileBridgeSpan *GetMobileBridgeSpan(size_t index);

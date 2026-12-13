@@ -1428,6 +1428,7 @@ std::string_view MobileMonoIcon(SpriteID sprite)
 		case SPR_IMG_GOAL: return "goal";
 		/* The pixel arrows of dropdowns and back/forward buttons (round 9 design, 2.4.5). */
 		case SPR_ARROW_DOWN: return "dropdown";
+		case SPR_ARROW_UP: return "expand";
 		case SPR_ARROW_LEFT: return "back";
 		case SPR_ARROW_RIGHT: return "next";
 		default: return {};

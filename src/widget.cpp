@@ -384,7 +384,7 @@ static inline void DrawImageButtons(const Rect &r, WidgetType type, Colours colo
 	if (std::string_view mono = MobileMonoIcon(img); !mono.empty()) {
 		int offset = clicked ? ScaleGUITrad(1) : 0;
 		/* Arrows are smaller than tool icons; a dropdown's button is narrow. */
-		bool arrow = img == SPR_ARROW_DOWN || img == SPR_ARROW_LEFT || img == SPR_ARROW_RIGHT;
+		bool arrow = img == SPR_ARROW_DOWN || img == SPR_ARROW_UP || img == SPR_ARROW_LEFT || img == SPR_ARROW_RIGHT;
 		if (MobileSkinDrawMonoIcon(mono, r.Translate(offset, offset), arrow ? 12 : 18, clicked, false)) return;
 	}
 	DrawSpriteIgnorePadding(img, PAL_NONE, r, align);
@@ -807,7 +807,8 @@ static inline void DrawButtonDropdown(const Rect &r, Colours colour, bool clicke
 	}
 
 	Rect button = r.WithWidth(NWidgetLeaf::dropdown_dimension.width, !rtl);
-	DrawImageButtons(button, WWT_DROPDOWN, colour, clicked_dropdown, SPR_ARROW_DOWN, {AlignmentH::Centre, AlignmentV::Middle});
+	/* Mobile layout: ▴ while its list is open (round 10 design, 6). */
+	DrawImageButtons(button, WWT_DROPDOWN, colour, clicked_dropdown, clicked_dropdown && IsMobileMenus() ? SPR_ARROW_UP : SPR_ARROW_DOWN, {AlignmentH::Centre, AlignmentV::Middle});
 }
 
 /**
@@ -3256,7 +3257,7 @@ void NWidgetLeaf::Draw(const Window *w)
 	if (this->index >= 0) w->DrawWidget(r, this->index);
 
 	/* Capsules in the skins (Build, the toolbar ✕) show their disabled state themselves: no plate behind them. */
-	if (this->IsDisabled() && this->type != WWT_BOOLBTN && !(IsMobileSkinned() && IsMobileCapsuleWidget(w, this->index))) {
+	if (this->IsDisabled() && this->type != WWT_BOOLBTN && !(IsMobileSkinned() && MobileWidgetDrawsOwnDisabled(w, this->index))) {
 		/* WWT_BOOLBTN is excluded as it draws its own disabled state. */
 		GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(this->colour, Shade::Darker), FillRectMode::Checker);
 	}

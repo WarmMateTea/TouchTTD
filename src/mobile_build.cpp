@@ -610,7 +610,11 @@ static void ReplaySelection(const PendingSelection &sel)
 	} else if (!sel.line_parts.empty()) {
 		/* A track line with bridges offered over water (round 9 design, 6). */
 		RestoreSelection(sel);
-		PostMobileRailLine(sel.line_parts, static_cast<uint8_t>(sel.drawstyle & HT_DIR_MASK), sel.remove);
+		if (road) {
+			PostMobileRoadLine(sel.line_parts, sel.remove);
+		} else {
+			PostMobileRailLine(sel.line_parts, static_cast<uint8_t>(sel.drawstyle & HT_DIR_MASK), sel.remove);
+		}
 	} else {
 		RestoreSelection(sel);
 		/* A tapped signal goes on the track and side under the finger; turning repeats for each tap. */
@@ -819,6 +823,32 @@ static uint GetLongestAvailableBridge()
 	return longest;
 }
 
+/**
+ * The bridge the mobile layout offers over water on a road line: the cheapest available one that isn't slower than the
+ * road type; if none is that fast, the fastest.
+ * @param length The bridge's length, without its heads.
+ * @param[out] type The bridge.
+ * @return \c false when no bridge is available for that length.
+ */
+static bool PickOfferedRoadBridge(uint length, BridgeType &type)
+{
+	/* Road speeds are in units of 0.5 km-ish/h, bridges' in km-ish/h; no limit is 0. */
+	uint need = GetRoadTypeInfo(GetCurrentRoadType())->max_speed / 2;
+	bool found = false;
+	bool fast_enough = false;
+	for (BridgeType bt = 0; bt < MAX_BRIDGES; bt++) {
+		if (CheckBridgeAvailability(bt, length).Failed()) continue;
+		const BridgeSpec *spec = GetBridgeSpec(bt);
+		bool fast = need == 0 || spec->speed >= need;
+		if (!found || (fast && !fast_enough) || (fast == fast_enough && (fast ? spec->price < GetBridgeSpec(type)->price : spec->speed > GetBridgeSpec(type)->speed))) {
+			type = bt;
+			found = true;
+			fast_enough = fast;
+		}
+	}
+	return found;
+}
+
 static bool PickOfferedBridge(uint length, RailType railtype, BridgeType &type)
 {
 	if (int last = _last_bridge_pick[railtype]; last >= 0 && CheckBridgeAvailability(last, length).Succeeded()) {
@@ -880,14 +910,20 @@ static void AddOfferedBridges(PendingSelection &sel)
 	std::vector<MobileBridgeSpan> old = std::move(sel.spans);
 	sel.spans.clear();
 	sel.line_parts.clear();
-	if (!_settings_client.gui.mobile_offer_bridges || !sel.IsRail() || sel.proc != DDSP_PLACE_RAIL || sel.remove) return;
-	if ((sel.drawstyle & HT_DRAG_MASK) != HT_LINE) return;
-	HighLightStyle dir = sel.drawstyle & HT_DIR_MASK;
-	if (dir != HT_DIR_X && dir != HT_DIR_Y) return;
+	if (!_settings_client.gui.mobile_offer_bridges || sel.remove) return;
+	/* Track lines, and road lines (water only: a road meets roads and track at junctions and level crossings). */
+	bool road = sel.IsRoad() && !sel.one_way && (sel.proc == DDSP_PLACE_ROAD_X_DIR || sel.proc == DDSP_PLACE_ROAD_Y_DIR || sel.proc == DDSP_PLACE_AUTOROAD);
+	if (!road && (!sel.IsRail() || sel.proc != DDSP_PLACE_RAIL)) return;
 	TileIndex start = sel.StartTile();
 	TileIndex end = sel.EndTile();
 	if (start == end) return;
 	if (TileX(start) != TileX(end) && TileY(start) != TileY(end)) return;
+	HighLightStyle dir = TileY(start) == TileY(end) ? HT_DIR_X : HT_DIR_Y;
+	if (!road) {
+		if ((sel.drawstyle & HT_DRAG_MASK) != HT_LINE) return;
+		dir = sel.drawstyle & HT_DIR_MASK;
+		if (dir != HT_DIR_X && dir != HT_DIR_Y) return;
+	}
 	TileIndexDiff step = (dir == HT_DIR_X) ? TileDiffXY(TileX(end) > TileX(start) ? 1 : -1, 0) : TileDiffXY(0, TileY(end) > TileY(start) ? 1 : -1);
 	Track ours = dir == HT_DIR_X ? Track::X : Track::Y;
 
@@ -900,6 +936,8 @@ static void AddOfferedBridges(PendingSelection &sel)
 			if (IsWaterTile(head)) break; // Water to the end: no land for the far head; the plain line shows the error.
 			span.to = head;
 			span.used = true;
+		} else if (road) {
+			continue;
 		} else if (int z = GetTileMaxZ(t - step); GetTileMaxZ(t) < z) {
 			/* A valley: lower ground until a tile as high as the one before it. The track follows the ground unless the
 			 * player bridges it (round 9 design, 6). */
@@ -918,7 +956,7 @@ static void AddOfferedBridges(PendingSelection &sel)
 			continue;
 		}
 		BridgeType type = 0;
-		if (!PickOfferedBridge(DistanceManhattan(span.from, span.to) - 1, railtype, type)) {
+		if (!(road ? PickOfferedRoadBridge(DistanceManhattan(span.from, span.to) - 1, type) : PickOfferedBridge(DistanceManhattan(span.from, span.to) - 1, railtype, type))) {
 			/* Water no bridge can cross: a red span, and the line can't be built (round 9 design, 6). */
 			if (span.crossing == MobileCrossing::Water) {
 				span.used = false;
@@ -2782,7 +2820,11 @@ static Money EstimateSpanBridge(const MobileBridgeSpan &span, BridgeType type)
 {
 	CommandResultCapture capture(true);
 	MobileLinePart part{span.from, span.to, true, type};
-	PostMobileRailLine({&part, 1}, 0, false);
+	if (_mb.sel.IsRoad()) {
+		PostMobileRoadLine({&part, 1}, false);
+	} else {
+		PostMobileRailLine({&part, 1}, 0, false);
+	}
 	return capture.failed ? Money(-1) : capture.cost;
 }
 
@@ -2849,7 +2891,7 @@ void MobileBuildSetSpanBridge(size_t index, int bridge_type)
 	span.used = bridge_type >= 0;
 	if (span.used) {
 		span.bridge_type = bridge_type;
-		_last_bridge_pick[GetMobileRailToolbarType()] = bridge_type;
+		if (_mb.sel.IsRail()) _last_bridge_pick[GetMobileRailToolbarType()] = bridge_type;
 	}
 	RebuildLineParts(_mb.sel);
 	_mb.estimate = TrySelection(_mb.sel, true);
