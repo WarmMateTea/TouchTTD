@@ -520,3 +520,23 @@ Everything in the backlog that doesn't wait on the phone or the designer:
 **Still waiting:**
 - on the designer: the joined-station outline colour, Classic's 2× hub sprites, and the queued ghosts as real sprites at 60 % (asked together with the outline question);
 - on the phone: the touch checks, Frosted's frame time, the screenshots, and the release.
+
+## Part AC: phone tests (13 Dec)
+
+- The phone needed pairing again: its wireless-debugging port answered with the TLS request (`STLS`) and refused this computer's key. The user sent a pairing port and code (`adb pair`); connected on 44225. Installed `31f5fb486b`; symbols kept as `scratchpad/symbols/libmain-31f5fb486b.so`.
+- On the user's game, paused throughout, nothing built (one track piece was reviewed and cancelled):
+  - **Drag from the pill:** opens nothing. **Pass.**
+  - **Horizontal swipe on the tabs:** switches nothing. **Pass.**
+  - **Vertical drag up on the tabs:** expands the sheet. **Pass.**
+  - **Drag down from the 12 px band above the sheet:** collapses it; the banner under the band isn't triggered. **Pass.**
+  - **Long press on a single pending piece:** opens the 3×2 piece grid. **Pass.**
+  - **Interface style dropdown:** opens at its row with the scrim; one tap doesn't pick. **Pass** (the phone bug of part K is gone).
+  - **Settings › Phone:** prefixes gone, the new settings (levelling, curve style) listed; the ‹ back button shows in Glass and Night.
+  - **Long press on a queued item:** not tested. Queueing a construction in the user's game was refused by the session's safety check, which is right. Test it in a test game.
+- **Frosted while panning (Glass, World sheet open, 8 swipes):**
+  - Full blur 1.52 ms per panel on average (6.8 ms worst, 121 kpixels); from the cache 0.13 ms.
+  - Fast blur: the first ten averaged 1.45 ms per panel, above the 0.75 ms limit, so the game chose the plain tint while panning, as the design's rule says (4147 panels drawn with the tint).
+  - Round 9 measured 0.24 ms per full blur. The difference is worth a look: bigger panels now (one surface per window), and the phone may have been warm.
+- **Console on the phone:** `input text` kept the lowercase this time; the console works for commands now.
+- **Designer screenshots** (`screenshots/round10/phone/`): Glass World, rail toolbar, More, station picker, settings dropdown; Night World and settings dropdown.
+- **Interrupted:** while taking Night's rail toolbar, the phone switched to the user's Claude app. The two screenshots taken then showed the user's own app and were deleted unseen beyond the first. I stopped there. **The game is left in Night**; it was Classic. Restore Classic, or ask the user, next time.
