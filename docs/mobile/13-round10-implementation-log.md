@@ -23,7 +23,7 @@ Round 10 is complete; the report is `handoffs/21-impl-to-design-round11.md` (rel
 
 ## Part B: release and phone (10 Dec)
 
-- **Published** `android-33459` (`a55cb9d134`) as a GitHub pre-release: the first since round 4. New project rule (CLAUDE.md): publish an APK with every designer bundle and name it in the handoff.
+- **Published** `android-33459` (`7fdd7eb56c`) as a GitHub pre-release: the first since round 4. New project rule (CLAUDE.md): publish an APK with every designer bundle and name it in the handoff.
 - **Phone:** the same build installed; World in landscape checked in Night and Glass (one surface, the tabs, the search row). Screenshot: `screenshots/round10/PHONE-world-night-glass-landscape.png`. The user's skin (Classic) was restored through Settings, and the phone was left on its home screen, as it was found (the new rule: leave the phone as found).
 - **Finding:** console commands typed with `adb input text` now fail on the phone: the soft keyboard capitalises the first letter ("Setting … not found"). Use the Settings screen instead, or type a lowercase command another way.
 - **Finding:** in Glass, the World sheet on a dark map looks nearly the same as Night: the blur + 62 % tint hides most of the map. Left for the designer.
@@ -128,7 +128,7 @@ Applies to the TrueType skins (`MobileSkinOneSurface()`: Flat, Glass, Night); Cl
 
 ## Part K: phone check (11 Dec)
 
-- Installed `e3787566ce` on the phone (push + `pm install -r`; adb port 39751). Symbols: `scratchpad/symbols/libmain-e3787566ce.so`.
+- Installed `7e1b93e4ec` on the phone (push + `pm install -r`; adb port 39751). Symbols: `scratchpad/symbols/libmain-7e1b93e4ec.so`.
 - On the user's game, paused throughout, switched to Night through Settings › Phone › Interface style:
   - **Dock (§2): passes.** One surface, no border line, the hub buttons without fill, the active hub in select, Build in go.
   - **Pill:** one capsule, as headless.
@@ -511,7 +511,7 @@ Everything in the backlog that doesn't wait on the phone or the designer:
 
 ## Part AC: phone tests (13 Dec)
 
-- The phone needed pairing again: its wireless-debugging port answered with the TLS request (`STLS`) and refused this computer's key. The user sent a pairing port and code (`adb pair`); connected on 44225. Installed `31f5fb486b`; symbols kept as `scratchpad/symbols/libmain-31f5fb486b.so`.
+- The phone needed pairing again: its wireless-debugging port answered with the TLS request (`STLS`) and refused this computer's key. The user sent a pairing port and code (`adb pair`); connected on 44225. Installed `046224a529`; symbols kept as `scratchpad/symbols/libmain-046224a529.so`.
 - On the user's game, paused throughout, nothing built (one track piece was reviewed and cancelled):
   - **Drag from the pill:** opens nothing. **Pass.**
   - **Horizontal swipe on the tabs:** switches nothing. **Pass.**
@@ -558,7 +558,7 @@ Looked at on the phone first (test game, Night), then fixed:
 
 ## Part AE: phone check of part AD (14 Dec)
 
-Build `2b5eb10100`, on a test game (the user's game was saved first as "my game before tests", without touching their other saves):
+Build `d5b0292745`, on a test game (the user's game was saved first as "my game before tests", without touching their other saves):
 - **Back with nothing open:** opens the menu, now a clean list. **Pass.**
 - **Drawer drag:** mid-drag the sheet is part-way up under the finger, and it settles full on lift. **Pass.**
 - **Smooth scrolling:** mid-scroll the top row is cut part-way (the list moves by pixels), then it settles on a row. **Pass.**

@@ -12,7 +12,7 @@ Running journal of getting the first APK onto the user's phone. The plan and opt
 
 ## Step 1: Commit and push round 1
 
-- Branch `mobile-shell`, commit `b6022497b3`.
+- Branch `mobile-shell`, commit `785208edba`.
 - **Finding:** `git push` over SSH failed. This server's `~/.ssh/id_ed25519` isn't registered with the GitHub account, but `gh` is logged in with a token.
 - **Fix:** `gh auth setup-git`, then push over HTTPS (`git push https://github.com/WarmMateTea/TouchTTD.git mobile-shell`).
 
@@ -42,9 +42,9 @@ $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;an
 
 | Upstream commit | What it changed | Effect on us |
 |---|---|---|
-| `f5e71c9450` | **SDL2 → SDL3** | The Android project uses SDL3's template. Linux now needs `apt-get install libsdl3-dev`; without it CMake stops with "SDL3 or Allegro is required for this platform". |
-| `58884ae9ec` | Mouse and modifier state stored as bitsets; `_ctrl_pressed` → `IsCtrlPressed()` | One merge conflict in `town_gui.cpp`, right next to the mobile branch. Resolved by keeping both. |
-| `00ba2ea94a` | Interface scale is limited by the window size | Check that 300% is still allowed on a phone-sized screen. |
+| `5dec2188cc` | **SDL2 → SDL3** | The Android project uses SDL3's template. Linux now needs `apt-get install libsdl3-dev`; without it CMake stops with "SDL3 or Allegro is required for this platform". |
+| `195c8f4c72` | Mouse and modifier state stored as bitsets; `_ctrl_pressed` → `IsCtrlPressed()` | One merge conflict in `town_gui.cpp`, right next to the mobile branch. Resolved by keeping both. |
+| `f345278ba3` | Interface scale is limited by the window size | Check that 300% is still allowed on a phone-sized screen. |
 
 ## Step 4: vcpkg for the Android dependencies
 
@@ -56,7 +56,7 @@ cd /opt && git clone https://github.com/microsoft/vcpkg.git && cd vcpkg && ./boo
 
 ## Step 5: Interface scale on phones
 
-Upstream `00ba2ea94a` caps the interface scale at `min(width/480, height/360)`, so that desktop windows fit. On the user's phone that allows **325% in landscape but only 250% in portrait**, below the design's 300% default and 350% floor.
+Upstream `f345278ba3` caps the interface scale at `min(width/480, height/360)`, so that desktop windows fit. On the user's phone that allows **325% in landscape but only 250% in portrait**, below the design's 300% default and 350% floor.
 
 **Change** (`GetMaximumScale()` in `src/gfx.cpp`): with `gui.mobile_layout` on, the cap is the short screen side divided by 320 GUI px, which is 375% on the phone in both orientations. Desktop is unchanged. It uses the raw setting, not `IsMobileLayout()`, so the scale doesn't jump between the main menu and a game.
 

@@ -142,7 +142,7 @@ The order is changed on purpose: the vehicle page (grip, rename), the labelled t
 
 ## Part F: on the phone (3 Dec)
 
-Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; wireless debugging had moved again):
+Build `ecec228ef3`, the user's own game (Classic), driven over adb (port 33385; wireless debugging had moved again):
 - **Vehicle list:** "Trains 2", the rows with sprites, status ("Heading to Lufield Valley · 58 km/h") and profit, and the footer (`phone-vehicle-list.png`).
 - **Vehicle page:** header, summary with Stop and Follow, Overview rows. A tap on the Vehicles row opens the cells (`phone-vehicle-page-overview.png`).
 - **Orders:** grips, badges, NOW and the current-order bar (`phone-vehicle-orders.png`).
@@ -320,7 +320,7 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 
 ## Part M: on the phone (6 Dec)
 
-- **Install:** `7cb17ba3bc` (items 1–4 and the overlay scrollbar), installed over the relay (port 37843). Checked on the phone:
+- **Install:** `231ca0cb44` (items 1–4 and the overlay scrollbar), installed over the relay (port 37843). Checked on the phone:
   - A map tap closes the Company sheet.
   - Build opens the Build sheet; Railway opens the labelled toolbar.
   - The second tap stretches the track.
@@ -331,7 +331,7 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 - **Seen:** the "Paused while you were away" banner covers the Build sheet's title bar and its ✕. To fix with item 9 (the pause banner).
 - **Crash watch:** the app's logcat (`--pid`) ran for the whole session, 1366 lines, with no fatal signal or exception. The phone then went offline. The crash is still not reproduced.
 - **The crash, caught in time but not explained (6 Dec, 02:17):**
-  - The user reproduced it while laying track on `781e841a6b`.
+  - The user reproduced it while laying track on `a9947fd7e4`.
   - The game's own log (`logcat -d --pid=<old pid>`) simply stops: no fatal signal, abort, Java exception or backtrace. The last lines are ordinary flings and a few `BLASTBufferQueue: Failed to acquire a buffer`.
   - On the next start, `exportCrashLogs` found no `crash*` file, so OpenTTD's crash handler never ran.
   - Likely causes: a kill from outside (SIGKILL after an ANR, or the low-memory killer), or a native crash that only the system's crash dump records.
@@ -342,7 +342,7 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
   - New: `OpenTTDActivity.exportExitReasons()` writes Android's record of the game's last exits (`getHistoricalProcessExitReasons`, API 30+) to the log and to `crash/exit-reasons.txt`, and copies ANR traces next to it.
   - The 02:17:44 death is **reason 1 (EXIT_SELF), status 1**: the game called `exit(1)` itself, in the foreground. So did two deaths on 5 Dec (21:28, 21:31).
   - In OpenTTD that is `UserErrorI` → `std::_Exit(1)`. Its message only went to stderr, which Android drops. (`FatalError` and asserts `abort()`, which would show as a native crash.)
-- **Fix (`f8031ca858`):**
+- **Fix (`b03bf66fa7`):**
   - `ShowOSErrorBox` (`os/unix/unix.cpp`) also writes the error to the Android log (tag TouchTTD).
   - The most likely `UserError` is `SDL3: Couldn't get window surface` (`sdl3_default_v.cpp`, `AllocateBackingStore`): Android recreates the surface on its own thread, and the log had `BLASTBufferQueue: Failed to acquire a buffer` just before the death. On Android it now retries for up to 2 s before giving up.
   - Installed on the phone. If the game still vanishes, the next run's log says which error ended it.
@@ -522,7 +522,7 @@ Build `bab2c2406e`, the user's own game (Classic), driven over adb (port 33385; 
 
 ## Part U: the report to design (item 10) and the blitter
 
-- **Phone (6 Dec):** `433eed681e-dirty` (= `27e12ca538`) installed. The new start-up line reads `Blitter: 32bpp-anim, video driver: sdl`. The screen is already 32 bpp, so the Frosted estimate needs no blitter switch (`handoffs/17-impl-to-design-round9.md` §3).
+- **Phone (6 Dec):** `e20ed4aa65-dirty` (= `db08091a42`) installed. The new start-up line reads `Blitter: 32bpp-anim, video driver: sdl`. The screen is already 32 bpp, so the Frosted estimate needs no blitter switch (`handoffs/17-impl-to-design-round9.md` §3).
 - **Report:** `handoffs/17-impl-to-design-round9.md`. At the user's request it asks the designer to be as critical of Slate, Flat, Night and Classic as they were of Glass (§4), with a "what is wrong" board per skin.
 - **Zips** for the designer (scratchpad), in two parts because the upload limit is 30 MiB: `touchttd-round8-1-handoff-and-skins.zip` (the handoff and `skins/`) and `touchttd-round8-2-features.zip` (`features/`). JPEG made them larger, not smaller: the map texture compresses badly. `skins/` has 40 headless shots: 5 skins × 4 screens × 2 orientations. The screens are the World list, Finances, the Build sheet, and the rail toolbar with a selection.
 - **Tip:** for comparable skin shots, restart the game for each skin. Once a category has been used, Build reopens its toolbar instead of the Build sheet. Park the pointer over empty map before each screenshot, or a tooltip shows up.

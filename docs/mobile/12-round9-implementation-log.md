@@ -370,7 +370,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 ## Part O: on the phone (6 Dec)
 
-- **Installed:** `cec16a79d2` (items 1–8 and the tree button), over port 38907.
+- **Installed:** `0b0ca0a413` (items 1–8 and the tree button), over port 38907.
 - **Checked on the phone, in Night:**
   - exact colours: blue-black panels and the bright Build;
   - the floating rail, dock and pill, the one-line pill, round buttons;
@@ -475,13 +475,13 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 ## Part S: Frosted Glass on the phone (6 Dec)
 
-- **First measurement on the phone** (`cbb9801269`, portrait, World sheet open, about 12 s of the game running):
+- **First measurement on the phone** (`1760a0ff0c`, portrait, World sheet open, about 12 s of the game running):
   - 14,243 blurs, **0.235 ms average** for 56 kpixels, 5.4 ms worst;
   - 2,325 cache draws, 0.009 ms each.
   
   So a blur on the phone is cheap, but there were far too many: over 1,000 a second, about a quarter of a CPU core.
 - **Cause:** once a panel's cache expired, the screen repainted it in small dirty blocks, and each block was blurred on its own.
-- **Fix (`1782f543ef`):**
+- **Fix (`a616096184`):**
   - a part of a panel copies the cache even when it's due for a refresh; only a whole-panel paint blurs, which the 100 ms refresh timer asks for;
   - the cache holds 16 panels, because a portrait screen in Glass has about 12;
   - `mobile_frosted_stats` breaks the blurs down by reason: new panel, map moved, refresh, part.
@@ -492,7 +492,7 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
 
 ## Part T: phone pass for Frosted Glass, and panning with a panel open (7 Dec)
 
-- **Frosted Glass on the phone**, with the fix (`1782f543ef`), portrait, Company sheet open, about 13 s of the game running:
+- **Frosted Glass on the phone**, with the fix (`a616096184`), portrait, Company sheet open, about 13 s of the game running:
   - 494 blurs (13 new panels, 481 timed refreshes, 0 parts), **0.76 ms average** for 121 kpixels, 5.9 ms worst;
   - 792 cache draws, 0.057 ms each.
   
@@ -510,10 +510,10 @@ The design handoff is `handoffs/18-design-to-impl-round9.md`; its feature boards
   - Not measured on the phone: it dropped off Tailscale.
   - **Headless caveat:** a mouse press counts as a tap (`IsTouchTapPress` is true without touch), so a mouse drag that starts on the map closes a panel. Only touch tells a tap from a drag.
 - **On the phone, 7 Dec:**
-  - **Drag from a sign:** a drag starting on the "Little Munningwell Ridge" sign panned the map and opened nothing (`c617a33dbf`).
-  - **Glass while panning, `c617a33dbf`:** with the plain tint during the pan, 3,952 plain-tint draws and only 12 blurs for the map moving, but **2,312 partial blurs**. After each swipe the map settles and the screen repaints the panels in pieces; with no valid cache, each piece blurred (about 65 ms a second). Screenshot: `PHONE-frosted-stats-panning.png`.
-  - **Fix (`f9a281b6f5`):** a piece without a usable cache gets the plain tint and marks the whole panel dirty, so the following whole-panel paint blurs once.
-  - **Glass while panning, `f9a281b6f5`, 10 swipes:** 163 blurs (12 for the map moving, 151 timed refreshes, 0 pieces), 0.82 ms average, and 3,668 plain-tint draws. About 13 ms of blur per second, **about 0.45 ms per frame at 30 fps**, down from about 3.7 ms. Screenshot: `PHONE-frosted-stats-panning-after.png`.
+  - **Drag from a sign:** a drag starting on the "Little Munningwell Ridge" sign panned the map and opened nothing (`d4dbdf8d3d`).
+  - **Glass while panning, `d4dbdf8d3d`:** with the plain tint during the pan, 3,952 plain-tint draws and only 12 blurs for the map moving, but **2,312 partial blurs**. After each swipe the map settles and the screen repaints the panels in pieces; with no valid cache, each piece blurred (about 65 ms a second). Screenshot: `PHONE-frosted-stats-panning.png`.
+  - **Fix (`b1e9cfe0dc`):** a piece without a usable cache gets the plain tint and marks the whole panel dirty, so the following whole-panel paint blurs once.
+  - **Glass while panning, `b1e9cfe0dc`, 10 swipes:** 163 blurs (12 for the map moving, 151 timed refreshes, 0 pieces), 0.82 ms average, and 3,668 plain-tint draws. About 13 ms of blur per second, **about 0.45 ms per frame at 30 fps**, down from about 3.7 ms. Screenshot: `PHONE-frosted-stats-panning-after.png`.
   - **Finding:** after an install the app starts at the main menu, not in the game. The install stops it in the foreground, so no resume save is written. Continue brings the game back.
 
 ## Part U: the landscape status line keeps 140 (round 8 design, 1.2)
@@ -608,7 +608,7 @@ At 2714×1222, 300 %, Classic, Demolish goes into More and the status line has r
 - The sheet doesn't follow the finger while it moves; it snaps on release.
 - Not tested headless (touch only).
 
-## Part AA: phone pass of the touch-only features (7 Dec, `defba2fd8c`)
+## Part AA: phone pass of the touch-only features (7 Dec, `428f63738a`)
 
 - **Grabber drag:** up from the half sheet gives the full sheet; down from full gives half; down from half closes it. Screenshot: `PHONE-grabber-drag.png`.
   - **Finding:** at full height the grabber sits just below the status pill, so a drag that starts a few pixels too high lands on the pill and opens the Company sheet. Worth a bigger gap or a taller grab area.

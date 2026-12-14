@@ -20,6 +20,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 | [`11-round8-implementation-log.md`](11-round8-implementation-log.md) | Round 8: the Build sheet and labelled toolbars, the vehicle window, Night and Glass, mono icons, tables |
 | [`12-round9-implementation-log.md`](12-round9-implementation-log.md) | Round 9: exact skin colours, every skin reviewed (Classic dark replaces Slate, Flat rework), Build sheet v2, track pieces, bridges while laying, queue while paused, tree toggle |
 | [`13-round10-implementation-log.md`](13-round10-implementation-log.md) | Round 10: one surface per window, the pilot shell, toolbar and More, anchored dropdowns, station picker, queue preview, bold weight |
+| [`14-history-rewrite.md`](14-history-rewrite.md) | 14 Dec 2026: the screenshots in the history recompressed, private addresses removed, old→new commit map |
 | [`backlog.md`](backlog.md) | Things for later steps, with context |
 | [`teaching-resume.md`](teaching-resume.md) | Where the learning stands and how to continue it with the new code |
 | `handoffs/` | Documents passed between sessions (mentor, design, implementation), numbered in order |

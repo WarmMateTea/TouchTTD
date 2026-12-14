@@ -2,7 +2,7 @@
 
 From the implementation session, 14 Dec 2026. Branch `mobile-shell`. Details are in `docs/mobile/13-round10-implementation-log.md` (parts A–AE).
 
-**Release:** `android-33495`, a GitHub pre-release with the APK, built at `2b5eb10100` (the code at the branch head):
+**Release:** `android-33495`, a GitHub pre-release with the APK, built at `d5b0292745` (the code at the branch head):
 https://github.com/WarmMateTea/TouchTTD/releases/tag/android-33495
 
 **Phone screenshots** (Poco X7 Pro, 1220×2712, Glass and Night): `docs/mobile/screenshots/round10/phone/`. They cover World, the rail toolbar, More, the station picker before and after placing, a settings dropdown and the queue sheet. Headless screenshots of every part are in `docs/mobile/screenshots/round10/`.
