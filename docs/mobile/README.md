@@ -54,6 +54,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 20. `19-impl-to-design-round10.md`: round 9 report to design: everything built against the ranked list, the Frosted Glass numbers from the phone, cap heights, the skins for a critical pass, and the decisions needed (font weight, piece icons, queue outlines, grabber gap, tab swipes)
 21. `20-design-to-impl-round10.md`: design round 10: one surface per window in the TrueType skins, the pill as one capsule, World and list sheets, the toolbar and More, the station picker redesign, dropdowns anchored at their row, the queue drawn as ghosts, bold as a second weight, piece icons. Concepts in `handoffs/round10-concepts/`
 - `handoffs/21-impl-to-design-round11.md`: round 10 report to design (sent 14 Dec, release `android-33495`).
+- `handoffs/22-design-to-impl-round11.md`: design round 11: shaping the land (heights view, Shape, Brush, Corner), round 10 phone fixes, answers (concepts and 6 new icons in `handoffs/round11-concepts/`).
 
 ## Code map
 

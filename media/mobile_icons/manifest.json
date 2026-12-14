@@ -448,5 +448,35 @@
   "id": "piece_w",
   "label": "Piece: left corner",
   "group": "Track pieces"
+ },
+ {
+  "id": "curve",
+  "label": "Curve",
+  "group": "Rail"
+ },
+ {
+  "id": "shape",
+  "label": "Shape the land",
+  "group": "Landscape"
+ },
+ {
+  "id": "brush",
+  "label": "Brush",
+  "group": "Landscape"
+ },
+ {
+  "id": "corner",
+  "label": "Corner",
+  "group": "Landscape"
+ },
+ {
+  "id": "heights",
+  "label": "Heights",
+  "group": "Landscape"
+ },
+ {
+  "id": "smooth",
+  "label": "Smooth",
+  "group": "Landscape"
  }
 ]

@@ -88,3 +88,9 @@ piece_n
 piece_e
 piece_s
 piece_w
+curve
+shape
+brush
+corner
+heights
+smooth
