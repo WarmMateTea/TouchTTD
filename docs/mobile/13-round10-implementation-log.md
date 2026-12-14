@@ -567,3 +567,15 @@ Looked at on the phone first (test game, Night), then fixed:
 - **Levelling refused:** when the station's corners can't be levelled (a neighbouring tile can't move), the status says "Ground isn't level, and can't be levelled here: <reason>". This is what the phone showed on 13 Dec, without the reason.
 - **Screenshots:** `screenshots/round10/P-dropdowns-menu-night.png`, `P-station-list-night.png`, `P-rail-type-list-inset.png`, `P-borrow-list-rounded.png`.
 - **Touch only, checked on the phone:** drawer drag, smooth scrolling, Back.
+
+## Part AE: phone check of part AD (14 Dec)
+
+Build `2b5eb10100`, on a test game (the user's game was saved first as "my game before tests", without touching their other saves):
+- **Back with nothing open:** opens the menu, now a clean list. **Pass.**
+- **Drawer drag:** mid-drag the sheet is part-way up under the finger, and it settles full on lift. **Pass.**
+- **Smooth scrolling:** mid-scroll the top row is cut part-way (the list moves by pixels), then it settles on a row. **Pass.**
+- **Long press on a queued item:** "Queued item 1 · Remove from the queue? Track: 1 tile · £90". **Pass.** Removed with the row's ✕.
+- **Found:** after a long press, the next tap on the queue sheet showed the mouse pointer and did nothing (it landed on "Resume and build", but nothing resumed). The pointer (cursor arrow) stays visible after a long press. **To fix:** the long press leaves the right button state or the cursor sprite behind.
+- **Designer screenshots** added (`screenshots/round10/phone/`): Night rail toolbar, More, station picker (before and after placing, the latter showing the levelling refusal of 13 Dec), queue sheet.
+- **Left as found:** the user's game loaded again (Continue points to it), Classic restored, the phone back in the Claude app.
+- **Tip:** an app restart (Android killing it) makes "Continue" the last game played. After testing in a test game, load the user's game again so Continue is theirs.
