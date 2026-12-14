@@ -1,6 +1,6 @@
 # Session state (for resuming after a context reset)
 
-Last updated: 10 Dec 2026 (round 10 in progress). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
+Last updated: 14 Dec 2026 (round 11 starting). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
 
 ## Where the project is
 
@@ -28,6 +28,10 @@ Last updated: 10 Dec 2026 (round 10 in progress). Read this first, then `README.
     - **APK:** the phone has `0b0ca0a413` (round 9, items 1–8 and the tree button), checked on the phone (round 9 log, part O).
 
     - **Round 10 (10–12 Dec, built):** `handoffs/20-design-to-impl-round10.md`; log `13-round10-implementation-log.md` (parts A–X, progress table at the top). All 11 ranked items built except §8's default (the user's decision) and what is listed as left in the table. The report is drafted in `handoffs/21-impl-to-design-round11.md` (two questions: the joined-station outline colour, Classic 2× sprites). **Next, with the phone:** install a fresh APK; check the touch rules (drag on the pill, tab drags, the grab band, long press on a queued item, the piece menu by long press), Frosted's frame time while panning (`mobile_frosted_stats`), bold in news and high scores; take the designer's screenshots (§11); publish the APK release and send the bundle. Phone has `7e1b93e4ec` (before parts L–AA). **Also built 12 Dec at the user's request:** stations level their ground (part Y), the Curve tool (parts Z, AA), a terraforming request in the handoff. The phone tests were interrupted (the user needed the phone): do them next, with a fresh APK; the user's own game must not be changed (review and cancel only).
+
+    - **Round 10 reported (14 Dec):** release `android-33495`; the round 11 handoff is `handoffs/22-design-to-impl-round11.md` (concepts in `handoffs/round11-concepts/`, 6 new icons, 96 in the atlas).
+  - **Docs for distribution (14 Dec):** TouchTTD front page in `README.md`, player docs in `docs/touchttd/` (player guide, changelog: one entry per release), a TouchTTD section in `CREDITS.md`, public-repo rules in `CLAUDE.md`. **History rewritten** (`14-history-rewrite.md`): screenshots recompressed in every commit, private addresses removed; commit hashes before 14 Dec changed, see `history-rewrite-commit-map.txt`.
+  - **Round 11 (14 Dec, started):** log `15-round11-implementation-log.md`, built in the handoff's ranked order (§4).
 
 ## Waiting on
 
