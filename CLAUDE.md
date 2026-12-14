@@ -27,6 +27,12 @@ A task is not finished until its notes are written.
 - Desktop behaviour must not change while `gui.mobile_layout` is off. Guard mobile paths with `IsMobileLayout()`.
 - Game actions go through the command system (`Command<Commands::…>::Post`), never by changing game state directly, so multiplayer stays compatible.
 
+## The repo is public (project rules)
+
+- **No private details in docs:** no IP or Tailscale addresses, hostnames, emails or names. Use placeholders such as `<phone-tailscale-ip>`.
+- **Screenshots:** commit them as 8-bit PNGs, at most 1222 px wide (`convert in.png -resize '1222x>' -depth 8 -strip PNG24:out.png`). Full-size designer bundles go on the release as assets, not into git.
+- **Player-facing docs:** every release gets an entry in `docs/touchttd/changelog.md`, written for players. Update `docs/touchttd/player-guide.md` when something players use changes. The round logs in `docs/mobile/` are development notes.
+
 ## Releases and the phone (project rules)
 
 - **Publish an APK with every designer bundle.** When a report bundle goes to the design session, build the APK at that commit and publish it as a GitHub pre-release (`gh release create android-<commit count> … --prerelease`, see `docs/mobile/03-android-build-log.md` step 11), and name the release in the handoff.

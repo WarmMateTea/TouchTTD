@@ -1,3 +1,12 @@
+### TouchTTD (the touch layout of this fork)
+
+- The touch-first interface (`src/mobile_*`, the touch gestures, the Android build) was designed and built for this fork; see [docs/mobile/](docs/mobile/README.md) for how.
+- The mono icon set (`media/mobile_icons`) was drawn for TouchTTD.
+- Fonts: [Manrope](https://github.com/googlefonts/manrope) (Copyright 2018 The Manrope Project Authors) and [Inter](https://github.com/rsms/inter) (Copyright 2016 The Inter Project Authors), both under the SIL Open Font License 1.1; the licence texts are next to the fonts in `media/baseset/`.
+- The Android build bundles [OpenGFX](https://github.com/OpenTTD/OpenGFX) (GPL-2), the free base graphics.
+
+TouchTTD isn't made or supported by the OpenTTD team below.
+
 ### The OpenTTD team (in alphabetical order):
 
 - Matthijs Kooijman (blathijs) - Pathfinder-guru, Debian port (since 0.3)

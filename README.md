@@ -1,3 +1,42 @@
+# TouchTTD
+
+**TouchTTD is OpenTTD with a touch-first layout for phones and tablets.** It's a fork of [OpenTTD](https://www.openttd.org), the open-source transport simulation game, with an interface redesigned for fingers:
+- a dock with big buttons;
+- sheets that slide up from the bottom;
+- review before building, with handles to adjust what you laid;
+- a queue for building while paused;
+- tools such as Curve (the smoothest track between two taps) and Level & build for stations;
+- five interface styles (Classic, Classic dark, Flat, Glass, Night).
+
+The game underneath is OpenTTD: saves, NewGRFs, AI and multiplayer work as they do there.
+
+> TouchTTD is an independent fork. It isn't made or supported by the OpenTTD team; please report TouchTTD bugs here, not to OpenTTD.
+
+## Installing (Android)
+
+1. Download the latest `TouchTTD-*.apk` from [Releases](https://github.com/WarmMateTea/TouchTTD/releases). Releases are test builds for now.
+2. Open it on the phone and allow installing from that source.
+3. Requirements: Android 9 or newer, a 64-bit ARM phone (nearly all current phones).
+4. A new build installs over the previous one; your saves are kept.
+
+OpenGFX (the free base graphics) is included, so the game runs out of the box. The original Transport Tycoon Deluxe graphics can be added as in OpenTTD.
+
+## Using it
+
+- **[Player guide](docs/touchttd/player-guide.md):** gestures, building, the queue, settings.
+- **[Changelog](docs/touchttd/changelog.md):** what changed in each release.
+- **Bugs and ideas:** [open an issue](https://github.com/WarmMateTea/TouchTTD/issues), with the release name and a screenshot.
+
+## For developers
+
+- **Build:** the desktop build is as in [COMPILING.md](COMPILING.md). The game starts in the touch layout when `gui.mobile_layout` is on (Settings › Interface), handy for testing on a computer. The Android build is described in [docs/mobile/03-android-build-log.md](docs/mobile/03-android-build-log.md) (`os/android/build.sh`).
+- **Development notes:** [docs/mobile/](docs/mobile/README.md) has how the touch layout was designed and built, round by round.
+- **Licence:** GPL-2, as OpenTTD.
+
+---
+
+*The rest of this file is OpenTTD's own README, unchanged.*
+
 # OpenTTD
 
 ## Table of contents

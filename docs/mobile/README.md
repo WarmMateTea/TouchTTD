@@ -1,5 +1,7 @@
 # Mobile UI project docs
 
+> **These are development notes**, for whoever continues the work: how the touch layout was designed (the handoffs) and built (the round logs). Players want [the player guide](../touchttd/player-guide.md) and [the changelog](../touchttd/changelog.md).
+
 Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming work? Start with [`session-state.md`](session-state.md).** The project rule (see `/CLAUDE.md`) is that every step is documented here as it's done.
 
 | File | What's in it |
@@ -29,6 +31,10 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 | `screenshots/round5/` | Round 5, headless (L = landscape, P = portrait, T = tablet) |
 | `screenshots/round6/` | Round 6, headless (L = landscape, P = portrait, T = tablet) |
 | `screenshots/round2-reference/` | Desktop reference shots the designer asked for (rounds 2–4) |
+| `screenshots/round7/` … `round10/` | Rounds 7–10, headless (L = landscape, P = portrait); `round10/phone/` from the phone |
+| `screenshots/device-polish/` | The device polish of 25 Nov |
+
+Screenshots are committed as 8-bit PNGs at most 1222 px wide (14 Dec: the full-size ones were removed from the history to keep clones small). Full-size designer bundles go on the GitHub release instead.
 
 ## Handoffs, in order
 
