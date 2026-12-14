@@ -24,6 +24,7 @@
 #include "mobile_skin.h"
 #include "mobile_gui.h"
 #include "mobile_icons.h"
+#include "mobile_touch.h"
 
 #include "table/sprites.h"
 #include "table/strings.h"
@@ -798,6 +799,27 @@ void DrawCaption(const Rect &r, Colours colour, Owner owner, TextColour text_col
 static inline void DrawButtonDropdown(const Rect &r, Colours colour, bool clicked_button, bool clicked_dropdown, std::string_view str, Alignment align)
 {
 	bool rtl = _current_text_dir == TD_RTL;
+
+	/* The TrueType skins: one soft control, radius 10, the text and ▾ (▴ while open) inside (the user, 14 Dec: dropdowns
+	 * were two square boxes). */
+	if (MobileSkinOneSurface()) {
+		if (clicked_button || clicked_dropdown) {
+			AutoRestoreBackup select(_mobile_skin_lowered_select, true);
+			AutoRestoreBackup radius(_mobile_skin_radius, 10);
+			DrawFrameRect(r, colour, FrameFlag::Lowered);
+		} else {
+			DrawMobileSoftFill(r, 10);
+		}
+		int icon = ScaleGUITrad(14);
+		Rect inner = r.Shrink(ScaleGUITrad(10), 0);
+		Rect arrow = inner.WithWidth(icon, !rtl);
+		DrawMobileIconCentred(clicked_dropdown ? "expand" : "dropdown", arrow, icon, (clicked_button || clicked_dropdown) ? PC_WHITE : MobileSkinTextPixelColour(MobileSkinText::Button));
+		if (!str.empty()) {
+			Rect text = inner.Indent(icon + ScaleGUITrad(6), !rtl).CentreToHeight(GetCharacterHeight(FontSize::Normal));
+			DrawString(text, str, (clicked_button || clicked_dropdown) ? ExtendedTextColour{TextColour::White} : MobileSkinTextColour(MobileSkinText::Button, TextColour::Black), align);
+		}
+		return;
+	}
 
 	Rect text = r.Indent(NWidgetLeaf::dropdown_dimension.width, !rtl);
 	DrawFrameRect(text, colour, clicked_button ? FrameFlag::Lowered : FrameFlags{});
@@ -2408,7 +2430,7 @@ void NWidgetBackground::Draw(const Window *w)
 			NOT_REACHED();
 	}
 
-	if (this->index >= 0) w->DrawWidget(r, this->index);
+	if (this->index >= 0) DrawMobileWidgetScrolled(w, r, this->index);
 	if (this->child != nullptr) this->child->Draw(w);
 
 	if (this->IsDisabled()) {
@@ -3254,7 +3276,7 @@ void NWidgetLeaf::Draw(const Window *w)
 		default:
 			NOT_REACHED();
 	}
-	if (this->index >= 0) w->DrawWidget(r, this->index);
+	if (this->index >= 0) DrawMobileWidgetScrolled(w, r, this->index);
 
 	/* Capsules in the skins (Build, the toolbar ✕) show their disabled state themselves: no plate behind them. */
 	if (this->IsDisabled() && this->type != WWT_BOOLBTN && !(IsMobileSkinned() && MobileWidgetDrawsOwnDisabled(w, this->index))) {

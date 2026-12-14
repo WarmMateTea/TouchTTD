@@ -452,8 +452,9 @@ struct DropdownWindow : Window {
 				if (height > below) widget_dim.height = std::max(1, (below - static_cast<int>(this->GetFilterBoxHeight()) - pad) / row) * row + pad;
 				this->position.y = button.bottom + 1 + gap;
 			}
-			/* Right edge on the control's right edge, kept on the screen. */
-			this->position.x = Clamp(button.right + 1 - static_cast<int>(widget_dim.width), 0, std::max(0, _screen.width - static_cast<int>(widget_dim.width)));
+			/* Right edge on the control's right edge, kept 8 inside the screen (not against its edge). */
+			int margin = ScaleGUITrad(8);
+			this->position.x = Clamp(button.right + 1 - static_cast<int>(widget_dim.width), margin, std::max(margin, _screen.width - margin - static_cast<int>(widget_dim.width)));
 		} else {
 			/* A long list: a sheet along the bottom of the visible map, full width. */
 			int margin = ScaleGUITrad(8);
@@ -588,7 +589,8 @@ struct DropdownWindow : Window {
 						AutoRestoreBackup select(_mobile_skin_lowered_select, true);
 						DrawFrameRect(full, colour, FrameFlag::Lowered);
 					}
-					Rect inner = full.Shrink(WidgetDimensions::scaled.dropdowntext, RectPadding::zero).Indent(ScaleGUITrad(MOBILE_TEXT_INSET), _current_text_dir == TD_RTL);
+					/* Inset at both ends: the ✓ isn't against the border (the user, 14 Dec). */
+					Rect inner = full.Shrink(WidgetDimensions::scaled.dropdowntext, RectPadding::zero).Shrink(ScaleGUITrad(MOBILE_TEXT_INSET + 4), 0);
 					int pad = (item_height - static_cast<int>(item->Height())) / 2;
 					inner.top += pad;
 					inner.bottom = inner.top + item->Height() - 1;

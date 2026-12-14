@@ -67,4 +67,13 @@ enum JoinStationWidgets : WidgetID {
 	WID_JS_SCROLLBAR, ///< Scrollbar of the panel.
 };
 
+/** Widgets of the mobile layout's station list (the Company hub's Stations tab). */
+enum MobileStationListWidgets : WidgetID {
+	WID_MSTL_FILTER, ///< Search field.
+	WID_MSTL_SORT, ///< Sort button.
+	WID_MSTL_LIST, ///< The stations.
+	WID_MSTL_SCROLL, ///< Scrollbar of the list.
+	WID_MSTL_FOOTER, ///< "4 stations".
+};
+
 #endif /* WIDGETS_STATION_WIDGET_H */

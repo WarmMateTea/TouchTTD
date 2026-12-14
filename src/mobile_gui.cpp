@@ -180,6 +180,7 @@ struct SheetState {
 	WindowClass overlay_cls = WindowClass::Invalid; ///< Class of a window shown on top of the content (e.g. a town opened from the list).
 	WindowNumber overlay_num{}; ///< Number of the overlay window.
 	bool full = false; ///< Portrait only: full height instead of half height.
+	int drag = 0; ///< Portrait: how far the finger has dragged the sheet's top (up negative) while it holds the grabber.
 };
 static SheetState _sheet;
 
@@ -633,6 +634,9 @@ static Rect GetSheetSlot()
 		int extra = height - (tabs != nullptr ? tabs->height : 0) - static_cast<int>(content->nested_root->smallest_y);
 		if (extra > 0) height -= extra % static_cast<int>(content->resize.step_height);
 	}
+	/* The finger holds the grabber: the sheet's top follows it, between the map strip and a short sheet (the user,
+	 * 14 Dec: the drawer only toggled on lift). */
+	if (_sheet.drag != 0) height = Clamp(height - _sheet.drag, ScaleGUITrad(80), full_height);
 	/* A floating shell's sheet sits 6 from the sides and above the bar (round 8 design, 4.4). */
 	int gap = MobileSkinShellGap();
 	return {safe.left + gap, bottom - height - gap, safe.right - gap, bottom - 1 - gap};
@@ -1018,6 +1022,7 @@ struct MobileHubTabsWindow : Window {
 	}
 
 	int drag_start_y = 0; ///< Where a drag of the title row began (window coordinates).
+	int drag_start_screen_y = 0; ///< The same, on the screen.
 
 	bool OnDragStart(Point pt, WidgetID widget) override
 	{
@@ -1026,13 +1031,27 @@ struct MobileHubTabsWindow : Window {
 		bool tabs = (widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST) || widget == WID_MHUB_TAB_TRACK || widget == WID_MHUB_TAB_ROW;
 		if (!this->portrait || (widget != WID_MHUB_CAPTION && !tabs)) return false;
 		this->drag_start_y = pt.y;
+		this->drag_start_screen_y = pt.y + this->top; // The window moves with the finger: measure on the screen.
 		return true;
+	}
+
+	void OnLongPressMove(Point pt) override
+	{
+		/* The sheet follows the finger; where it ends is decided on lift. */
+		int moved = pt.y + this->top - this->drag_start_screen_y;
+		if (moved == _sheet.drag) return;
+		_sheet.drag = moved;
+		RelocateMobileWindows();
 	}
 
 	void OnLongPressEnd(Point pt, bool cancelled) override
 	{
-		if (cancelled) return;
-		int moved = pt.y - this->drag_start_y;
+		int moved = pt.y + this->top - this->drag_start_screen_y;
+		_sheet.drag = 0;
+		if (cancelled) {
+			RelocateMobileWindows();
+			return;
+		}
 		int step = ScaleGUITrad(40);
 		if (moved < -step) {
 			/* Up: the full sheet. */
@@ -1045,9 +1064,8 @@ struct MobileHubTabsWindow : Window {
 			this->Close();
 			RelocateMobileWindows();
 			return;
-		} else {
-			return;
 		}
+		/* A short drag springs back to where it was. */
 		RelocateMobileWindows();
 		this->SetDirty();
 	}
@@ -1997,6 +2015,8 @@ bool IsMobileGhostWidget(const Window *w, WidgetID widget)
 	if (IsMobileSegmentWidget(w, widget)) return true;
 	if (w == nullptr) return false;
 	if (w->window_class == WindowClass::MobileHubTabs) return MobileSkinFloatingShell() && widget >= WID_MHUB_TAB_FIRST && widget <= WID_MHUB_TAB_LAST;
+	/* The menu's rows are a list on one surface, not stacked boxes (the user, 14 Dec); Quit keeps its red. */
+	if (w->window_class == WindowClass::MobileMenu) return MobileSkinOneSurface() && widget != WID_MM_QUIT_GAME;
 	/* The construction tools: without fill in every TrueType skin, Flat too (round 10 design, 4). */
 	return MobileSkinOneSurface() && GetMobileToolLabel(w, widget) != STR_NULL;
 }
@@ -2172,6 +2192,18 @@ struct MobileMenuWindow : Window {
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		if (widget == WID_MM_SEPARATOR) DrawMobileRowLine(r.left, r.right, r.top);
+		/* Skins with mono icons: ▸ as an icon at the row's end, not the pixel font's. */
+		if (widget == WID_MM_MAP_TOOLS && IsMobileSkinned() && GetMobileSkin().mono_icons) {
+			int icon = ScaleGUITrad(14);
+			Rect ir = r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), 0).WithWidth(icon, _current_text_dir != TD_RTL);
+			DrawMobileIconCentred("next", ir, icon, MobileSkinTextPixelColour(MobileSkinText::Button));
+		}
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		if (widget == WID_MM_MAP_TOOLS && IsMobileSkinned() && GetMobileSkin().mono_icons) return GetString(STR_MOBILE_MENU_MAP_TOOLS_PLAIN);
+		return this->Window::GetWidgetString(widget, stringid);
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
@@ -3831,6 +3863,11 @@ bool MobileHandleBack()
 	}
 	if (IsConstructionToolbarOpen()) {
 		CloseConstructionToolbars();
+		return true;
+	}
+	/* Nothing open: Back opens the menu (the user's request, 14 Dec), where Exit and Quit are. */
+	if (_game_mode == GameMode::Normal) {
+		OnMobileMenuClick();
 		return true;
 	}
 	return false;

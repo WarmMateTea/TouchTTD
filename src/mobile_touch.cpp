@@ -31,6 +31,10 @@
 #include "zoom_func.h"
 #include "strings_func.h"
 #include "tile_map.h"
+#include "blitter/factory.hpp"
+#include "core/backup_type.hpp"
+#include "timer/timer.h"
+#include "timer/timer_window.h"
 #include "openttd.h"
 
 #include "widgets/smallmap_widget.h"
@@ -83,6 +87,13 @@ static struct {
 	WidgetID list_scrollbar = INVALID_WIDGET; ///< Scrollbar of the list.
 	int list_start_pos = 0; ///< Scroll position when the drag started.
 	int list_step = 1; ///< Pixels per row.
+	WidgetID list_widget = INVALID_WIDGET; ///< The list itself (drawn shifted by #list_frac).
+	int list_total = 0; ///< Pixels scrolled from the top of the list.
+	int list_frac = 0; ///< Pixels into the top row: the list is drawn this much higher (smooth scrolling).
+	int list_last_y = 0; ///< Finger position at the last move.
+	std::chrono::steady_clock::time_point list_last_time{}; ///< Time of the last move.
+	float list_velocity = 0; ///< Pixels per millisecond, the list moving down positive.
+	bool list_flinging = false; ///< The finger lifted and the list glides on.
 
 	/* Panning or zooming the minimap rather than the main map. */
 	bool on_minimap = false; ///< The one- or two-finger gesture started on the minimap.
@@ -228,6 +239,90 @@ static void PanMainMap(Point from, Point to)
 	main->SetDirty();
 }
 
+/**
+ * Scroll a list to a pixel position: whole rows through its scrollbar, the rest as #_touch.list_frac, drawn shifted
+ * (smooth scrolling, the user's request of 14 Dec).
+ * @param w The list's window.
+ * @param sb Its scrollbar.
+ * @param total Pixels from the top of the list.
+ */
+static void SetListScroll(Window *w, Scrollbar *sb, int total)
+{
+	int step = std::max(1, _touch.list_step);
+	int max_total = std::max(0, static_cast<int>(sb->GetCount()) - static_cast<int>(sb->GetCapacity())) * step;
+	total = Clamp(total, 0, max_total);
+	_touch.list_total = total;
+	int frac = total % step;
+	bool moved = sb->SetPosition(total / step);
+	if (moved || frac != _touch.list_frac) {
+		_touch.list_frac = frac;
+		w->SetDirty();
+	}
+}
+
+/** The finger lifted from a list: glide on while it was moving, then settle on a whole row. */
+static const IntervalTimer<TimerWindow> _list_fling = {std::chrono::milliseconds(16), [](auto) {
+	if (!_touch.list_flinging) return;
+	Window *w = FindWindowById(_touch.list_cls, _touch.list_num);
+	Scrollbar *sb = w != nullptr ? w->GetScrollbar(_touch.list_scrollbar) : nullptr;
+	if (sb == nullptr) {
+		_touch.list_flinging = false;
+		_touch.list_frac = 0;
+		return;
+	}
+	if (std::abs(_touch.list_velocity) > 0.05f) {
+		int before = _touch.list_total;
+		SetListScroll(w, sb, _touch.list_total + static_cast<int>(_touch.list_velocity * 16));
+		_touch.list_velocity *= 0.92f;
+		if (_touch.list_total == before) _touch.list_velocity = 0; // At an end.
+		return;
+	}
+	/* Settle on the nearest whole row, a few pixels a frame. */
+	int step = std::max(1, _touch.list_step);
+	if (_touch.list_frac == 0) {
+		_touch.list_flinging = false;
+		return;
+	}
+	int target = _touch.list_frac * 2 >= step ? _touch.list_total + (step - _touch.list_frac) : _touch.list_total - _touch.list_frac;
+	int delta = target - _touch.list_total;
+	int move = std::clamp(delta / 3 + (delta > 0 ? 1 : -1), -step, step);
+	SetListScroll(w, sb, std::abs(delta) <= 1 ? target : _touch.list_total + move);
+}};
+
+/**
+ * Draw a widget, shifted by the smooth scrolling of its list when a finger (or a fling) is scrolling it: clipped to the
+ * widget, its content moved up by the part of a row scrolled, with one row more so the bottom isn't empty.
+ * @param w The window.
+ * @param r The widget.
+ * @param widget Its index.
+ */
+void DrawMobileWidgetScrolled(const Window *w, const Rect &r, WidgetID widget)
+{
+	bool scrolled = _touch.list_frac != 0 && widget == _touch.list_widget && w->window_class == _touch.list_cls && w->window_number == _touch.list_num;
+	if (!scrolled) {
+		w->DrawWidget(r, widget);
+		return;
+	}
+	Scrollbar *sb = const_cast<Window *>(w)->GetScrollbar(_touch.list_scrollbar);
+	DrawPixelInfo *dpi = _cur_dpi;
+	Rect clip{std::max(r.left, dpi->left), std::max(r.top, dpi->top), std::min(r.right, dpi->left + dpi->width - 1), std::min(r.bottom, dpi->top + dpi->height - 1)};
+	if (sb == nullptr || clip.left > clip.right || clip.top > clip.bottom) {
+		w->DrawWidget(r, widget);
+		return;
+	}
+	DrawPixelInfo shifted = *dpi;
+	shifted.dst_ptr = BlitterFactory::GetCurrentBlitter()->MoveTo(dpi->dst_ptr, clip.left - dpi->left, clip.top - dpi->top);
+	shifted.left = clip.left;
+	shifted.top = clip.top + _touch.list_frac;
+	shifted.width = clip.Width();
+	shifted.height = clip.Height();
+	AutoRestoreBackup dpi_backup(_cur_dpi, &shifted);
+	size_t capacity = sb->GetCapacity();
+	sb->SetCapacity(capacity + 1);
+	w->DrawWidget(r.WithHeight(r.Height() + _touch.list_step), widget);
+	sb->SetCapacity(capacity);
+}
+
 static void StartDrag(Point current)
 {
 	/* On the minimap a finger pans it (a tap still moves the main map there). */
@@ -269,6 +364,11 @@ static void StartDrag(Point current)
 				_touch.list_num = w->window_number;
 				_touch.list_scrollbar = nw->GetScrollbarIndex();
 				_touch.list_start_pos = sb->GetPosition();
+				_touch.list_widget = nw->GetIndex();
+				_touch.list_flinging = false;
+				_touch.list_velocity = 0;
+				_touch.list_last_y = current.y;
+				_touch.list_last_time = std::chrono::steady_clock::now();
 				/* Pixels per row: from the list's size and how many rows it shows (lists may resize by pixel). */
 				_touch.list_step = sb->GetCapacity() > 0 ? std::max<int>(1, nw->current_y / sb->GetCapacity()) : std::max<int>(1, w->resize.step_height > 1 ? w->resize.step_height : GetCharacterHeight(FontSize::Normal));
 				return;
@@ -382,8 +482,13 @@ void TouchMove(int64_t finger, int x, int y)
 			Window *w = FindWindowById(_touch.list_cls, _touch.list_num);
 			Scrollbar *sb = w != nullptr ? w->GetScrollbar(_touch.list_scrollbar) : nullptr;
 			if (sb == nullptr) break;
-			int rows = (_touch.start.y - y) / _touch.list_step;
-			if (sb->SetPosition(std::max(0, _touch.list_start_pos + rows))) w->SetDirty();
+			SetListScroll(w, sb, _touch.list_start_pos * _touch.list_step + (_touch.start.y - y));
+			/* How fast the finger moves, for the fling when it lifts (smoothed). */
+			auto now = std::chrono::steady_clock::now();
+			float dt = std::max(1.0f, std::chrono::duration<float, std::milli>(now - _touch.list_last_time).count());
+			_touch.list_velocity = 0.6f * _touch.list_velocity + 0.4f * (_touch.list_last_y - y) / dt;
+			_touch.list_last_y = y;
+			_touch.list_last_time = now;
 			break;
 		}
 
@@ -451,6 +556,12 @@ void TouchUp(int64_t finger, int x, int y)
 
 		case TouchMode::Dragging:
 			ReleaseLeft({x, y});
+			break;
+
+		case TouchMode::ListScroll:
+			/* Glide on, then settle on a row (smooth scrolling). A finger held still before lifting doesn't fling. */
+			if (std::chrono::steady_clock::now() - _touch.list_last_time > std::chrono::milliseconds(80)) _touch.list_velocity = 0;
+			_touch.list_flinging = true;
 			break;
 
 		case TouchMode::ItemDrag:

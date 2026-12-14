@@ -10,6 +10,8 @@
 #ifndef MOBILE_TOUCH_H
 #define MOBILE_TOUCH_H
 
+#include "window_type.h"
+
 bool IsTouchInputActive();
 bool IsTouchTapPress();
 void MobileHapticTick();
@@ -18,5 +20,7 @@ void TouchMove(int64_t finger, int x, int y);
 void TouchUp(int64_t finger, int x, int y);
 void TouchCancel();
 void TouchTick();
+
+void DrawMobileWidgetScrolled(const struct Window *w, const struct Rect &r, WidgetID widget);
 
 #endif /* MOBILE_TOUCH_H */

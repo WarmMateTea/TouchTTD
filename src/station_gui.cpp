@@ -46,6 +46,11 @@
 #include "dropdown_common_type.h"
 
 #include "mobile_gui.h"
+#include "mobile_skin.h"
+#include "mobile_icons.h"
+#include "stringfilter_type.h"
+#include "timer/timer.h"
+#include "timer/timer_window.h"
 
 #include "safeguards.h"
 
@@ -837,9 +842,243 @@ static WindowDesc _company_stations_desc(
  *
  * @param company whose stations' list show
  */
+/** The company's stations in the mobile layout (the Company hub's Stations tab, the user's request of 14 Dec). */
+struct MobileStationListWindow : Window {
+	static constexpr int ROW = 52; ///< Height of a row: the name over what waits there.
+	static inline const StringID sort_names[] = {STR_SORT_BY_NAME, STR_SORT_BY_WAITING_TOTAL, STR_SORT_BY_RATING_MAX};
+	static inline int sort = 0; ///< Index into #sort_names; kept between openings.
+
+	std::vector<const Station *> stations; ///< The stations shown.
+	QueryString filter_editbox; ///< The search field.
+	StringFilter string_filter{}; ///< Its filter.
+	Scrollbar *vscroll = nullptr;
+
+	MobileStationListWindow(WindowDesc &desc, CompanyID company) : Window(desc), filter_editbox(MAX_LENGTH_STATION_NAME_CHARS * MAX_CHAR_LENGTH, MAX_LENGTH_STATION_NAME_CHARS)
+	{
+		this->CreateNestedTree();
+		this->vscroll = this->GetScrollbar(WID_MSTL_SCROLL);
+		ApplyMobileListSpacing(this, WID_MSTL_FILTER, WID_MSTL_FOOTER);
+		this->FinishInitNested(company);
+		this->owner = company;
+		this->querystrings[WID_MSTL_FILTER] = &this->filter_editbox;
+		this->filter_editbox.cancel_button = QueryString::ACTION_CLEAR;
+		this->BuildList();
+	}
+
+	/** @return The cargo waiting at a station in total. */
+	static uint GetWaiting(const Station *st)
+	{
+		uint total = 0;
+		for (const CargoSpec *cs : _sorted_cargo_specs) total += st->goods[cs->Index()].TotalCount();
+		return total;
+	}
+
+	/** @return The best cargo rating at a station, 0-255; -1 when no cargo has a rating. */
+	static int GetBestRating(const Station *st)
+	{
+		int best = -1;
+		for (const CargoSpec *cs : _sorted_cargo_specs) {
+			if (st->goods[cs->Index()].HasRating()) best = std::max<int>(best, st->goods[cs->Index()].rating);
+		}
+		return best;
+	}
+
+	void BuildList()
+	{
+		this->stations.clear();
+		for (const Station *st : Station::Iterate()) {
+			if (st->owner != this->window_number || st->facilities.None()) continue;
+			if (!this->string_filter.IsEmpty()) {
+				this->string_filter.ResetState();
+				this->string_filter.AddLine(GetString(STR_STATION_NAME, st->index));
+				if (!this->string_filter.GetState()) continue;
+			}
+			this->stations.push_back(st);
+		}
+		switch (sort) {
+			case 0: {
+				std::vector<std::pair<std::string, const Station *>> named;
+				for (const Station *st : this->stations) named.emplace_back(GetString(STR_STATION_NAME, st->index), st);
+				std::ranges::sort(named, [](const auto &a, const auto &b) { return StrNaturalCompare(a.first, b.first) < 0; });
+				this->stations.clear();
+				for (const auto &[name, st] : named) this->stations.push_back(st);
+				break;
+			}
+			case 1: std::ranges::stable_sort(this->stations, [](const Station *a, const Station *b) { return GetWaiting(a) > GetWaiting(b); }); break;
+			case 2: std::ranges::stable_sort(this->stations, [](const Station *a, const Station *b) { return GetBestRating(a) > GetBestRating(b); }); break;
+		}
+		this->vscroll->SetCount(this->stations.size());
+		this->SetDirty();
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
+	{
+		switch (widget) {
+			case WID_MSTL_LIST:
+				fill.height = resize.height = ScaleGUITrad(ROW);
+				size.height = 3 * ScaleGUITrad(ROW);
+				break;
+			case WID_MSTL_FOOTER:
+				size.height = std::max<uint>(size.height, ScaleGUITrad(MobileSkinOneSurface() ? MOBILE_LIST_FOOTER : 24));
+				break;
+		}
+	}
+
+	void OnResize() override
+	{
+		this->vscroll->SetCapacityFromWidget(this, WID_MSTL_LIST);
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		if (widget == WID_MSTL_FOOTER) return GetString(STR_MOBILE_STATIONS_COUNT, this->stations.size());
+		return this->Window::GetWidgetString(widget, stringid);
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		switch (widget) {
+			case WID_MSTL_SORT:
+				DrawMobileIconCentred("settings", r, ScaleGUITrad(18), IsMobileSkinned() ? MobileSkinTextPixelColour(MobileSkinText::Button) : PC_BLACK);
+				break;
+
+			case WID_MSTL_FOOTER: {
+				int height = ScaleGUITrad(MobileSkinOneSurface() ? MOBILE_LIST_FOOTER : 24);
+				Rect row = r.WithHeight(height, true);
+				DrawMobileListFooterLine(row);
+				DrawString(row.left, row.right, CentreBounds(row.top, row.bottom + 1, GetCharacterHeight(FontSize::Normal)), this->GetWidgetString(widget, STR_NULL), MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black));
+				break;
+			}
+
+			case WID_MSTL_LIST: {
+				Rect tr = GetMobileListTextRect(r);
+				if (this->stations.empty()) {
+					DrawString(tr, STR_MOBILE_STATIONS_NONE, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black));
+					break;
+				}
+				int line = GetCharacterHeight(FontSize::Normal);
+				int row = ScaleGUITrad(ROW);
+				auto [first, last] = this->vscroll->GetVisibleRangeIterators(this->stations);
+				for (auto it = first; it != last; ++it) {
+					const Station *st = *it;
+					Rect rr = tr.WithHeight(row);
+					if (it != first) DrawMobileRowLine(rr.left, rr.right, rr.top);
+					int y = CentreBounds(rr.top, rr.bottom + 1, 2 * line);
+					/* The best rating at the end; the name over the cargo waiting most. */
+					int rating = GetBestRating(st);
+					int rating_width = 0;
+					if (rating >= 0) {
+						std::string pct = GetString(STR_MOBILE_STATIONS_RATING, rating * 100 / 255);
+						rating_width = GetStringBoundingBox(pct).width + ScaleGUITrad(8);
+						DrawString(rr.left, rr.right, CentreBounds(rr.top, rr.bottom + 1, line), pct, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black), AlignmentH::End);
+					}
+					Rect text = rr.Indent(rating_width, _current_text_dir != TD_RTL);
+					DrawString(text.left, text.right, y, GetString(STR_STATION_NAME, st->index), TextColour::Black);
+					CargoType most = INVALID_CARGO;
+					uint amount = 0;
+					for (const CargoSpec *cs : _sorted_cargo_specs) {
+						uint n = st->goods[cs->Index()].TotalCount();
+						if (n > amount) {
+							amount = n;
+							most = cs->Index();
+						}
+					}
+					std::string waiting = most == INVALID_CARGO ? GetString(STR_MOBILE_STATIONS_NOTHING_WAITING) : GetString(STR_MOBILE_STATIONS_WAITING, most, amount);
+					DrawString(text.left, text.right, y + line, waiting, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black));
+					tr.top += row;
+				}
+				break;
+			}
+		}
+	}
+
+	const Station *GetStationAt(int y) const
+	{
+		auto it = this->vscroll->GetScrolledItemFromWidget(this->stations, y, this, WID_MSTL_LIST, WidgetDimensions::scaled.framerect.top, ScaleGUITrad(ROW));
+		return it == this->stations.end() ? nullptr : *it;
+	}
+
+	void OnClick(Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		switch (widget) {
+			case WID_MSTL_SORT: ShowDropDownMenu(this, sort_names, sort, WID_MSTL_SORT, 0, 0); break;
+			case WID_MSTL_LIST:
+				/* A tap opens the station; a long press shows it on the map. */
+				if (const Station *st = this->GetStationAt(pt.y); st != nullptr) ShowStationViewWindow(st->index);
+				break;
+		}
+	}
+
+	bool OnLongPress(Point pt, WidgetID widget) override
+	{
+		if (widget != WID_MSTL_LIST) return false;
+		const Station *st = this->GetStationAt(pt.y);
+		if (st == nullptr) return false;
+		ScrollMainWindowToTile(st->xy);
+		return true;
+	}
+
+	std::string GetMobileDropDownTitle(WidgetID widget) const override
+	{
+		return widget == WID_MSTL_SORT ? GetString(STR_MOBILE_STATIONS_SORT) : std::string{};
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget != WID_MSTL_SORT) return;
+		sort = index;
+		this->BuildList();
+	}
+
+	void OnEditboxChanged(WidgetID wid) override
+	{
+		if (wid != WID_MSTL_FILTER) return;
+		this->string_filter.SetFilterTerm(this->filter_editbox.text.GetText());
+		this->vscroll->SetPosition(0);
+		this->BuildList();
+	}
+
+	void OnInvalidateData([[maybe_unused]] int data = 0, [[maybe_unused]] bool gui_scope = true) override
+	{
+		if (gui_scope) this->BuildList();
+	}
+
+	const IntervalTimer<TimerWindow> refresh = {std::chrono::seconds(3), [this](auto) {
+		this->SetDirty(); // Waiting cargo and ratings change.
+	}};
+};
+
+/* In the Company hub, whose tabs are the title. */
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_station_list_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_HORIZONTAL), SetPadding(4), SetPIP(0, 4, 0),
+			NWidget(WWT_EDITBOX, Colours::Grey, WID_MSTL_FILTER), SetMinimalSize(120, 40), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_MOBILE_SEARCH_STATIONS, STR_LIST_FILTER_TOOLTIP),
+			NWidget(WWT_PUSHBTN, Colours::Grey, WID_MSTL_SORT), SetMinimalSize(40, 40), SetToolTip(STR_TOOLTIP_SORT_CRITERIA),
+		EndContainer(),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_MSTL_LIST), SetFill(1, 1), SetResize(1, 1), SetScrollbar(WID_MSTL_SCROLL), EndContainer(),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_MSTL_SCROLL),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey), SetResize(0, 1),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_MSTL_FOOTER), SetMinimalSize(0, 24), SetPadding(0, 4, 0, 4), SetFill(1, 1), SetResize(1, 0),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_station_list_desc(
+	WindowPosition::Manual, {}, 300, 300,
+	WindowClass::StationList, WindowClass::None,
+	{},
+	_nested_mobile_station_list_widgets
+);
+
 void ShowCompanyStations(CompanyID company)
 {
 	if (!Company::IsValidID(company)) return;
+	if (IsMobileLayout()) {
+		if (BringWindowToFrontById(WindowClass::StationList, company) == nullptr) new MobileStationListWindow(_mobile_station_list_desc, company);
+		return;
+	}
 
 	AllocateWindowDescFront<CompanyStationsWindow>(_company_stations_desc, company);
 }

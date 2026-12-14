@@ -778,6 +778,7 @@ static void DrawRoundedOutline(const Rect &r, int radius, PixelColour colour, in
 /** The window being painted, in its own coordinates, and whether its one surface is drawn yet (round 10, 1). */
 static Rect _paint_window{};
 static bool _paint_surface_drawn = false;
+static bool _paint_popup = false; ///< The window being painted is a popup (a list, a menu): its own rounded corners, even over a sheet.
 static DrawPixelInfo *_paint_dpi = nullptr; ///< The clip of the window paint: the surface is drawn in it, not in a widget's own clip.
 
 /**
@@ -810,7 +811,8 @@ static void DrawWindowSurface(const Rect &r, MobileSkinSurface s)
 	uint8_t corners = CORNERS_ALL;
 	Point o = GetPaintScreenOffset();
 	Rect screen = r.Translate(o.x, o.y);
-	if (Rect slot; GetMobileSheetRect(slot) && slot.Contains({screen.left, screen.top}) && slot.Contains({screen.right, screen.bottom})) {
+	/* A sheet's window rounds only the slot's corners; a popup over a sheet (a list, the Borrow amounts) keeps its own. */
+	if (Rect slot; !_paint_popup && GetMobileSheetRect(slot) && slot.Contains({screen.left, screen.top}) && slot.Contains({screen.right, screen.bottom})) {
 		corners = 0;
 		if (screen.top == slot.top && screen.left == slot.left) corners |= CORNER_TL;
 		if (screen.top == slot.top && screen.right == slot.right) corners |= CORNER_TR;
@@ -1300,7 +1302,11 @@ PixelColour MobileSkinSelectTextColour(PixelColour classic)
 void MobileSkinBeginWindowPaint(const Window *w)
 {
 	_mobile_skin_darkened.clear();
-	if (w != nullptr) _paint_window = {0, 0, w->width - 1, w->height - 1};
+	if (w != nullptr) {
+		_paint_window = {0, 0, w->width - 1, w->height - 1};
+		WindowClass cls = w->window_class;
+		_paint_popup = cls == WindowClass::DropdownMenu || cls == WindowClass::MobilePieceMenu || cls == WindowClass::MobileMenu || cls == WindowClass::MobileBuildMenu || cls == WindowClass::ConfirmPopupQuery || cls == WindowClass::ToolTips;
+	}
 	_paint_surface_drawn = w == nullptr; // A window that drew its own surface (the pill) gets no second one.
 	if (w != nullptr) _paint_dpi = _cur_dpi;
 }
@@ -1697,13 +1703,13 @@ void DrawMobileSoftFill(const Rect &r, int radius)
 }
 
 /**
- * A scrim: black 35 % (round 10 design, 6), in every skin. A palette blitter darkens with the transparency recolour.
+ * A scrim: black 55 % (round 10 design, 6, darkened at the user's request), in every skin. A palette blitter darkens with the transparency recolour.
  * @param r The area.
  */
 void DrawMobileScrim(const Rect &r)
 {
 	if (BlitterFactory::GetCurrentBlitter()->GetScreenDepth() == 32) {
-		GfxFillRectRGBA(r, Colour(0, 0, 0, 89));
+		GfxFillRectRGBA(r, Colour(0, 0, 0, 140)); // 55 %: 35 % was too light over the map (the user, 14 Dec).
 	} else {
 		GfxFillRect(r, PALETTE_TO_TRANSPARENT, FillRectMode::Recolour);
 	}

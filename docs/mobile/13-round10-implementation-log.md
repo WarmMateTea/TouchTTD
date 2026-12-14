@@ -540,3 +540,30 @@ Everything in the backlog that doesn't wait on the phone or the designer:
 - **Console on the phone:** `input text` kept the lowercase this time; the console works for commands now.
 - **Designer screenshots** (`screenshots/round10/phone/`): Glass World, rail toolbar, More, station picker, settings dropdown; Night World and settings dropdown.
 - **Interrupted:** while taking Night's rail toolbar, the phone switched to the user's Claude app. The two screenshots taken then showed the user's own app and were deleted unseen beyond the first. I stopped there. **The game is left in Night**; it was Classic. Restore Classic, or ask the user, next time.
+
+## Part AD: the user's list of 14 Dec
+
+Looked at on the phone first (test game, Night), then fixed:
+
+- **Dropdown controls** (Vehicles' All and Name, World's filters, the map's Contours, every `WWT_DROPDOWN` / `NWID_BUTTON_DROPDOWN`): in the TrueType skins `DrawButtonDropdown` draws one soft control (radius 10), not two square boxes, with the text and a mono ▾ (▴ while open) inside. When open it's in select.
+- **Dropdown lists:**
+  - **Rounded:** `DrawWindowSurface` treated any window lying inside the sheet slot as part of the sheet and squared its corners, which squared the Borrow and Repay lists. Popups (lists, menus, the piece menu, queries, tooltips) are excluded (`_paint_popup`).
+  - **Rows:** inset at both ends, so the ✓ of the chosen row is off the border (the rail type list).
+  - **Position:** a list keeps 8 from the screen edges.
+- **Scrim:** black 55 % (was 35 %).
+- **Menu:** its rows are ghosts on the one surface, a list rather than stacked boxes whose corners overlapped; Quit keeps its red. "Map tools" has a mono ▸.
+- **Back with nothing open** opens the menu (`MobileHandleBack`).
+- **Stations tab:** a new `MobileStationListWindow` (station_gui.cpp; widgets `WID_MSTL_*`), replacing the desktop window squeezed into the sheet:
+  - a search field and a sort button (Name, Total waiting, Highest rating);
+  - 52 px rows: the name over the cargo waiting most, the best rating at the end;
+  - a footer count;
+  - a tap opens the station, a long press shows it on the map.
+- **Drawer drag:** the hub sheet follows the finger while its grabber, title or tabs are dragged (`OnLongPressMove`, `SheetState::drag` applied in `GetSheetSlot`), then settles full, half or closed on lift; a short drag springs back.
+- **Smooth scrolling:** lists scrolled by finger move by pixels, not whole rows.
+  - While scrolling, the list is drawn shifted up by the part-row distance, clipped to the list, with one extra row (`DrawMobileWidgetScrolled`, called from `widget.cpp` for every widget; it only acts on the list being scrolled).
+  - On lift, a fling glides on and settles on a whole row (`_list_fling`, 16 ms).
+  - Works for every list, since it hooks the shared drawing.
+- **Level & build while paused:** a station on uneven ground can be queued (Queue); when the game resumes it's levelled, then built (`QueuedConstruction::level_tile`). Its row reads "Level & build · Station: …".
+- **Levelling refused:** when the station's corners can't be levelled (a neighbouring tile can't move), the status says "Ground isn't level, and can't be levelled here: <reason>". This is what the phone showed on 13 Dec, without the reason.
+- **Screenshots:** `screenshots/round10/P-dropdowns-menu-night.png`, `P-station-list-night.png`, `P-rail-type-list-inset.png`, `P-borrow-list-rounded.png`.
+- **Touch only, checked on the phone:** drawer drag, smooth scrolling, Back.

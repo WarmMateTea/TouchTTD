@@ -905,6 +905,7 @@ STR_MOBILE_BUILD_LANDSCAPE                                      :Landscape
 STR_MOBILE_MENU_MESSAGES                                        :Messages and news history
 STR_MOBILE_MENU_SETTINGS                                        :Settings
 STR_MOBILE_MENU_SCRIPTS                                         :AI / game script settings
+STR_MOBILE_MENU_MAP_TOOLS_PLAIN                                 :Map tools
 STR_MOBILE_MENU_MAP_TOOLS                                       :Map tools {RIGHT_ARROW}
 STR_MOBILE_MENU_MUSIC                                           :Music and sound
 STR_MOBILE_MENU_QUIT                                            :Exit to main menu
@@ -1064,6 +1065,7 @@ STR_MOBILE_ROAD_ONE_WAY                                         :One-way
 STR_MOBILE_ROAD_X                                               :Road NE-SW
 STR_MOBILE_ROAD_Y                                               :Road NW-SE
 STR_MOBILE_BUILD_HINT_WAYPOINT                                  :Tap or drag along a straight track
+STR_MOBILE_BUILD_LEVEL_IMPOSSIBLE                               :Ground isn't level, and can't be levelled here: {RAW_STRING}
 STR_MOBILE_BUILD_STATUS_LEVEL_OFFER                             :Ground isn't level{}Build levels it first: {CURRENCY_LONG}, then builds the station
 STR_MOBILE_BUILD_STATUS_STATION                                 :Station: {NUM} × {NUM} · {RAW_STRING}{}Drag a corner to resize
 STR_MOBILE_BUILD_STATUS_STATION_JOIN                            :Station: {NUM} × {NUM} · {RAW_STRING}{}Joins {STATION} · drag a corner to resize
@@ -1121,6 +1123,7 @@ STR_MOBILE_QUEUE_TITLE                                          :Queued while pa
 STR_MOBILE_QUEUE_NOTE                                           :Built in this order when the game resumes. Total {CURRENCY_LONG} (you have {CURRENCY_LONG}). Money is not set aside: if something costs more by then, it may fail.
 STR_MOBILE_QUEUE_CLEAR                                          :{RED}Clear all...
 STR_MOBILE_QUEUE_RESUME                                         :{WHITE}Resume and build
+STR_MOBILE_QUEUE_LEVEL_AND_BUILD                                :Level & build · {RAW_STRING}
 STR_MOBILE_QUEUE_REMOVE_CAPTION                                 :Queued item {NUM}
 STR_MOBILE_QUEUE_REMOVE_QUERY                                   :Remove from the queue? {RAW_STRING}
 STR_MOBILE_QUEUE_REMOVE                                         :Remove
@@ -1647,6 +1650,13 @@ STR_MOBILE_TOOL_LEVEL                                           :Level
 STR_MOBILE_TOOL_BUY_LAND                                        :Buy land
 STR_MOBILE_TOOL_SIGN                                            :Sign
 STR_MOBILE_TOOL_MORE                                            :More
+STR_MOBILE_SEARCH_STATIONS                                      :Search stations
+STR_MOBILE_STATIONS_COUNT                                       :{NUM} station{P "" s}
+STR_MOBILE_STATIONS_NONE                                        :No stations yet: build one from the Build button
+STR_MOBILE_STATIONS_RATING                                      :{NUM}%
+STR_MOBILE_STATIONS_WAITING                                     :{CARGO_LONG} waiting
+STR_MOBILE_STATIONS_NOTHING_WAITING                             :Nothing waiting
+STR_MOBILE_STATIONS_SORT                                        :Sort stations
 STR_MOBILE_SEARCH_TOWNS                                         :Search towns
 STR_MOBILE_CHIP_RAIL_TYPE                                       :RAIL TYPE
 STR_MOBILE_CHIP_ARROW                                           :{DOWN_ARROW}

@@ -192,6 +192,8 @@ struct QueuedConstruction {
 	PendingSelection sel; ///< What to build.
 	Money cost; ///< Its estimate when it was queued.
 	std::string text; ///< What it is, as the status line said ("Track: 9 tiles · £810").
+	TileIndex level_tile = INVALID_TILE; ///< A station on uneven ground: level this corner area first...
+	TileIndex level_start = INVALID_TILE; ///< ...to this corner's height.
 };
 static std::vector<QueuedConstruction> _mobile_build_queue;
 static constexpr size_t MOBILE_BUILD_QUEUE_MAX = 20; ///< At most this many waiting constructions.
@@ -303,6 +305,7 @@ static void RestoreSelection(const PendingSelection &sel)
  * @param sel The selection.
  */
 static bool PickOfferedBridge(uint length, RailType railtype, BridgeType &type);
+static std::string CapitaliseError(std::string text);
 static bool PlanAreaLevelling(const TileArea &ta, TileIndex &tile, TileIndex &start);
 
 /** Pieces the Curve tool lays between two bends, for each gui.mobile_curve_style: tight, normal, gentle. */
@@ -717,11 +720,12 @@ static bool PlanAreaLevelling(const TileArea &ta, TileIndex &tile, TileIndex &st
  * @param[out] cost What it costs.
  * @return Whether it works.
  */
-static bool LevelStationGround(TileIndex tile, TileIndex start, bool estimate_only, Money &cost)
+static bool LevelStationGround(TileIndex tile, TileIndex start, bool estimate_only, Money &cost, std::string *error = nullptr)
 {
 	CommandResultCapture capture(estimate_only);
 	Command<Commands::LevelLand>::Post(STR_ERROR_CAN_T_LEVEL_LAND_HERE, tile, start, false, LevelMode::Level);
 	cost = capture.cost;
+	if (capture.failed && error != nullptr) *error = capture.error.empty() ? GetString(capture.error_summary) : capture.error.GetDecodedString();
 	return !capture.failed;
 }
 
@@ -788,9 +792,20 @@ static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 	if (estimate_only && result.failed && !result.paused && sel.station && !sel.IsRoadStop() && _settings_client.gui.mobile_level_for_stations &&
 			result.error.find(GetString(STR_ERROR_FLAT_LAND_REQUIRED)) != std::string::npos) {
 		Money cost;
-		if (PlanAreaLevelling(sel.Area(), result.level_tile, result.level_start) && LevelStationGround(result.level_tile, result.level_start, true, cost)) {
-			result.level_offer = true;
-			result.level_cost = cost;
+		std::string why;
+		if (PlanAreaLevelling(sel.Area(), result.level_tile, result.level_start)) {
+			if (LevelStationGround(result.level_tile, result.level_start, true, cost, &why)) {
+				result.level_offer = true;
+				result.level_cost = cost;
+				/* Paused: it can wait in the queue, levelled first when the game runs (the user, 14 Dec). */
+				if (_pause_mode.Any()) {
+					result.paused = true;
+					result.queueable = !_networking && _mobile_build_queue.size() < MOBILE_BUILD_QUEUE_MAX;
+				}
+			} else {
+				/* Levelling the station's corners moves its neighbours' corners too: one may not move (a house). Say why. */
+				result.error = GetString(STR_MOBILE_BUILD_LEVEL_IMPOSSIBLE, CapitaliseError(why));
+			}
 		}
 	}
 	return result;
@@ -2448,8 +2463,16 @@ void MobileBuildConfirm()
 		/* Paused: the construction waits; nothing is spent yet (round 9 design, 7). */
 		std::string text = GetSelectionCostText(_mb.sel, _mb.estimate.cost);
 		if (_mb.tool_name != STR_NULL) text = GetString(STR_MOBILE_BUILD_STATUS_TOOL, _mb.tool_name, text);
-		_mobile_build_queue.push_back({_mb.sel, _mb.estimate.cost, std::move(text)});
-		_mobile_build_queue_cost += _mb.estimate.cost;
+		QueuedConstruction item{_mb.sel, _mb.estimate.cost, std::move(text)};
+		if (_mb.estimate.level_offer) {
+			/* Levelled first when the queue runs; the status said so. */
+			item.level_tile = _mb.estimate.level_tile;
+			item.level_start = _mb.estimate.level_start;
+			item.cost = _mb.estimate.level_cost;
+			item.text = GetString(STR_MOBILE_QUEUE_LEVEL_AND_BUILD, item.text);
+		}
+		_mobile_build_queue_cost += item.cost;
+		_mobile_build_queue.push_back(std::move(item));
 		SetWindowDirty(WindowClass::MobileBuildQueue, 0);
 		ReleaseHighlight();
 		_mb.estimate = {};
@@ -3043,6 +3066,16 @@ static void RunMobileBuildQueue()
 	std::vector<std::pair<PendingSelection, bool>> undos;
 	bool undoable = true;
 	for (const QueuedConstruction &item : queue) {
+		if (item.level_tile != INVALID_TILE) {
+			/* A station on uneven ground: level it first. */
+			Money level_cost;
+			std::string why;
+			if (!LevelStationGround(item.level_tile, item.level_start, false, level_cost, &why)) {
+				if (first_error.empty()) first_error = why;
+				continue;
+			}
+			cost += level_cost;
+		}
 		UndoPlan plan = PlanUndo(item.sel);
 		BuildResult result = TrySelection(item.sel, false);
 		if (result.failed) {
