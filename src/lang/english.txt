@@ -1083,8 +1083,7 @@ STR_MOBILE_BUILD_ROTATE                                         :{BLACK}Turn
 STR_MOBILE_BUILD_ROTATE_TOOLTIP                                 :{BLACK}Turn the depot's entrance clockwise
 STR_MOBILE_STATION_TITLE                                        :Station
 STR_MOBILE_STATION_CLOSE_TOOLTIP                                :{BLACK}Stop building stations
-STR_MOBILE_STATION_ALONG_X                                      :NE-SW
-STR_MOBILE_STATION_ALONG_Y                                      :NW-SE
+STR_MOBILE_STATION_ALONG                                        :Along
 STR_MOBILE_STATION_TYPE_ITEM                                    :{STRING} › {STRING}
 STR_MOBILE_STATION_TRACKS                                       :Tracks
 STR_MOBILE_STATION_TRACKS_VALUE                                 :Tracks: {NUM}
@@ -1113,6 +1112,7 @@ STR_MOBILE_STOP_FOLLOWS_ROAD                                    :Follows the roa
 STR_MOBILE_STOP_COVERAGE_LATER                                  :{BLACK}Accepts and supplies appear once the stop is placed.
 STR_MOBILE_STATION_JOIN_TOOLTIP                                 :{BLACK}Which station the new part belongs to
 STR_MOBILE_STATUS_PAUSED                                        :Paused
+STR_MOBILE_STATUS_PAUSED_AWAY                                   :Paused while you were away
 STR_MOBILE_RESUME_BANNER                                        :Paused while you were away · tap {RIGHT_ARROW} to continue
 STR_MOBILE_BUILD_STATUS_PAUSED                                  :Paused · tap {RIGHT_ARROW} to build
 STR_MOBILE_BUILD_STATUS_PAUSED_QUEUE                            :Paused · Queue adds it{}Tap here to resume
@@ -1770,7 +1770,14 @@ STR_MOBILE_VEHICLE_SELL_TITLE                                   :Sell this vehic
 STR_MOBILE_VEHICLE_SELL_TEXT                                    :{VEHICLE} is sold for its value.
 STR_MOBILE_VEHICLE_SELL_VERB                                    :Sell
 STR_MOBILE_TRAIN_LIST_AT_STATION                                :Trains calling at {STATION}
-STR_MOBILE_TRAIN_LIST_EMPTY                                     :No vehicles yet
+STR_MOBILE_LIST_EMPTY_TRAIN                                     :No trains yet
+STR_MOBILE_LIST_EMPTY_ROAD                                      :No road vehicles yet
+STR_MOBILE_LIST_EMPTY_SHIP                                      :No ships yet
+STR_MOBILE_LIST_EMPTY_AIRCRAFT                                  :No aircraft yet
+STR_MOBILE_LIST_EMPTY_HINT_TRAIN                                :Build a depot, then buy a train there
+STR_MOBILE_LIST_EMPTY_HINT_ROAD                                 :Build a depot, then buy a vehicle there
+STR_MOBILE_LIST_EMPTY_HINT_SHIP                                 :Build a ship depot, then buy a ship there
+STR_MOBILE_LIST_EMPTY_HINT_AIRCRAFT                             :Build an airport, then buy an aircraft at its hangar
 STR_MOBILE_ORDERS_EMPTY                                         :No stops yet
 STR_MOBILE_ORDERS_MENU                                          :...
 STR_MOBILE_ORDERS_ADD_STOPS                                     :+ Add stops

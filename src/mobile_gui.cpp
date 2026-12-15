@@ -710,8 +710,12 @@ static void OpenBuildCategory(BuildCategory category)
 
 /* --- Status pill --- */
 
+static bool _mobile_paused_away = false; ///< The TrueType skins: the pill says "Paused while you were away" (round 11 design, 3.1).
+
 /** The status pill: pause, fast forward, and the date and money. */
 struct MobileStatusWindow : Window {
+	bool shown_away = false; ///< The pill was laid out for "Paused while you were away".
+
 	MobileStatusWindow(WindowDesc &desc) : Window(desc)
 	{
 		this->InitNested(0);
@@ -735,6 +739,7 @@ struct MobileStatusWindow : Window {
 		if (capsule) size.height = ScaleGUITrad(32);
 
 		Dimension date = GetStringBoundingBox(GetString(STR_JUST_DATE_LONG, GetParamMaxValue(TimerGameCalendar::DateAtStartOfYear(CalendarTime::MAX_YEAR).base())));
+		if (_mobile_paused_away) date = maxdim(date, GetStringBoundingBox(GetString(STR_MOBILE_STATUS_PAUSED_AWAY)));
 		Dimension money = GetStringBoundingBox(GetString(STR_JUST_CURRENCY_LONG, GetParamMaxDigits(10)), MobileBoldFont());
 		/* Date and money side by side on one line, in every skin (round 9 design, 3.7). */
 		size.width = std::max<uint>(size.width, date.width + ScaleGUITrad(7) + money.width + ScaleGUITrad(7) + ScaleGUITrad(11));
@@ -778,7 +783,7 @@ struct MobileStatusWindow : Window {
 		int y = CentreBounds(r.top, r.bottom, line_height);
 		bool rtl = _current_text_dir == TD_RTL;
 		/* While paused the date reads "Paused", so a game left paused (e.g. by leaving the app) is obvious. */
-		std::string date = _pause_mode.Any() ? GetString(STR_MOBILE_STATUS_PAUSED) : GetString(STR_JUST_DATE_LONG, TimerGameCalendar::date);
+		std::string date = _pause_mode.Any() ? GetString(_mobile_paused_away ? STR_MOBILE_STATUS_PAUSED_AWAY : STR_MOBILE_STATUS_PAUSED) : GetString(STR_JUST_DATE_LONG, TimerGameCalendar::date);
 		/* Constructions waiting for the game to run (round 9 design, 7); Glass and Night show them as a chip. */
 		bool chip = MobileSkinFloatingShell() && GetMobileBuildQueueSize() > 0;
 		if (_pause_mode.Any() && GetMobileBuildQueueSize() > 0 && !chip) date = GetString(STR_MOBILE_STATUS_PAUSED_QUEUED, GetMobileBuildQueueSize());
@@ -834,6 +839,13 @@ struct MobileStatusWindow : Window {
 			RelocateMobileWindows();
 		}
 		this->shown_queue = GetMobileBuildQueueSize();
+		/* "Paused while you were away" lasts until the game runs again (round 11 design, 3.1). */
+		if (!_pause_mode.Any()) _mobile_paused_away = false;
+		if (this->shown_away != _mobile_paused_away) {
+			this->shown_away = _mobile_paused_away;
+			this->ReInit();
+			RelocateMobileWindows();
+		}
 		if (this->IsWidgetLowered(WID_MS_PAUSE) != _pause_mode.Any()) {
 			this->ToggleWidgetLoweredState(WID_MS_PAUSE);
 			/* Paused, the button shows what tapping it does: play. */
@@ -2758,17 +2770,21 @@ struct MobileBuildQueueWindow : Window {
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_MBQ_SCROLL);
 		this->FinishInitNested(0);
+		/* The sheet is as tall as the rows it has (round 11 design, 3.4). */
+		this->vscroll->SetCount(GetMobileBuildQueueSize());
 	}
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
 	{
 		switch (widget) {
 			case WID_MBQ_LIST:
+				/* One row at least; the sheet grows with the queue (round 11 design, 3.4: it was three rows tall for one). */
 				fill.height = resize.height = ScaleGUITrad(ROW);
-				size.height = ScaleGUITrad(ROW) * 3;
+				size.height = ScaleGUITrad(ROW);
 				break;
 			case WID_MBQ_NOTE:
-				size.height = GetCharacterHeight(FontSize::Small) * 3 + ScaleGUITrad(8);
+				/* The normal font: the small one was unreadable on the phone (round 11 design, 3.4). */
+				size.height = GetCharacterHeight(FontSize::Normal) * 2 + ScaleGUITrad(8);
 				break;
 		}
 	}
@@ -2809,8 +2825,13 @@ struct MobileBuildQueueWindow : Window {
 					/* The badge with the order, the construction, and ✕ to take it out. */
 					int badge = ScaleGUITrad(24);
 					Rect b = row.WithWidth(badge, rtl).WithY(CentreBounds(row.top, row.bottom + 1, badge), CentreBounds(row.top, row.bottom + 1, badge) + badge - 1);
-					DrawMobileRowHighlight(b);
-					DrawString(b.left, b.right, CentreBounds(b.top, b.bottom + 1, line), GetString(STR_JUST_INT, i + 1), TextColour::Black, AlignmentH::Centre);
+					if (IsMobileSkinned()) {
+						/* The map's round select badge (round 11 design, 3.4). */
+						DrawMobileQueueBadge((b.left + b.right + 1) / 2, (b.top + b.bottom + 1) / 2, static_cast<int>(i + 1));
+					} else {
+						DrawMobileRowHighlight(b);
+						DrawString(b.left, b.right, CentreBounds(b.top, b.bottom + 1, line), GetString(STR_JUST_INT, i + 1), TextColour::Black, AlignmentH::Centre);
+					}
 					Rect x = row.WithWidth(ScaleGUITrad(40), !rtl);
 					if (!DrawMobileIconCentred("close", x, ScaleGUITrad(16), IsMobileSkinned() ? MobileSkinTextPixelColour(MobileSkinText::Secondary) : PC_BLACK)) {
 						DrawString(x.left, x.right, CentreBounds(x.top, x.bottom + 1, line), STR_MOBILE_CROSS, TextColour::Black, AlignmentH::Centre);
@@ -2834,7 +2855,7 @@ struct MobileBuildQueueWindow : Window {
 			case WID_MBQ_NOTE: {
 				const Company *c = Company::GetIfValid(_local_company);
 				std::string note = GetString(STR_MOBILE_QUEUE_NOTE, GetMobileBuildQueueCost(), c != nullptr ? c->money : Money(0));
-				DrawStringMultiLine(r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), ScaleGUITrad(4)), note, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black), AlignmentH::Start, false, FontSize::Small);
+				DrawStringMultiLine(r.Shrink(ScaleGUITrad(MOBILE_TEXT_INSET), ScaleGUITrad(4)), note, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black));
 				break;
 			}
 		}
@@ -3781,10 +3802,17 @@ void ShowMobileQueueResult(const std::string &text, bool failed)
 	RelocateMobileWindows();
 }
 
-/** Tell the player the game waited for them: a yellow banner; tapping it continues the game. */
+/**
+ * Tell the player the game waited for them. The TrueType skins say it in the pill until the game runs again (round 11
+ * design, 3.1); the classic skins show a yellow banner, and tapping it continues the game.
+ */
 void ShowMobileResumeBanner()
 {
 	if (!IsMobileLayout() || _game_mode != GameMode::Normal || !_pause_mode.Test(PauseMode::Normal)) return;
+	if (MobileSkinOneSurface()) {
+		_mobile_paused_away = true;
+		return;
+	}
 	CloseWindowById(WindowClass::MobileError, 0);
 	new MobileErrorWindow(_mobile_error_desc, GetString(STR_MOBILE_RESUME_BANNER), true);
 	RelocateMobileWindows();
@@ -3909,7 +3937,8 @@ bool MobileHandleBack()
 		OnMobileMenuClick();
 		return true;
 	}
-	return false;
+	/* Back never leaves the game: that is "Exit to main menu" and "Quit game" (round 11 design, 2). */
+	return true;
 }
 
 /**

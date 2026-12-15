@@ -2553,7 +2553,8 @@ void MobileBuildConfirm()
 	if (MobileBuildCanQueue()) {
 		/* Paused: the construction waits; nothing is spent yet (round 9 design, 7). */
 		std::string text = GetSelectionCostText(_mb.sel, _mb.estimate.cost);
-		if (_mb.tool_name != STR_NULL) text = GetString(STR_MOBILE_BUILD_STATUS_TOOL, _mb.tool_name, text);
+		/* "Station: 1 × 5 · £1,665" already names it: no "Station: Station: ...". */
+		if (_mb.tool_name != STR_NULL && !text.starts_with(GetString(_mb.tool_name))) text = GetString(STR_MOBILE_BUILD_STATUS_TOOL, _mb.tool_name, text);
 		QueuedConstruction item{_mb.sel, _mb.estimate.cost, std::move(text)};
 		if (_mb.estimate.level_offer) {
 			/* Levelled first when the queue runs; the status said so. */

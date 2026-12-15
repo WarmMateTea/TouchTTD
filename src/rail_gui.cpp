@@ -2201,7 +2201,27 @@ public:
 			}
 		}
 		int ty = ir.bottom - ScaleGUITrad(6) - line + 1;
-		DrawString(ir.left, ir.right, ty, axis == Axis::X ? STR_MOBILE_STATION_ALONG_X : STR_MOBILE_STATION_ALONG_Y, TextColour::Black, AlignmentH::Centre);
+		/* "Along ↗" / "Along ↘" (round 11 design, 3.5). The fonts have no diagonal arrows, so the arrow is drawn. */
+		std::string label = GetString(STR_MOBILE_STATION_ALONG);
+		int arrow = line * 3 / 4;
+		int gap = ScaleGUITrad(4);
+		int width = GetStringBoundingBox(label).width + gap + arrow;
+		int left = CentreBounds(ir.left, ir.right + 1, width);
+		bool rtl = _current_text_dir == TD_RTL;
+		int text_end = DrawString(rtl ? left + arrow + gap : left, rtl ? ir.right : left + width - arrow - gap, ty, label, TextColour::Black);
+		int ax = rtl ? left : text_end + gap;
+		int ay = ty + (line - arrow) / 2;
+		PixelColour colour = IsMobileSkinned() ? MobileSkinTextPixelColour(MobileSkinText::Primary) : PC_BLACK;
+		int thick = std::max(1, ScaleGUITrad(1) * 3 / 2);
+		int head = std::max(2, arrow / 2);
+		/* X runs NE-SW: up and right on the screen; Y runs NW-SE: down and right. */
+		int x0 = ax, x1 = ax + arrow - 1;
+		int y0 = axis == Axis::X ? ay + arrow - 1 : ay;
+		int y1 = axis == Axis::X ? ay : ay + arrow - 1;
+		int dy = axis == Axis::X ? 1 : -1; // From the tip back along the shaft, vertically.
+		GfxDrawLine(x0, y0, x1, y1, colour, thick);
+		GfxDrawLine(x1, y1, x1 - head, y1, colour, thick);
+		GfxDrawLine(x1, y1, x1, y1 + dy * head, colour, thick);
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override

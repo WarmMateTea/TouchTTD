@@ -389,6 +389,20 @@ struct MobileSettingsWindow : Window {
 		return row.WithWidth(ScaleGUITrad(130), _current_text_dir != TD_RTL).Shrink(0, ScaleGUITrad(12));
 	}
 
+	/**
+	 * The TrueType skins: an on/off setting's switch, at the end of its control (round 11 design, 3.3).
+	 * @param control The control's area.
+	 * @return The switch.
+	 */
+	static Rect GetSwitch(const Rect &control)
+	{
+		int h = ScaleGUITrad(28);
+		Rect r = control.WithWidth(ScaleGUITrad(48), _current_text_dir != TD_RTL);
+		r.top = CentreBounds(control.top, control.bottom + 1, h);
+		r.bottom = r.top + h - 1;
+		return r;
+	}
+
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
 	{
 		switch (widget) {
@@ -463,7 +477,10 @@ struct MobileSettingsWindow : Window {
 							case MobileOption::Kind::Stepper: DrawStepper(control, it->option->value(), tc); break;
 							case MobileOption::Kind::Link: DrawString(control.left, control.right, CentreBounds(control.top, control.bottom, line), STR_JUST_RIGHT_ARROW, tc, AlignmentH::End); break;
 						}
-					} else if (int32_t value = sd->Read(ResolveObject(settings, sd)); sd->IsBoolSetting()) {
+					} else if (int32_t value = sd->Read(ResolveObject(settings, sd)); sd->IsBoolSetting() && MobileSkinOneSurface()) {
+						/* The TrueType skins: a switch, as the station picker's, so Off reads as chosen too (round 11 design, 3.3). */
+						DrawMobileSwitch(GetSwitch(control), value != 0);
+					} else if (sd->IsBoolSetting()) {
 						Rect off = control.WithWidth(control.Width() / 2, rtl);
 						Rect on = control.Indent(off.Width(), rtl);
 						DrawFrameRect(off, value == 0 ? Colours::Grey : Colours::Grey, value == 0 ? FrameFlag::Lowered : FrameFlags{});
@@ -640,7 +657,10 @@ struct MobileSettingsWindow : Window {
 				GameSettings *settings = GetSettingsObject();
 				int32_t value = sd->Read(ResolveObject(settings, sd));
 				auto [min_val, max_val] = sd->GetRange();
-				if (sd->IsBoolSetting()) {
+				if (sd->IsBoolSetting() && MobileSkinOneSurface()) {
+					/* A tap anywhere on the control flips the switch. */
+					value = value != 0 ? 0 : 1;
+				} else if (sd->IsBoolSetting()) {
 					bool on_side = (pt.x >= control.left + control.Width() / 2) != rtl;
 					value = on_side ? 1 : 0;
 				} else if (sd->flags.Test(SettingFlag::GuiDropdown)) {

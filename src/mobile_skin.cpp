@@ -779,6 +779,7 @@ static void DrawRoundedOutline(const Rect &r, int radius, PixelColour colour, in
 static Rect _paint_window{};
 static bool _paint_surface_drawn = false;
 static bool _paint_popup = false; ///< The window being painted is a popup (a list, a menu): its own rounded corners, even over a sheet.
+static bool _paint_opaque = false; ///< The window being painted is a popup or a full-screen page: never see-through (round 11 design, 3.2).
 static DrawPixelInfo *_paint_dpi = nullptr; ///< The clip of the window paint: the surface is drawn in it, not in a widget's own clip.
 
 /**
@@ -821,10 +822,15 @@ static void DrawWindowSurface(const Rect &r, MobileSkinSurface s)
 	}
 
 	int passes;
-	const MobileSkinColour &token = GetSurfaceBackground(t, s == MobileSkinSurface::Title ? MobileSkinSurface::Panel : s);
+	const MobileSkinColour *surface = &GetSurfaceBackground(t, s == MobileSkinSurface::Title ? MobileSkinSurface::Panel : s);
+	/* Glass: popups, menus and full-screen pages take Night's surface, #141A21 at 96 %: text over a moving map, or over
+	 * other controls showing through, is hard to read (round 11 design, 3.2). */
+	static const MobileSkinColour opaque_glass = Rgb(0x141A21, 96);
+	if (skin.id == MobileSkinId::Glass && _paint_opaque && surface == &t.panel_bg) surface = &opaque_glass;
+	const MobileSkinColour &token = *surface;
 	PixelColour bg = ResolveToken(token, t.panel_bg, passes);
 	bool frosted = false;
-	if (skin.id == MobileSkinId::Glass && passes < 0) {
+	if (skin.id == MobileSkinId::Glass && passes < 0 && surface != &opaque_glass) {
 		frosted = DrawFrostedPanel(r, radius, Colour(static_cast<uint8_t>(token.rgb >> 16), static_cast<uint8_t>(token.rgb >> 8), static_cast<uint8_t>(token.rgb), token.alpha), corners);
 	}
 	if (!frosted) FillRoundedRect(r, radius, bg, passes, corners);
@@ -1306,6 +1312,7 @@ void MobileSkinBeginWindowPaint(const Window *w)
 		_paint_window = {0, 0, w->width - 1, w->height - 1};
 		WindowClass cls = w->window_class;
 		_paint_popup = cls == WindowClass::DropdownMenu || cls == WindowClass::MobilePieceMenu || cls == WindowClass::MobileMenu || cls == WindowClass::MobileBuildMenu || cls == WindowClass::ConfirmPopupQuery || cls == WindowClass::ToolTips;
+		_paint_opaque = _paint_popup || cls == WindowClass::MobileSettings || cls == WindowClass::GameOptions || cls == WindowClass::SaveLoad || cls == WindowClass::GenerateLandscape || cls == WindowClass::Help;
 	}
 	_paint_surface_drawn = w == nullptr; // A window that drew its own surface (the pill) gets no second one.
 	if (w != nullptr) _paint_dpi = _cur_dpi;

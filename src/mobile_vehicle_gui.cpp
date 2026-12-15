@@ -3519,7 +3519,8 @@ struct MobileTrainListWindow : Window {
 			case 3: std::ranges::sort(this->trains, [](const Vehicle *a, const Vehicle *b) { return a->age > b->age; }); break;
 			case 4: std::ranges::sort(this->trains, [](const Vehicle *a, const Vehicle *b) { return a->reliability > b->reliability; }); break;
 		}
-		this->vscroll->SetCount(this->trains.size());
+		/* Empty, the list keeps room for its message (round 11 design, 3.6): the sheet is as tall as its rows. */
+		this->vscroll->SetCount(this->trains.empty() ? 2 : this->trains.size());
 	}
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, Dimension &fill, Dimension &resize) override
@@ -3569,7 +3570,23 @@ struct MobileTrainListWindow : Window {
 
 		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
 		if (this->trains.empty()) {
-			DrawString(GetMobileListTextRect(r), STR_MOBILE_TRAIN_LIST_EMPTY, TextColour::Black);
+			/* Centred: the vehicle type's icon, "No trains yet" in bold, and what to do (round 11 design, 3.6). */
+			static const std::string_view icons[] = {"train", "roadveh", "ship", "aircraft"};
+			int type = static_cast<int>(to_underlying(this->type));
+			FontSize bold = MobileBoldFont();
+			int line = GetCharacterHeight(FontSize::Normal);
+			int icon = ScaleGUITrad(48);
+			bool show_icon = IsMobileSkinned() && r.Height() >= icon + ScaleGUITrad(8) + GetCharacterHeight(bold) + line + ScaleGUITrad(8);
+			int height = (show_icon ? icon + ScaleGUITrad(8) : 0) + GetCharacterHeight(bold) + ScaleGUITrad(2) + line;
+			int top = CentreBounds(r.top, r.bottom + 1, height);
+			if (show_icon) {
+				DrawMobileIconCentred(icons[type], {r.left, top, r.right, top + icon - 1}, icon, MobileSkinTextPixelColour(MobileSkinText::Secondary));
+				top += icon + ScaleGUITrad(8);
+			}
+			Rect tr = r.Shrink(ScaleGUITrad(16), 0);
+			DrawString(tr.left, tr.right, top, STR_MOBILE_LIST_EMPTY_TRAIN + type, TextColour::Black, AlignmentH::Centre, false, bold);
+			top += GetCharacterHeight(bold) + ScaleGUITrad(2);
+			DrawString(tr.left, tr.right, top, STR_MOBILE_LIST_EMPTY_HINT_TRAIN + type, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black), AlignmentH::Centre);
 			return;
 		}
 		/* Round 8 design, 3.1: the vehicle's sprites, the name over its state; profit this year at the end. */

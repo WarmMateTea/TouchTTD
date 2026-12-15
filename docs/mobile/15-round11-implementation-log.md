@@ -7,7 +7,7 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 | # | Item | State |
 |---|---|---|
 | 1 | Heights view + Shape (Level / Raise 1 / Lower 1, preview, one Undo) | Part A: built headless |
-| 2 | Round 10 phone fixes (§3) | |
+| 2 | Round 10 phone fixes (§3) | Part B: built headless (Glass) |
 | 3 | Levelling preview for stations; airports, HQ, industries | |
 | 4 | Brush | |
 | 5 | Smooth, Corner | |
@@ -112,3 +112,38 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 - `RemapCoords()` gives viewport coordinates at `ZoomLevel::Min`. Divide with `UnScaleByZoom(v, vp.zoom)` for screen pixels, as the overlay pass does.
 - **Widget comments must be ASCII.** The script API generator copies each widget's `///<` comment into `build/generated/script/api/script_window.hpp`. A `▲` or `·` breaks the line, and the build then fails with hundreds of "conflicts with a previous declaration" errors in that header. Find such characters with `grep -nP "[^\x00-\x7F]" src/widgets/*.h`.
 - **In `english.txt`, write plurals as `{P "" s}`.** Watch out when generating lines from Python: `"tile{P "" s}"` in source code is two adjacent string literals, and the `""` disappears. strgen then fails with "Invalid number of plural forms".
+
+## Part B: round 10 phone fixes (§3) and Back (14–15 Dec)
+
+### Steps
+
+1. **"Paused while you were away"** (`mobile_gui.cpp`):
+   - In the TrueType skins, `ShowMobileResumeBanner()` sets `_mobile_paused_away` instead of opening the yellow banner.
+   - The pill's label reads "Paused while you were away" (`STR_MOBILE_STATUS_PAUSED_AWAY`) and widens for it.
+   - The pill's 30 ms timer clears the flag once the game runs, and lays the pill out again when it changes (`shown_away`).
+   - Classic and Classic dark keep the banner.
+2. **Opaque Glass popups and pages** (`mobile_skin.cpp`):
+   - `_paint_opaque` is set in `MobileSkinBeginWindowPaint` for:
+     - the popups (dropdowns, menus, the piece menu, confirmations, tooltips);
+     - `MobileSettings`, `GameOptions`, `SaveLoad`, `GenerateLandscape` and `Help`.
+   - In Glass, `DrawWindowSurface` paints these windows' panel surface in Night's #141A21 at 96 % and skips the frosted blur.
+3. **On/off settings as switches** (`mobile_settings_gui.cpp`): in the TrueType skins, a boolean row draws `DrawMobileSwitch()` (48 × 28, at the end of the control, `GetSwitch()`), and a tap anywhere on the control flips it. Classic keeps its Off/On pair.
+4. **Queue sheet** (`MobileBuildQueueWindow`):
+   - The list's smallest height is one row, not three, so the sheet is as tall as its rows. The scrollbar count is set in the constructor, so the first layout already knows the rows.
+   - The badge is `DrawMobileQueueBadge()`, the map's round one.
+   - The note uses the normal font, secondary colour.
+5. **Station picker:** "Along" followed by a diagonal arrow drawn with `GfxDrawLine` (X: ↗, Y: ↘). Manrope has no ↗/↘ glyphs (part A, findings). The strings `STR_MOBILE_STATION_ALONG_X/Y` were removed.
+6. **Empty vehicle list** (`MobileTrainListWindow`):
+   - Centred: the type's mono icon at 48, "No trains yet" (per type) in bold, and "Build a depot, then buy a train there" in secondary.
+   - The scrollbar count is 2 while the list is empty, so the sheet keeps room for the message. The tap handler indexes the real list, so the extra rows can't be tapped.
+7. **Back never exits** (`MobileHandleBack`): with nothing to close outside a game (the main menu), Back is consumed instead of falling through. With the menu open, Back already closed it (`IsMobileFlyoutOpen`).
+8. **Queued item text:** "Station: Station: 1 × 5" lost its doubled prefix. The tool's name is added only when the text doesn't already start with it, as the status line does.
+
+### Tested (headless, Glass)
+
+- The menu is opaque. Settings is opaque, with the map only faintly through it.
+- Phone settings show a switch in every on/off row; a tap flips it. The "Interface style" dropdown over the page is opaque.
+- The station picker reads "Along ↗" / "Along ↘", with the arrows drawn.
+- Paused, a queued station: the queue sheet is one row tall, with a round badge "1" and the note in the normal font.
+- Vehicles with no trains: the train icon, "No trains yet", "Build a depot, then buy a train there", centred.
+- `mobile_resume_banner` while paused: no banner. The pill reads "Paused while you were away", next to "1 queued".
