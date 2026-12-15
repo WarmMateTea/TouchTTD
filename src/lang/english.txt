@@ -1650,6 +1650,19 @@ STR_MOBILE_TOOL_BUY_LAND                                        :Buy land
 STR_MOBILE_TOOL_SIGN                                            :Sign
 STR_MOBILE_TOOL_SHAPE                                           :Shape
 STR_MOBILE_TOOL_SHAPE_TOOLTIP                                   :Shape an area of land: level it, or raise or lower it one level
+STR_MOBILE_TOOL_BRUSH                                           :Brush
+STR_MOBILE_TOOL_BRUSH_TOOLTIP                                   :Paint the land with a finger: each tile you pass over moves one level
+STR_MOBILE_BUILD_HINT_BRUSH                                     :Drag one finger over the land to paint it
+STR_MOBILE_BRUSH_TITLE                                          :Brush
+STR_MOBILE_BRUSH_SUBTITLE                                       :Each tile you pass over moves one level
+STR_MOBILE_BRUSH_FLATTEN                                        :Flatten
+STR_MOBILE_BRUSH_SIZE                                           :SIZE
+STR_MOBILE_BRUSH_SIZE_ONE                                       :1 tile
+STR_MOBILE_BRUSH_SIZE_N                                         :{NUM} × {NUM}
+STR_MOBILE_BRUSH_HINT                                           :One finger paints. Two fingers move the map.
+STR_MOBILE_BRUSH_STATUS                                         :Brush · {STRING}: {NUM} tile{P "" s} · {CURRENCY_LONG}{}Lift to finish this stroke
+STR_MOBILE_BRUSH_NO_MONEY                                       :Not enough money
+STR_MOBILE_BRUSH_PAUSED                                         :Paused{}Tap here to resume: Brush builds at once
 STR_MOBILE_LANDSCAPE_MORE_TOOLTIP                               :More landscaping tools: raise or lower a corner, plant trees, place a sign
 STR_MOBILE_MORE_LANDSCAPE_TOOLS                                 :More landscaping tools
 STR_MOBILE_BUILD_HINT_SHAPE                                     :Tap one corner of the area, then the other
@@ -3089,7 +3102,7 @@ STR_CONFIG_SETTING_MOBILE_TAP_CLOSES_PANELS_HELPTEXT            :When on, a tap 
 STR_CONFIG_SETTING_MOBILE_ALL_SIGNALS                           :Show all signal types: {STRING2}
 STR_CONFIG_SETTING_MOBILE_ALL_SIGNALS_HELPTEXT                  :When on, the signal toolbar of the mobile layout offers block, entry, exit and combo signals as well as path signals. When off, path signals only
 STR_CONFIG_SETTING_MOBILE_CONFIRM_BUILD                         :Review before building: {STRING2}
-STR_CONFIG_SETTING_MOBILE_CONFIRM_BUILD_HELPTEXT                :When on, track and tunnels stay selected on the map after you lift your finger, with their cost, until you tap Build. When off, they are built when you lift your finger. Removing, demolishing and converting always ask
+STR_CONFIG_SETTING_MOBILE_CONFIRM_BUILD_HELPTEXT                :When on, track and tunnels stay selected on the map after you lift your finger, with their cost, until you tap Build. When off, they are built when you lift your finger. Removing, demolishing and converting always ask. Landscaping's Brush always paints at once: it changes the land under your finger, it is not a selection
 STR_CONFIG_SETTING_MOBILE_SHOW_NAVIGATION_BAR                   :Android: keep the navigation bar on screen: {STRING2}
 STR_CONFIG_SETTING_MOBILE_SHOW_NAVIGATION_BAR_HELPTEXT          :Keep Android's navigation bar (back, home and recent apps) visible below the game. When off, the bar is hidden and can be swiped in from the bottom edge. Only has an effect on Android
 STR_CONFIG_SETTING_MOBILE_SKIN                                  :Interface style: {STRING2}

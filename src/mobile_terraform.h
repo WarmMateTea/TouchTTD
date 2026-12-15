@@ -89,7 +89,21 @@ bool MobileOfferLevelling(const TileArea &area, std::string &error, MobileLevelO
 void SetMobileLevelPreview(const TileArea &area, int height);
 void ClearMobileLevelPreview();
 bool LevelMobileGround(const TileArea &area, int height);
-void PostMobileShape(const TileArea &area, const MobileShape &shape);
+
+/** What Brush does to the tiles it passes over (round 11 design, 1.4). */
+enum class MobileBrushMode : uint8_t {
+	Raise, ///< One level up.
+	Lower, ///< One level down.
+	Flatten, ///< To the height of the first tile the stroke touched.
+};
+
+void MobileBrushBegin(Window *toolbar, TileIndex tile);
+void MobileBrushPaint(TileIndex tile);
+void MobileBrushEnd();
+void UpdateMobileBrushPicker(bool selected);
+bool IsMobileBrushPickerOpen();
+void UpdateMobileBrushStatus();
+void PostMobileShape(const TileArea &area, const MobileShape &shape, bool cost_text = true);
 uint GetMobileShapeHeight(TileIndex tile);
 
 const MobileShapePlan *GetMobileShapePreview();

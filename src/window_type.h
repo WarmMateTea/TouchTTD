@@ -917,6 +917,12 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileHeightsLegend,
 
+	/**
+	 * Mobile layout: the Brush picker of the Landscaping toolbar (round 11 design, 1.4); %Window numbers:
+	 *   - 0 = #MobileBrushPickerWidgets
+	 */
+	MobileBrushPicker,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

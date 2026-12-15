@@ -211,6 +211,8 @@ static struct {
 	StringID hint = STR_NULL; ///< Hint for the selected tool.
 	StringID tool_name = STR_NULL; ///< Name of the selected tool, at the start of the status line (round 8 design, 1.2).
 	std::string message; ///< Error from the last construction attempt, shown until the next action.
+	std::string brush_status; ///< Brush (round 11 design, 1.4): its status while a stroke paints, or why it can't.
+	bool brush_error = false; ///< The brush status is a warning.
 
 	uint done_tiles = 0; ///< Tiles built by the last construction.
 	Money done_cost = 0; ///< Cost of the last construction.
@@ -1634,7 +1636,7 @@ void MobileBuildOnRelease(Window *w)
  */
 void MobileBuildOnSizingUpdate(Window *w)
 {
-	if (!IsReviewToolbar(w)) return;
+	if (!IsReviewToolbar(w) || _thd.select_proc == DDSP_MOBILE_BRUSH) return;
 
 	if (_mb.state != MobileBuildState::Dragging) {
 		_mb.message.clear();
@@ -1903,6 +1905,15 @@ static bool IsValidSecondTap(const PendingSelection &sel, TileIndex from, TileIn
 MobileViewportClick MobileBuildOnViewportClick(const Viewport &vp, int x, int y)
 {
 	if (!IsMobileLayout()) return MobileViewportClick::NotHandled;
+
+	/* Brush paints; it has no review. */
+	if (_thd.select_proc == DDSP_MOBILE_BRUSH || IsMobileBrushSelected()) {
+		if (_mb.state == MobileBuildState::Done) {
+			ClearUndo();
+			SetState(MobileBuildState::Idle);
+		}
+		return MobileViewportClick::NotHandled;
+	}
 
 	/* Shape's "Pick a tile": the tap takes the tile's height, inside the area or not (round 11 design, 1.3). */
 	if (IsMobileShapePicking()) {
@@ -2833,6 +2844,10 @@ static std::string GetMobileBuildStatusText(TextColour &colour)
 			return GetString(STR_MOBILE_BUILD_STATUS_PICK_BRIDGE, _mb.sel.TileCount());
 
 		default:
+			if (!_mb.brush_status.empty()) {
+				if (_mb.brush_error) colour = TextColour::Red;
+				return _mb.brush_status;
+			}
 			if (!_mb.message.empty()) {
 				colour = TextColour::Red;
 				return GetString(STR_MOBILE_BUILD_STATUS_ERROR, CapitaliseError(_mb.message));
@@ -3449,4 +3464,51 @@ bool GetMobileLevelPreview(TileArea &area, int &height)
 std::string MobileCapitaliseError(std::string text)
 {
 	return CapitaliseError(std::move(text));
+}
+
+/**
+ * Brush's status line, shown while no construction is in review (round 11 design, 1.4).
+ * @param status The text, two lines; empty for the tool's hint.
+ * @param error Whether it is a warning.
+ */
+void SetMobileBrushStatus(std::string status, bool error)
+{
+	if (status == _mb.brush_status && error == _mb.brush_error) return;
+	_mb.brush_status = std::move(status);
+	_mb.brush_error = error;
+	SetMobileBuildDirty();
+}
+
+/**
+ * A Brush stroke ended: offer Undo for it, as for a construction (round 11 design, 1.4: "Undo · £540").
+ * @param toolbar The Landscaping toolbar.
+ * @param area The tiles the stroke covered.
+ * @param restore The heights its corners had before.
+ * @param cost What it cost.
+ * @param tiles How many tiles it painted.
+ */
+void MobileBuildBrushDone(const Window *toolbar, const TileArea &area, std::vector<MobileShapeCorner> &&restore, Money cost, uint tiles)
+{
+	_mb.brush_status.clear();
+	_mb.brush_error = false;
+	if (toolbar == nullptr || restore.empty()) {
+		SetMobileBuildDirty();
+		return;
+	}
+	PendingSelection sel;
+	sel.cls = toolbar->window_class;
+	sel.num = toolbar->window_number;
+	sel.proc = DDSP_MOBILE_SHAPE;
+	SetSelectionArea(sel, area.tile, TileAddXY(area.tile, area.w - 1, area.h - 1));
+	_mb.sel = sel;
+	_mb.done_tiles = tiles;
+	_mb.done_cost = cost;
+	_mb.undo = sel;
+	_mb.undo.shape.restore = std::move(restore);
+	_mb.undo_keep_rail = false;
+	_mb.undo_more.clear();
+	_mb.undo_available = false;
+	_mb.undo_after_build = IsMobileBuildWaiting();
+	if (!_mb.undo_after_build) EstimateUndo();
+	SetState(MobileBuildState::Done);
 }

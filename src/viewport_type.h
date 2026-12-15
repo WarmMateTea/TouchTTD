@@ -153,6 +153,7 @@ enum ViewportDragDropSelectionProcess : uint8_t {
 	DDSP_CONVERT_ROAD,         ///< Road conversion
 	DDSP_MOBILE_CURVE,         ///< Mobile layout: the smoothest track between two tapped tiles
 	DDSP_MOBILE_SHAPE,         ///< Mobile layout: shape an area of land (level, raise or lower it)
+	DDSP_MOBILE_BRUSH,         ///< Mobile layout: paint the land with a finger (raise, lower, flatten)
 };
 
 

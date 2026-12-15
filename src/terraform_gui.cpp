@@ -42,6 +42,8 @@
 #include "mobile_toolbar.h"
 #include "mobile_gui.h"
 #include "mobile_terraform.h"
+#include "timer/timer.h"
+#include "timer/timer_window.h"
 #include "mobile_skin.h"
 
 #include "table/strings.h"
@@ -471,7 +473,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 
 	bool IsPickerOpen() const override
 	{
-		return FindWindowById(WindowClass::BuildTrees, 0) != nullptr || IsMobileShapePickerOpen();
+		return FindWindowById(WindowClass::BuildTrees, 0) != nullptr || IsMobileShapePickerOpen() || IsMobileBrushPickerOpen();
 	}
 
 	StringID GetToolHint() const override
@@ -479,6 +481,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 		if (FindWindowById(WindowClass::BuildTrees, 0) != nullptr) return STR_MOBILE_BUILD_HINT_TREES;
 		switch (this->last_tool) {
 			case WID_TT_MOBILE_SHAPE: return STR_MOBILE_BUILD_HINT_SHAPE;
+			case WID_TT_MOBILE_BRUSH: return STR_MOBILE_BUILD_HINT_BRUSH;
 			case WID_TT_RAISE_LAND: return STR_MOBILE_BUILD_HINT_RAISE;
 			case WID_TT_LOWER_LAND: return STR_MOBILE_BUILD_HINT_LOWER;
 			case WID_TT_LEVEL_LAND: return STR_MOBILE_BUILD_HINT_LEVEL;
@@ -524,6 +527,15 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 		if (this->OnMobileClick(widget)) return;
 		switch (widget) {
 			case WID_TT_MOBILE_SHAPE: HandlePlacePushButton(this, widget, SPR_CURSOR_LEVEL_LAND, HT_RECT); break;
+			case WID_TT_MOBILE_BRUSH:
+				/* Brush paints at once; its picker holds the mode and size (round 11 design, 1.4). */
+				if (_pause_mode.Any()) return;
+				HandlePlacePushButton(this, widget, ANIMCURSOR_RAISELAND, HT_RECT);
+				this->last_tool = widget;
+				UpdateMobileBrushPicker(this->IsWidgetLowered(widget));
+				this->UpdateMobileHint();
+				this->UpdateMobileWidgets();
+				return;
 			case WID_TT_MOBILE_MORE:
 				ShowMobileTerraformMoreFlyout(this);
 				return;
@@ -548,6 +560,11 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 	{
 		switch (this->last_tool) {
 			case WID_TT_MOBILE_SHAPE: VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_MOBILE_SHAPE); break;
+			case WID_TT_MOBILE_BRUSH:
+				/* A touch paints the tile under it; the drag paints each tile it enters. */
+				MobileBrushBegin(this, tile);
+				VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_MOBILE_BRUSH);
+				break;
 			case WID_TT_LOWER_LAND: VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_LOWER_AND_LEVEL_AREA); break;
 			case WID_TT_RAISE_LAND: VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_RAISE_AND_LEVEL_AREA); break;
 			case WID_TT_LEVEL_LAND: VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_LEVEL_AREA); break;
@@ -558,13 +575,21 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 		}
 	}
 
-	void OnPlaceDrag(ViewportPlaceMethod select_method, [[maybe_unused]] ViewportDragDropSelectionProcess select_proc, Point pt) override
+	void OnPlaceDrag(ViewportPlaceMethod select_method, ViewportDragDropSelectionProcess select_proc, Point pt) override
 	{
+		if (select_proc == DDSP_MOBILE_BRUSH) {
+			if (pt.x != -1) MobileBrushPaint(TileVirtXY(pt.x, pt.y));
+			return;
+		}
 		VpSelectTilesWithMethod(pt.x, pt.y, select_method);
 	}
 
 	void OnPlaceMouseUp([[maybe_unused]] ViewportPlaceMethod select_method, ViewportDragDropSelectionProcess select_proc, Point pt, TileIndex start_tile, TileIndex end_tile) override
 	{
+		if (select_proc == DDSP_MOBILE_BRUSH) {
+			MobileBrushEnd();
+			return;
+		}
 		if (pt.x == -1) return;
 		switch (select_proc) {
 			case DDSP_DEMOLISH_AREA:
@@ -584,8 +609,19 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 		}
 	}
 
+	/** Brush can't be used while paused (round 11 design, 1.4): keep its button and status in step with the game. */
+	const IntervalTimer<TimerWindow> pause_watch = {std::chrono::milliseconds(250), [this](auto) {
+		bool paused = _pause_mode.Any();
+		if (this->IsWidgetDisabled(WID_TT_MOBILE_BRUSH) != (paused && !this->IsWidgetLowered(WID_TT_MOBILE_BRUSH))) {
+			this->SetWidgetDisabledState(WID_TT_MOBILE_BRUSH, paused && !this->IsWidgetLowered(WID_TT_MOBILE_BRUSH));
+			this->SetWidgetDirty(WID_TT_MOBILE_BRUSH);
+		}
+		if (this->last_tool == WID_TT_MOBILE_BRUSH && this->IsWidgetLowered(WID_TT_MOBILE_BRUSH)) UpdateMobileBrushStatus();
+	}};
+
 	void OnPlaceObjectAbort() override
 	{
+		UpdateMobileBrushPicker(false);
 		this->RaiseButtons();
 		this->UpdateMobileHint();
 		this->UpdateMobileWidgets();
@@ -612,6 +648,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_terraform_landscape_widgets = {
 	MOBILE_TOOLBAR_LANDSCAPE_BEGIN(SPR_IMG_LANDSCAPING),
 		MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_SHAPE, SPR_IMG_LEVEL_LAND, STR_MOBILE_TOOL_SHAPE_TOOLTIP),
+		MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_BRUSH, SPR_IMG_TERRAFORM_UP, STR_MOBILE_TOOL_BRUSH_TOOLTIP),
 		MOBILE_TOOLBAR_TOOL(WID_TT_BUY_LAND, SPR_IMG_BUY_LAND, STR_LANDSCAPING_TOOLTIP_PURCHASE_LAND),
 		MOBILE_TOOLBAR_TOOL(WID_TT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
 		NWidget(WWT_PANEL, Colours::Grey, WID_TT_MOBILE_MORE), SetMinimalSize(46, 56), SetToolTip(STR_MOBILE_LANDSCAPE_MORE_TOOLTIP), EndContainer(),
@@ -622,6 +659,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_terraform_lan
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_terraform_portrait_widgets = {
 	MOBILE_TOOLBAR_PORTRAIT_BEGIN(SPR_IMG_LANDSCAPING),
 		MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_SHAPE, SPR_IMG_LEVEL_LAND, STR_MOBILE_TOOL_SHAPE_TOOLTIP), SetFill(1, 0), SetResize(1, 0),
+		MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_BRUSH, SPR_IMG_TERRAFORM_UP, STR_MOBILE_TOOL_BRUSH_TOOLTIP), SetFill(1, 0), SetResize(1, 0),
 		MOBILE_TOOLBAR_TOOL(WID_TT_BUY_LAND, SPR_IMG_BUY_LAND, STR_LANDSCAPING_TOOLTIP_PURCHASE_LAND), SetFill(1, 0), SetResize(1, 0),
 		MOBILE_TOOLBAR_TOOL(WID_TT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_PANEL, Colours::Grey, WID_TT_MOBILE_MORE), SetMinimalSize(46, 56), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_LANDSCAPE_MORE_TOOLTIP), EndContainer(),
@@ -1191,4 +1229,14 @@ static WindowDesc _scen_edit_land_gen_desc(
 Window *ShowEditorTerraformToolbar()
 {
 	return AllocateWindowDescFront<ScenarioEditorLandscapeGenerationWindow>(_scen_edit_land_gen_desc, 0);
+}
+
+/**
+ * Is Brush the tool in use (round 11 design, 1.4)? A drag then paints rather than moving the map.
+ * @return \c true while Brush is selected in the mobile Landscaping toolbar.
+ */
+bool IsMobileBrushSelected()
+{
+	const MobileTerraformToolbarWindow *w = dynamic_cast<const MobileTerraformToolbarWindow *>(FindWindowById(WindowClass::ScenarioGenerateLandscape, 0));
+	return w != nullptr && w->last_tool == WID_TT_MOBILE_BRUSH && w->IsWidgetLowered(WID_TT_MOBILE_BRUSH);
 }

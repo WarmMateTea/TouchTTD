@@ -9,7 +9,7 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 | 1 | Heights view + Shape (Level / Raise 1 / Lower 1, preview, one Undo) | Part A: built headless |
 | 2 | Round 10 phone fixes (§3) | Part B: built headless (Glass) |
 | 3 | Levelling preview for stations; airports, HQ, industries | Part C: built; stations tested headless |
-| 4 | Brush | |
+| 4 | Brush | Part D: built; tested headless with the mouse |
 | 5 | Smooth, Corner | |
 | 6 | Join outline, Curve icon, station list cargo line | Curve icon in the toolbar done with part A (`MobileWidgetMonoIcon`); More cell not yet |
 | 7 | Frosted: shifted cache while panning | |
@@ -181,3 +181,35 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
   - Build levelled for exactly £1,295, then built the station for £1,560: money went from £100,000 to £97,145.
 - **A station over the river:** "Can't build on water", the game's own error, not "Flat land required".
 - **HQ:** "Build headquarters · £868" on flat land, and "Can't build on water" on the coast. A slope wasn't found in that view: **HQ and industries on a slope are still to test** (phone test list).
+
+## Part D: Brush (§1.4)
+
+### Steps
+
+1. **Toolbar** (`terraform_gui.cpp`):
+   - The main row is Shape · Brush · Buy land · Demolish · More (`WID_TT_MOBILE_BRUSH`, mono icon `brush` through `MobileWidgetMonoIcon`).
+   - Selecting Brush opens its picker (`UpdateMobileBrushPicker`). `OnPlaceObject` starts a stroke (`MobileBrushBegin`) and starts sizing with the new proc `DDSP_MOBILE_BRUSH`. `OnPlaceDrag` paints the tile under the finger instead of stretching a rectangle, and `OnPlaceMouseUp` ends the stroke.
+   - A 250 ms timer disables the button while paused and keeps the paused status up to date.
+   - `IsMobileBrushSelected()` is defined at the end of the file.
+2. **Touch** (`mobile_touch.cpp`): "Dragging in build mode moves the map" doesn't apply while Brush is selected. One finger paints; two fingers still pan and pinch.
+3. **Painting** (`mobile_terraform.cpp`, the Brush section):
+   - Each tile the finger enters moves the corners of the brush's tiles (1, 2 × 2 or 3 × 3, centred) that this stroke hasn't moved yet: up one, down one, or to the first tile's height (Flatten). A corner moves once per stroke, so going back over a tile does nothing until the finger lifts.
+   - The moves are a Shape with `restore` targets, posted at once (direct manipulation, no review). The trail of the stroke is tinted amber.
+   - Status during a stroke: "Brush · Raise: 7 tiles · £3,809 / Lift to finish this stroke" (`SetMobileBrushStatus`, shown by the review flow's status line while nothing is in review).
+   - Out of money, the stroke stops with "Not enough money".
+   - Paused: "Paused / Tap here to resume: Brush builds at once". The status tap already resumes the game.
+   - In multiplayer a tile is skipped while the last steps are still on their way, so each plan sees the land its steps will meet.
+4. **Undo** (`MobileBuildBrushDone`, `mobile_build.cpp`): the stroke's corners and their heights before it become a Shape `restore` selection. The Done state offers "Undo · £X", and Undo puts the stroke's land back.
+5. **One cost text per stroke:** `PostMobileShape(…, cost_text = false)` while painting, then one text at the tile painted last.
+6. The "Review before building" help text says that Brush always paints at once.
+
+### Tested (headless, Night, mouse drag)
+
+- The Brush picker shows Raise · Lower · Flatten, 1 tile · 2 × 2 · 3 × 3, and the hint.
+- A 12-step stroke: 7 tiles raised with an amber trail. The status read "Brush · Raise: 7 tiles · £3,809", exactly what was spent.
+- Lift: "Done · £3,809", "Undo · £3,179". Undo: 17 corners back, the land at level 1 again.
+- **Not yet tested:** the finger (touch layer), two-finger pan during Brush, and the out-of-money stop (phone test list).
+
+### Tips
+
+- When a test step seems to do nothing, add a temporary `Debug(Facility::Misc, Severity::Error, ...)` trace, run with `-d misc=1`, and grep `/tmp/ttd-headless/openttd.log`. Brush's Undo "failed" twice in screenshots; the trace showed it worked, and the tap had simply come too early. Wait about 12 s after starting the headless game before the first console command.

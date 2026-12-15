@@ -550,6 +550,7 @@ static bool IsSheetPicker(WindowClass cls)
 		case WindowClass::BuildWaypoint:
 		case WindowClass::BuildTrees:
 		case WindowClass::MobileShapePicker:
+		case WindowClass::MobileBrushPicker:
 			return true;
 		default:
 			return false;
@@ -1888,6 +1889,7 @@ StringID GetMobileToolLabel(const Window *w, WidgetID widget)
 	if (w->window_class == WindowClass::ScenarioGenerateLandscape) {
 		switch (widget) {
 			case WID_TT_MOBILE_SHAPE: return STR_MOBILE_TOOL_SHAPE;
+			case WID_TT_MOBILE_BRUSH: return STR_MOBILE_TOOL_BRUSH;
 			case WID_TT_RAISE_LAND: return STR_MOBILE_TOOL_RAISE;
 			case WID_TT_LOWER_LAND: return STR_MOBILE_TOOL_LOWER;
 			case WID_TT_LEVEL_LAND: return STR_MOBILE_TOOL_LEVEL;
@@ -4239,6 +4241,7 @@ std::string_view MobileWidgetMonoIcon(const Window *w, WidgetID widget)
 	if (w == nullptr || !IsMobileSkinned() || !GetMobileSkin().mono_icons) return {};
 	std::string_view icon;
 	if (w->window_class == WindowClass::ScenarioGenerateLandscape && widget == WID_TT_MOBILE_SHAPE) icon = "shape";
+	if (w->window_class == WindowClass::ScenarioGenerateLandscape && widget == WID_TT_MOBILE_BRUSH) icon = "brush";
 	if (w->window_class == WindowClass::MobileHeightsButton && widget == WID_MHT_BUTTON) icon = "heights";
 	if (w->window_class == WindowClass::BuildToolbar && w->window_number == TransportType::Rail && widget == WID_RAT_CURVE) icon = "curve";
 	return !icon.empty() && HasMobileIcon(icon) ? icon : std::string_view{};

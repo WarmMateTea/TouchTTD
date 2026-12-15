@@ -389,7 +389,7 @@ static void StartDrag(Point current)
 	 * whose handles then stretch it (gui.mobile_build_drag_pans). In review, the build code decides: handles adjust,
 	 * elsewhere the map pans. */
 	if (w != nullptr && w->window_class == WindowClass::MainWindow && _settings_client.gui.mobile_build_drag_pans &&
-			(_thd.place_mode & HT_DRAG_MASK) != HT_NONE && GetMobileBuildState() != MobileBuildState::Pending) {
+			(_thd.place_mode & HT_DRAG_MASK) != HT_NONE && GetMobileBuildState() != MobileBuildState::Pending && !IsMobileBrushSelected()) {
 		_touch.mode = TouchMode::MainPan;
 		_touch.last = _touch.start;
 		PanMainMap(_touch.last, current);

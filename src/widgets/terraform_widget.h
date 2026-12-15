@@ -24,6 +24,7 @@ enum TerraformToolbarWidgets : WidgetID {
 	WID_TT_PLACE_OBJECT,                      ///< Place object button.
 	WID_TT_MOBILE_SHAPE,                      ///< Mobile layout: shape an area (level, raise, lower).
 	WID_TT_MOBILE_MORE,                       ///< Mobile layout: the less used tools.
+	WID_TT_MOBILE_BRUSH,                      ///< Mobile layout: paint the land with a finger.
 };
 
 /** Widgets of the #ScenarioEditorLandscapeGenerationWindow class. */

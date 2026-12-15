@@ -38,6 +38,7 @@
 #include "window_gui.h"
 #include "window_func.h"
 #include "viewport_func.h"
+#include "tilehighlight_func.h"
 #include "zoom_func.h"
 #include "gfx_func.h"
 #include "blitter/factory.hpp"
@@ -370,8 +371,9 @@ void PlanMobileShape(const TileArea &area_in, const MobileShape &shape, MobileSh
  * builds (or is refused while paused) like any construction; one cost text shows for all of it.
  * @param area The area.
  * @param shape What to do.
+ * @param cost_text Show the cost over the area (Brush shows one for its whole stroke instead).
  */
-void PostMobileShape(const TileArea &area, const MobileShape &shape)
+void PostMobileShape(const TileArea &area, const MobileShape &shape, bool cost_text)
 {
 	MobileShapePlan plan;
 	PlanMobileShape(area, shape, plan);
@@ -381,7 +383,7 @@ void PostMobileShape(const TileArea &area, const MobileShape &shape)
 			Command<Commands::TerraformLand>::Post(up ? STR_ERROR_CAN_T_RAISE_LAND_HERE : STR_ERROR_CAN_T_LOWER_LAND_HERE, corner, SLOPE_N, up);
 		}
 	}
-	if (const CommandResultCapture *c = CommandResultCapture::active; c != nullptr && !c->estimate_only && c->cost != 0) {
+	if (const CommandResultCapture *c = CommandResultCapture::active; cost_text && c != nullptr && !c->estimate_only && c->cost != 0) {
 		TileIndex centre = TileAddXY(area.tile, area.w / 2, area.h / 2);
 		int x = TileX(centre) * TILE_SIZE + TILE_SIZE / 2;
 		int y = TileY(centre) * TILE_SIZE + TILE_SIZE / 2;
@@ -625,6 +627,8 @@ static Colour RgbColour(uint32_t rgb, uint8_t alpha)
 	return Colour(static_cast<uint8_t>(rgb >> 16), static_cast<uint8_t>(rgb >> 8), static_cast<uint8_t>(rgb), alpha);
 }
 
+static bool IsMobileBrushTrail(TileIndex tile);
+
 /**
  * What the mobile layout draws over a tile: the heights view's colour, Shape's preview (amber up, blue down, with the
  * change), or the heights inside an area being chosen.
@@ -638,6 +642,12 @@ bool GetMobileTileOverlay(TileIndex tile, Colour &tint, std::string &label)
 	if (!IsMobileLayout() || IsTileType(tile, TileType::Void)) return false;
 	tint = Colour(0, 0, 0, 0);
 	label.clear();
+
+	/* Brush: the stroke being painted, amber (round 11 design, 1.4). */
+	if (IsMobileBrushTrail(tile)) {
+		tint = RgbColour(0xFFB020, 140);
+		return true;
+	}
 
 	TileArea area;
 	bool pending;
@@ -1234,5 +1244,334 @@ void MobileShapeBenchmark(uint size)
 		IConsolePrint(CC_INFO, "Shape {}x{} at {},{} ({}): heights {}-{}, {} steps, {} up, {} down, {} stay, cost {}: {}.{:03} ms per plan",
 			size, size, x, y, action == MobileShapeAction::Level ? "level" : (action == MobileShapeAction::Raise ? "raise 1" : "lower 1"),
 			plan.lowest, plan.highest, plan.steps.size(), plan.up, plan.down, plan.stay, plan.cost.base(), us / 1000, us % 1000);
+	}
+}
+
+/* --- Brush --- */
+
+/** Brush: its choices, and the stroke being painted (round 11 design, 1.4). */
+static struct {
+	MobileBrushMode mode = MobileBrushMode::Raise; ///< What it does.
+	uint size = 1; ///< Its side in tiles: 1, 2 or 3.
+	bool active = false; ///< A stroke is being painted.
+	Window *toolbar = nullptr; ///< The toolbar the stroke belongs to.
+	std::map<TileIndex, uint8_t> original; ///< Corners the stroke moved, with their heights before it.
+	std::unordered_set<TileIndex> moved; ///< Corners the stroke already moved: a tile entered again doesn't move them again.
+	std::unordered_set<TileIndex> trail; ///< Tiles the stroke painted, shown amber.
+	int flatten = -1; ///< Flatten: the first tile's height.
+	Money cost = 0; ///< What the stroke cost so far.
+	bool stopped = false; ///< The stroke stopped (no money); painting waits for the next stroke.
+	TileIndex first = INVALID_TILE; ///< Bounds of the painted tiles: one corner...
+	TileIndex last = INVALID_TILE; ///< ...and the other.
+	TileIndex painted = INVALID_TILE; ///< The tile painted last.
+} _brush;
+
+/** @return The name of the brush's mode. */
+static StringID GetBrushModeName()
+{
+	switch (_brush.mode) {
+		case MobileBrushMode::Lower: return STR_MOBILE_TOOL_LOWER;
+		case MobileBrushMode::Flatten: return STR_MOBILE_BRUSH_FLATTEN;
+		default: return STR_MOBILE_TOOL_RAISE;
+	}
+}
+
+/** Show the brush's status: the stroke as it goes, or that the game is paused. */
+void UpdateMobileBrushStatus()
+{
+	if (_pause_mode.Any() && !_brush.active) {
+		/* Paused: Brush builds at once, so it can't paint; it doesn't queue (round 11 design, 1.4). */
+		SetMobileBrushStatus(GetString(STR_MOBILE_BRUSH_PAUSED), true);
+		return;
+	}
+	if (!_brush.active) {
+		SetMobileBrushStatus({});
+		return;
+	}
+	if (_brush.stopped) {
+		SetMobileBrushStatus(GetString(STR_MOBILE_BRUSH_NO_MONEY), true);
+		return;
+	}
+	SetMobileBrushStatus(GetString(STR_MOBILE_BRUSH_STATUS, GetBrushModeName(), static_cast<uint>(_brush.trail.size()), _brush.cost));
+}
+
+/**
+ * Start a stroke: a finger touched the map with Brush (a tap paints one step).
+ * @param toolbar The Landscaping toolbar.
+ * @param tile The tile under the finger.
+ */
+void MobileBrushBegin(Window *toolbar, TileIndex tile)
+{
+	if (_pause_mode.Any()) {
+		UpdateMobileBrushStatus();
+		return;
+	}
+	_brush.active = true;
+	_brush.toolbar = toolbar;
+	_brush.original.clear();
+	_brush.moved.clear();
+	_brush.trail.clear();
+	_brush.cost = 0;
+	_brush.stopped = false;
+	_brush.first = _brush.last = INVALID_TILE;
+	_brush.flatten = GetMobileShapeHeight(tile);
+	MobileBrushPaint(tile);
+}
+
+/**
+ * The finger is over a tile: paint it, if the stroke hasn't yet.
+ * @param tile The tile.
+ */
+void MobileBrushPaint(TileIndex tile)
+{
+	if (!_brush.active || _brush.stopped || !IsValidTile(tile)) return;
+	_brush.painted = tile;
+	/* Multiplayer: the last steps are still on their way; the plan needs the land as they leave it. */
+	if (IsMobileBuildWaiting()) return;
+
+	/* The brush's tiles, centred under the finger. */
+	int half = (static_cast<int>(_brush.size) - 1) / 2;
+	int x0 = Clamp<int>(static_cast<int>(TileX(tile)) - half, 0, static_cast<int>(Map::MaxX()) - 1);
+	int y0 = Clamp<int>(static_cast<int>(TileY(tile)) - half, 0, static_cast<int>(Map::MaxY()) - 1);
+	int x1 = std::min<int>(x0 + _brush.size - 1, Map::MaxX() - 1);
+	int y1 = std::min<int>(y0 + _brush.size - 1, Map::MaxY() - 1);
+
+	/* Each corner moves once a stroke: a tile entered again does nothing until the finger lifts. */
+	MobileShape shape;
+	for (int y = y0; y <= y1 + 1; y++) {
+		for (int x = x0; x <= x1 + 1; x++) {
+			TileIndex corner = TileXY(x, y);
+			if (_brush.moved.contains(corner)) continue;
+			int h = TileHeight(corner);
+			int target = h;
+			switch (_brush.mode) {
+				case MobileBrushMode::Raise: target = std::min<int>(h + 1, _settings_game.construction.map_height_limit); break;
+				case MobileBrushMode::Lower: target = std::max(h - 1, 0); break;
+				case MobileBrushMode::Flatten: target = _brush.flatten; break;
+			}
+			_brush.moved.insert(corner);
+			if (target != h) shape.restore.push_back({corner, static_cast<uint8_t>(target)});
+		}
+	}
+	for (int y = y0; y <= y1; y++) {
+		for (int x = x0; x <= x1; x++) {
+			TileIndex t = TileXY(x, y);
+			if (_brush.trail.insert(t).second) MarkTileDirtyByTile(t);
+		}
+	}
+	TileIndex a = TileXY(x0, y0), b = TileXY(x1, y1);
+	if (_brush.first == INVALID_TILE) {
+		_brush.first = a;
+		_brush.last = b;
+	} else {
+		_brush.first = TileXY(std::min(TileX(_brush.first), TileX(a)), std::min(TileY(_brush.first), TileY(a)));
+		_brush.last = TileXY(std::max(TileX(_brush.last), TileX(b)), std::max(TileY(_brush.last), TileY(b)));
+	}
+	if (shape.restore.empty()) {
+		UpdateMobileBrushStatus();
+		return;
+	}
+
+	TileArea area(a, b);
+	MobileShapePlan plan;
+	PlanMobileShape(area, shape, plan);
+	if (plan.steps.empty()) {
+		UpdateMobileBrushStatus();
+		return;
+	}
+	/* Out of money: the stroke stops (round 11 design, 1.4). */
+	std::string error;
+	if (MobileBuildUnaffordable(plan.cost, error)) {
+		_brush.stopped = true;
+		UpdateMobileBrushStatus();
+		return;
+	}
+	for (const MobileShapeCorner &c : plan.original) _brush.original.emplace(c.corner, c.height); // The first height seen stays.
+	{
+		CommandResultCapture capture(false);
+		PostMobileShape(area, shape, false);
+		_brush.cost += capture.cost;
+		/* A step refused for want of money stops the stroke; one refused for something in the way doesn't. */
+		if (const Company *c = Company::GetIfValid(_local_company); capture.failed && c != nullptr && c->money < _price[Price::Terraform]) _brush.stopped = true;
+	}
+	UpdateMobileBrushStatus();
+}
+
+/** The finger lifted: the stroke is done, and Undo is offered for it. */
+void MobileBrushEnd()
+{
+	if (!_brush.active) return;
+	_brush.active = false;
+	for (TileIndex t : _brush.trail) MarkTileDirtyByTile(t);
+	std::vector<MobileShapeCorner> restore;
+	for (const auto &[corner, height] : _brush.original) {
+		if (TileHeight(corner) != height || IsMobileBuildWaiting()) restore.push_back({corner, height});
+	}
+	uint tiles = static_cast<uint>(_brush.trail.size());
+	_brush.trail.clear();
+	if (_brush.cost != 0 && _brush.first != INVALID_TILE) {
+		/* One cost text for the stroke, where it ended. */
+		int x = TileX(_brush.painted) * TILE_SIZE + TILE_SIZE / 2;
+		int y = TileY(_brush.painted) * TILE_SIZE + TILE_SIZE / 2;
+		ShowCostOrIncomeAnimation(x, y, GetSlopePixelZ(x, y), _brush.cost);
+	}
+	TileArea area = _brush.first != INVALID_TILE ? TileArea(_brush.first, _brush.last) : TileArea();
+	MobileBuildBrushDone(_brush.toolbar, area, std::move(restore), _brush.cost, tiles);
+	UpdateMobileBrushStatus();
+}
+
+/**
+ * Is a tile in the stroke being painted?
+ * @param tile The tile.
+ * @return Whether to show it amber.
+ */
+static bool IsMobileBrushTrail(TileIndex tile)
+{
+	return _brush.active && _brush.trail.contains(tile);
+}
+
+/** The Brush picker: mode and size, in a sheet as tall as its content (round 11 design, 1.4). */
+struct MobileBrushPickerWindow : Window {
+	MobileBrushPickerWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->InitNested(0);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		switch (widget) {
+			case WID_MBR_TITLE:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(MobileBoldFont()) + GetCharacterHeight(FontSize::Normal) + ScaleGUITrad(8));
+				break;
+			case WID_MBR_SIZE_LABEL:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Small) + ScaleGUITrad(6));
+				break;
+			case WID_MBR_HINT:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal) + ScaleGUITrad(8));
+				break;
+			default: break;
+		}
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		int inset = ScaleGUITrad(MobileSkinOneSurface() ? 16 : 6);
+		ExtendedTextColour secondary = MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black);
+		switch (widget) {
+			case WID_MBR_TITLE: {
+				Rect tr = r.Shrink(inset, 0);
+				int top = CentreBounds(r.top, r.bottom + 1, GetCharacterHeight(MobileBoldFont()) + GetCharacterHeight(FontSize::Normal));
+				DrawString(tr.left, tr.right, top, STR_MOBILE_BRUSH_TITLE, TextColour::White, AlignmentH::Start, false, MobileBoldFont());
+				DrawString(tr.left, tr.right, top + GetCharacterHeight(MobileBoldFont()), STR_MOBILE_BRUSH_SUBTITLE, secondary);
+				break;
+			}
+			case WID_MBR_RAISE:
+			case WID_MBR_LOWER:
+			case WID_MBR_FLATTEN: {
+				static const MobileBrushMode modes[] = {MobileBrushMode::Raise, MobileBrushMode::Lower, MobileBrushMode::Flatten};
+				static const SpriteID sprites[] = {SPR_IMG_TERRAFORM_UP, SPR_IMG_TERRAFORM_DOWN, SPR_IMG_LEVEL_LAND};
+				static const StringID labels[] = {STR_MOBILE_TOOL_RAISE, STR_MOBILE_TOOL_LOWER, STR_MOBILE_BRUSH_FLATTEN};
+				int i = widget - WID_MBR_RAISE;
+				bool selected = _brush.mode == modes[i];
+				DrawShapeChoiceFrame(r, selected);
+				DrawMobileIconButton(r, sprites[i], labels[i], selected, false, selected ? MobileBoldFont() : FontSize::Normal);
+				break;
+			}
+			case WID_MBR_SIZE_LABEL:
+				DrawString(r.Shrink(inset, 0), STR_MOBILE_BRUSH_SIZE, secondary, AlignmentH::Start, false, FontSize::Small);
+				break;
+			case WID_MBR_SIZE1:
+			case WID_MBR_SIZE2:
+			case WID_MBR_SIZE3: {
+				uint size = widget - WID_MBR_SIZE1 + 1;
+				bool selected = _brush.size == size;
+				DrawShapeChoiceFrame(r, selected);
+				int offset = selected ? ScaleGUITrad(1) : 0;
+				std::string text = size == 1 ? GetString(STR_MOBILE_BRUSH_SIZE_ONE) : GetString(STR_MOBILE_BRUSH_SIZE_N, size, size);
+				DrawString(r.left + offset, r.right + offset, CentreBounds(r.top, r.bottom + 1, GetCharacterHeight(FontSize::Normal)) + offset, text, TextColour::White, AlignmentH::Centre, false, selected ? MobileBoldFont() : FontSize::Normal);
+				break;
+			}
+			case WID_MBR_HINT:
+				DrawString(r.Shrink(inset, 0).left, r.Shrink(inset, 0).right, CentreBounds(r.top, r.bottom + 1, GetCharacterHeight(FontSize::Normal)), STR_MOBILE_BRUSH_HINT, secondary);
+				break;
+			default: break;
+		}
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		switch (widget) {
+			case WID_MBR_CLOSE:
+				/* Closing the picker drops the tool, as the station picker's ✕ does. */
+				ResetObjectToPlace();
+				return;
+			case WID_MBR_RAISE: _brush.mode = MobileBrushMode::Raise; break;
+			case WID_MBR_LOWER: _brush.mode = MobileBrushMode::Lower; break;
+			case WID_MBR_FLATTEN: _brush.mode = MobileBrushMode::Flatten; break;
+			case WID_MBR_SIZE1: _brush.size = 1; break;
+			case WID_MBR_SIZE2: _brush.size = 2; break;
+			case WID_MBR_SIZE3: _brush.size = 3; break;
+			default: return;
+		}
+		this->SetDirty();
+		SetTileSelectSize(_brush.size, _brush.size);
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_brush_picker_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 6, 0),
+			NWidget(NWID_HORIZONTAL),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MBR_TITLE), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MBR_CLOSE), SetMinimalSize(36, 36), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+			EndContainer(),
+			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPIP(0, 6, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MBR_RAISE), SetMinimalSize(64, 52), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MBR_LOWER), SetMinimalSize(64, 52), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MBR_FLATTEN), SetMinimalSize(64, 52), SetFill(1, 0), SetResize(1, 0),
+			EndContainer(),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MBR_SIZE_LABEL), SetFill(1, 0), SetResize(1, 0),
+			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPIP(0, 6, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MBR_SIZE1), SetMinimalSize(48, 40), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MBR_SIZE2), SetMinimalSize(48, 40), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MBR_SIZE3), SetMinimalSize(48, 40), SetFill(1, 0), SetResize(1, 0),
+			EndContainer(),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MBR_HINT), SetFill(1, 0), SetResize(1, 0),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_brush_picker_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::MobileBrushPicker, WindowClass::None,
+	{},
+	_nested_mobile_brush_picker_widgets
+);
+
+/** @return Whether the Brush picker is open. */
+bool IsMobileBrushPickerOpen()
+{
+	return FindWindowById(WindowClass::MobileBrushPicker, 0) != nullptr;
+}
+
+/**
+ * Open the Brush picker while Brush is the selected tool, close it otherwise.
+ * @param selected Whether Brush is selected.
+ */
+void UpdateMobileBrushPicker(bool selected)
+{
+	Window *w = FindWindowById(WindowClass::MobileBrushPicker, 0);
+	if (selected && w == nullptr && IsMobileLayout()) {
+		MobileShowInSheet(new MobileBrushPickerWindow(_mobile_brush_picker_desc));
+		SetTileSelectSize(_brush.size, _brush.size);
+	} else if (!selected && w != nullptr) {
+		w->Close();
+		RelocateMobileWindows();
+	}
+	if (!selected) {
+		MobileBrushEnd();
+		SetMobileBrushStatus({});
+	} else {
+		UpdateMobileBrushStatus();
 	}
 }

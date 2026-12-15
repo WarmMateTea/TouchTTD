@@ -139,6 +139,20 @@ enum MobileShapePickerWidgets : WidgetID {
 	WID_MSHP_SUMMARY, ///< How many tiles go up and down, and how many stay.
 };
 
+/** Widgets of the Brush picker (#MobileBrushPickerWindow). */
+enum MobileBrushPickerWidgets : WidgetID {
+	WID_MBR_TITLE, ///< "Brush", and what it does.
+	WID_MBR_CLOSE, ///< Close: drops the tool.
+	WID_MBR_RAISE, ///< Mode: raise.
+	WID_MBR_LOWER, ///< Mode: lower.
+	WID_MBR_FLATTEN, ///< Mode: flatten to the first tile's height.
+	WID_MBR_SIZE_LABEL, ///< "SIZE".
+	WID_MBR_SIZE1, ///< One tile.
+	WID_MBR_SIZE2, ///< 2 x 2 tiles.
+	WID_MBR_SIZE3, ///< 3 x 3 tiles.
+	WID_MBR_HINT, ///< How painting works.
+};
+
 /** Widgets of the heights button (#MobileHeightsButtonWindow). */
 enum MobileHeightsButtonWidgets : WidgetID {
 	WID_MHT_BUTTON, ///< Switches the heights view.

@@ -157,6 +157,9 @@ const MobileShape *GetMobileShapeSelection(TileArea &area, bool &pending);
 MobileShape *GetMobileShapePending();
 bool GetMobileLevelPreview(TileArea &area, int &height);
 std::string MobileCapitaliseError(std::string text);
+void SetMobileBrushStatus(std::string status, bool error = false);
+void MobileBuildBrushDone(const Window *toolbar, const TileArea &area, std::vector<struct MobileShapeCorner> &&restore, Money cost, uint tiles);
+bool IsMobileBrushSelected();
 
 MobileBuildState GetMobileBuildState();
 MobileBuildKind GetMobileBuildKind();
