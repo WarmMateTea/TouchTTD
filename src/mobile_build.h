@@ -161,6 +161,7 @@ void SetMobileBrushStatus(std::string status, bool error = false);
 void MobileBuildBrushDone(const Window *toolbar, const TileArea &area, std::vector<struct MobileShapeCorner> &&restore, Money cost, uint tiles);
 bool IsMobileBrushSelected();
 bool IsMobileCornerSelected();
+bool IsMobileJoinedStationTile(TileIndex tile);
 
 MobileBuildState GetMobileBuildState();
 MobileBuildKind GetMobileBuildKind();

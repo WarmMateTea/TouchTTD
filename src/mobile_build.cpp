@@ -3522,3 +3522,16 @@ void MobileBuildBrushDone(const Window *toolbar, const TileArea &area, std::vect
 	if (!_mb.undo_after_build) EstimateUndo();
 	SetState(MobileBuildState::Done);
 }
+
+/**
+ * Is a tile part of the station the footprint in review joins? It is outlined white with the new tiles, so they read
+ * as one station (round 11 design, 2.1).
+ * @param tile The tile.
+ * @return Whether to outline it.
+ */
+bool IsMobileJoinedStationTile(TileIndex tile)
+{
+	if (_mb.state != MobileBuildState::Pending || !IsStationPending() || !IsTileType(tile, TileType::Station)) return false;
+	StationID join = GetMobileStationJoinShown();
+	return join != NEW_STATION && join != StationID::Invalid() && GetStationIndex(tile) == join;
+}

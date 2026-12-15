@@ -974,16 +974,20 @@ struct MobileStationListWindow : Window {
 					}
 					Rect text = rr.Indent(rating_width, _current_text_dir != TD_RTL);
 					DrawString(text.left, text.right, y, GetString(STR_STATION_NAME, st->index), TextColour::Black);
-					CargoType most = INVALID_CARGO;
-					uint amount = 0;
+					/* Every cargo waiting, most first: "Coal 120 tonnes · Passengers 40" (round 11 design, 2.3). */
+					std::vector<std::pair<uint, const CargoSpec *>> waiting_cargo;
 					for (const CargoSpec *cs : _sorted_cargo_specs) {
-						uint n = st->goods[cs->Index()].TotalCount();
-						if (n > amount) {
-							amount = n;
-							most = cs->Index();
-						}
+						if (uint n = st->goods[cs->Index()].TotalCount(); n > 0) waiting_cargo.emplace_back(n, cs);
 					}
-					std::string waiting = most == INVALID_CARGO ? GetString(STR_MOBILE_STATIONS_NOTHING_WAITING) : GetString(STR_MOBILE_STATIONS_WAITING, most, amount);
+					std::ranges::stable_sort(waiting_cargo, std::greater{}, [](const auto &p) { return p.first; });
+					std::string waiting;
+					for (const auto &[n, cs] : waiting_cargo) {
+						/* Passengers and mail read as a count; freight with its unit. */
+						bool count = IsCargoInClass(cs->Index(), CargoClass::Passengers) || IsCargoInClass(cs->Index(), CargoClass::Mail);
+						std::string part = GetString(count ? STR_MOBILE_STATIONS_CARGO_COUNT : STR_MOBILE_STATIONS_CARGO_AMOUNT, cs->name, cs->Index(), n);
+						waiting = waiting.empty() ? std::move(part) : GetString(STR_MOBILE_STATIONS_CARGO_JOIN, waiting, part);
+					}
+					if (waiting.empty()) waiting = GetString(STR_MOBILE_STATIONS_NOTHING_WAITING);
 					DrawString(text.left, text.right, y + line, waiting, MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black));
 					tr.top += row;
 				}

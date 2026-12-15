@@ -11,7 +11,7 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 | 3 | Levelling preview for stations; airports, HQ, industries | Part C: built; stations tested headless |
 | 4 | Brush | Part D: built; tested headless with the mouse |
 | 5 | Smooth, Corner | Part E: built; tested headless |
-| 6 | Join outline, Curve icon, station list cargo line | Curve icon in the toolbar done with part A (`MobileWidgetMonoIcon`); More cell not yet |
+| 6 | Join outline, Curve icon, station list cargo line | Part F: built; join and catchment tested headless |
 | 7 | Frosted: shifted cache while panning | |
 
 ## Part A: the heights view and Shape (14 Dec)
@@ -241,3 +241,24 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 ### Findings
 
 - `MoveWindowTo()` in `mobile_gui.cpp` is file-local. Windows outside that file move themselves (`SetDirty`, set `left`/`top`, `SetDirty`).
+
+## Part F: join outline, Curve icon, station list cargo line (§2)
+
+### Steps
+
+1. **Join outline** (`viewport.cpp`, `IsMobileJoinedStationTile()` in `mobile_build.cpp`): while a station footprint is in review and joins a station, that station's tiles get the white outline the new tiles have. It is drawn into the handle pass, so tints don't cover it.
+2. **Catchment** (TrueType skins):
+   - the footprint's catchment (`_thd.outersize`) is a #9CC4FF fill at 16 % with a dashed light-blue border (`_vd.catchment_edges`, drawn with `GfxDrawLine`'s dash in the overlay pass);
+   - a station's own coverage (`TileHighlightType::Blue`, the joined station's catchment) gets the same fill instead of the purple tile outlines.
+   - Classic keeps the outlines.
+3. **Curve icon:** `curve` in the rail toolbar's More cell, and in the More button once Curve was chosen from it (`DrawMobileMoreCell(…, mono)`, `DrawMobileIconButton(…, mono)`); the tool button already had it (part A).
+4. **Station list cargo line** (`MobileStationListWindow`): every cargo waiting, most first, "Coal 120 tonnes · Passengers 40". Passengers and mail are a count (`{CARGO_TINY}`), freight comes with its unit (`{CARGO_SHORT}`). It reads "Nothing waiting" when nothing is. The parts are joined with `STR_MOBILE_STATIONS_CARGO_JOIN` ("{RAW_STRING} · {RAW_STRING}"), because a string starting with a space risks being trimmed.
+
+### Tested (headless, Night)
+
+- A second footprint next to Bondinghead South: "Join Bondinghead South"; the old station and the new tiles are outlined white; the catchment is a light blue fill with a dashed edge, with no purple grid.
+- **Still to see on the phone:** the cargo line (needs cargo waiting).
+
+### Note for the designer
+
+- The design said "Coal 120 t". The game's short cargo text gives "120 tonnes" (`STR_TONS`), so the line reads "Coal 120 tonnes".

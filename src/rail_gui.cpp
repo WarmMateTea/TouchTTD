@@ -886,7 +886,7 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_MORE: {
 				/* The tool chosen from the flyout with its name, or "..." and "More" while none is. */
 				if (this->IsWidgetLowered(widget)) {
-					DrawMobileIconButton(r, this->GetToolSprite(this->last_user_action), GetMobileToolLabel(this, this->last_user_action), true, false, FontSize::Normal);
+					DrawMobileIconButton(r, this->GetToolSprite(this->last_user_action), GetMobileToolLabel(this, this->last_user_action), true, false, FontSize::Normal, this->last_user_action == WID_RAT_CURVE ? "curve" : "");
 				} else {
 					DrawMobileMoreButton(r);
 				}
@@ -1553,7 +1553,8 @@ struct MobileRailMoreWindow : Window {
 
 		StringID label = GetMobileToolLabel(this->toolbar, tool);
 		bool active = this->toolbar->last_user_action == tool && this->toolbar->IsWidgetLowered(tool);
-		DrawMobileMoreCell(r, this->toolbar->GetToolSprite(tool), label, active, this->toolbar->IsWidgetDisabled(tool));
+		/* Curve has its own icon (round 11 design, 2.3); its sprite is the autorail's. */
+		DrawMobileMoreCell(r, this->toolbar->GetToolSprite(tool), label, active, this->toolbar->IsWidgetDisabled(tool), tool == WID_RAT_CURVE ? "curve" : "");
 	}
 
 	void OnPaint() override

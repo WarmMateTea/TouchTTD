@@ -1721,6 +1721,9 @@ STR_MOBILE_STATIONS_COUNT                                       :{NUM} station{P
 STR_MOBILE_STATIONS_NONE                                        :No stations yet: build one from the Build button
 STR_MOBILE_STATIONS_RATING                                      :{NUM}%
 STR_MOBILE_STATIONS_WAITING                                     :{CARGO_LONG} waiting
+STR_MOBILE_STATIONS_CARGO_AMOUNT                                :{STRING} {CARGO_SHORT}
+STR_MOBILE_STATIONS_CARGO_COUNT                                 :{STRING} {CARGO_TINY}
+STR_MOBILE_STATIONS_CARGO_JOIN                                  :{RAW_STRING} · {RAW_STRING}
 STR_MOBILE_STATIONS_NOTHING_WAITING                             :Nothing waiting
 STR_MOBILE_STATIONS_SORT                                        :Sort stations
 STR_MOBILE_SEARCH_TOWNS                                         :Search towns

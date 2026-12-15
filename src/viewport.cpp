@@ -185,6 +185,7 @@ struct ViewportDrawer {
 	std::vector<std::pair<Point, int>> queue_badges; ///< Mobile layout: queued constructions' badges (remapped centre, number).
 	std::vector<std::pair<std::array<Point, 4>, int>> span_outlines; ///< Mobile layout: bridge span tiles (remapped corners, style).
 	std::vector<std::pair<std::array<Point, 4>, Colour>> tile_tints; ///< Mobile layout: tiles tinted by the heights view or Shape's preview (remapped corners, colour).
+	std::vector<std::pair<Point, Point>> catchment_edges; ///< Mobile layout: the catchment's border, dashed (remapped ends).
 	std::vector<std::tuple<std::array<Point, 4>, std::string>> tile_labels; ///< Mobile layout: text on tiles, a height or a change (remapped corners, text).
 	bool adding_handles = false; ///< AddTileSpriteToDraw() adds to #handle_sprites_to_draw.
 	ParentSpriteToDrawVector parent_sprites_to_draw;
@@ -1098,7 +1099,19 @@ static void DrawTileHighlightType(const TileInfo *ti, TileHighlightType tht)
 		default:
 		case TileHighlightType::None: break;
 		case TileHighlightType::White: DrawTileSelectionRect(ti, PAL_NONE); break;
-		case TileHighlightType::Blue: DrawTileSelectionRect(ti, PALETTE_SEL_TILE_BLUE); break;
+		case TileHighlightType::Blue:
+			if (IsMobileLayout() && IsMobileSkinned()) {
+				/* The TrueType skins: a station's coverage as the light blue fill of a catchment (round 11 design, 2.1). */
+				auto corner = [&](int dx, int dy) {
+					uint cx = std::min(TileX(ti->tile) + dx, Map::MaxX());
+					uint cy = std::min(TileY(ti->tile) + dy, Map::MaxY());
+					return RemapCoords(ti->x + dx * TILE_SIZE, ti->y + dy * TILE_SIZE, TileHeight(TileXY(cx, cy)) * TILE_HEIGHT);
+				};
+				_vd.tile_tints.push_back({{corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)}, Colour(0x9C, 0xC4, 0xFF, 41)});
+				break;
+			}
+			DrawTileSelectionRect(ti, PALETTE_SEL_TILE_BLUE);
+			break;
 		case TileHighlightType::Red: DrawTileSelectionRect(ti, PALETTE_SEL_TILE_RED); break;
 	}
 }
@@ -1182,6 +1195,12 @@ static void DrawTileSelection(const TileInfo *ti)
 	{
 		AutoRestoreBackup adding(_vd.adding_handles, _vd.adding_handles || tinted);
 		DrawTileSelectionArea(ti);
+	}
+
+	/* The station a footprint joins: white, as the new tiles are (round 11 design, 2.1). */
+	if (IsMobileLayout() && IsMobileJoinedStationTile(ti->tile)) {
+		AutoRestoreBackup adding(_vd.adding_handles, true);
+		DrawTileSelectionRect(ti, PAL_NONE);
 	}
 
 	/* The ends (or corners) of a selection in review in the mobile layout can be dragged. Their blue outline is drawn
@@ -1294,6 +1313,23 @@ draw_inner:
 	if (!is_redsq && (tht == TileHighlightType::None || tht == TileHighlightType::Red) && _thd.outersize.x > 0 &&
 			IsInsideBS(ti->x, _thd.pos.x + _thd.offs.x, _thd.size.x + _thd.outersize.x) &&
 			IsInsideBS(ti->y, _thd.pos.y + _thd.offs.y, _thd.size.y + _thd.outersize.y)) {
+		if (IsMobileLayout() && IsMobileSkinned()) {
+			/* The TrueType skins: a light blue fill at 16 % and a dashed border, lighter than the station's own
+			 * outline (round 11 design, 2.1). */
+			auto corner = [&](int dx, int dy) {
+				uint cx = std::min(TileX(ti->tile) + dx, Map::MaxX());
+				uint cy = std::min(TileY(ti->tile) + dy, Map::MaxY());
+				return RemapCoords(ti->x + dx * TILE_SIZE, ti->y + dy * TILE_SIZE, TileHeight(TileXY(cx, cy)) * TILE_HEIGHT);
+			};
+			_vd.tile_tints.push_back({{corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)}, Colour(0x9C, 0xC4, 0xFF, 41)});
+			int left = _thd.pos.x + _thd.offs.x, top = _thd.pos.y + _thd.offs.y;
+			int right = left + _thd.size.x + _thd.outersize.x - TILE_SIZE, bottom = top + _thd.size.y + _thd.outersize.y - TILE_SIZE;
+			if (ti->x == left) _vd.catchment_edges.push_back({corner(0, 0), corner(0, 1)});
+			if (ti->x == right) _vd.catchment_edges.push_back({corner(1, 0), corner(1, 1)});
+			if (ti->y == top) _vd.catchment_edges.push_back({corner(0, 0), corner(1, 0)});
+			if (ti->y == bottom) _vd.catchment_edges.push_back({corner(0, 1), corner(1, 1)});
+			return;
+		}
 		/* Draw a blue rect. */
 		DrawTileSelectionRect(ti, PALETTE_SEL_TILE_BLUE);
 		return;
@@ -2036,6 +2072,15 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 		for (const auto &[pt, number] : _vd.queue_badges) DrawMobileQueueBadge(UnScaleByZoom(pt.x, zoom), UnScaleByZoom(pt.y, zoom), number);
 	}
 
+	if (!_vd.catchment_edges.empty()) {
+		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
+		dp.top = UnScaleByZoom(_vd.dpi.top, zoom);
+		int width = std::max(1, ScaleGUITrad(1));
+		for (const auto &[a, b] : _vd.catchment_edges) {
+			GfxDrawLine(UnScaleByZoom(a.x, zoom), UnScaleByZoom(a.y, zoom), UnScaleByZoom(b.x, zoom), UnScaleByZoom(b.y, zoom), PC_LIGHT_BLUE, width, ScaleGUITrad(3));
+		}
+	}
+
 	if (IsMobileLayout()) {
 		/* The Corner tool's knobs (round 11 design, 1.5), over everything. */
 		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
@@ -2084,6 +2129,7 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 	_vd.span_outlines.clear();
 	_vd.tile_tints.clear();
 	_vd.tile_labels.clear();
+	_vd.catchment_edges.clear();
 	_vd.parent_sprites_to_draw.clear();
 	_vd.parent_sprites_to_sort.clear();
 	_vd.child_screen_sprites_to_draw.clear();
