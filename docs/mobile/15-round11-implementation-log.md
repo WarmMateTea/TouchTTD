@@ -1,0 +1,114 @@
+# 15: Round 11 implementation log
+
+Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-concepts/`), in its ranked order (§4).
+
+## Progress
+
+| # | Item | State |
+|---|---|---|
+| 1 | Heights view + Shape (Level / Raise 1 / Lower 1, preview, one Undo) | Part A: built headless |
+| 2 | Round 10 phone fixes (§3) | |
+| 3 | Levelling preview for stations; airports, HQ, industries | |
+| 4 | Brush | |
+| 5 | Smooth, Corner | |
+| 6 | Join outline, Curve icon, station list cargo line | Curve icon in the toolbar done with part A (`MobileWidgetMonoIcon`); More cell not yet |
+| 7 | Frosted: shifted cache while panning | |
+
+## Part A: the heights view and Shape (14 Dec)
+
+### Steps
+
+1. **New module `src/mobile_terraform.cpp/.h`** (added to `src/CMakeLists.txt`):
+   - `PlanMobileShape(area, shape, plan)` works a Shape out without any command:
+     - the target height of each corner of the area;
+     - the terraform steps that reach them, the corners around the area that have to follow, and the tiles that can't change ("stay");
+     - the estimate.
+   - `PostMobileShape(area, shape)` plans again on the map as it is now, then posts one `Command<Commands::TerraformLand>` per step (one corner, one level). It posts under `_mobile_quiet_costs` and shows one cost text at the end, as the Curve tool does.
+   - The preview: `GetMobileShapePreview()` caches the pending Shape's plan; `GetMobileTileOverlay(tile, tint, label)` says what to draw over a tile.
+   - The heights view:
+     - its state;
+     - the round map button `MobileHeightsButtonWindow` under the tree button, with the "Heights on" chip for 2 s the first time;
+     - the legend `MobileHeightsLegendWindow` under the pill;
+     - a 250 ms timer `UpdateMobileHeightsView()` that follows the construction toolbars.
+   - The Shape picker `MobileShapePickerWindow` sits in the sheet slot as a picker, as tall as its content.
+2. **`src/mobile_build.cpp`:**
+   - `PendingSelection::shape` holds the action and its choices, or `restore` (exact corner heights, for Undo).
+   - The new proc `DDSP_MOBILE_SHAPE` (`viewport_type.h`) is added to `TileCount`, `MobileBuildReviewWanted`, `WaitsForSecondTap` and the estimate-while-dragging list.
+   - `ReplaySelection` hands Shape to `PostMobileShape`. `TrySelection` estimates it with `EstimateShape()` from the plan: no command, so the steps don't need testing one by one on land that hasn't changed yet. Paused, it's queueable like other construction.
+   - Undo: `PlanUndo` records the corners the plan moves (`shape_restore`), and `MakeUndo` makes a Shape with `restore` set. Undo is a Shape too.
+   - `SnapshotSelection` keeps the last choices (Level, to which height) when a new area is dragged or the area is resized.
+   - Status line (two lines):
+     - "Level to 3: 14 up, 9 down" / "Total £1,240 · drag a corner to resize";
+     - while waiting for the second corner, "Height 3" / "Tap the opposite corner".
+   - The tool's name isn't put in front of Shape's status.
+   - `MobileBuildOnViewportClick` passes the tap to "Pick a tile" first.
+   - `SetState` opens or closes the picker (`UpdateMobileShapePicker()`).
+   - New accessors: `GetMobileShapeSelection()` and `GetMobileShapePending()`.
+3. **`src/viewport.cpp`:**
+   - `DrawTileSelection` asks `GetMobileTileOverlay()` for each tile and keeps the tile's projected corners with a tint (`_vd.tile_tints`) and/or a label (`_vd.tile_labels`).
+   - `ViewportDrawMobileTileTints()` blends the tints after the ground sprites and before the outlines (the handle pass) and the buildings. On a tinted tile, the selection outline goes into the handle pass, so it stays on top of the tint.
+   - The labels are drawn in the overlay pass, bold white with a 1 px dark outline, only on tiles at least 28 GUI px wide.
+4. **`src/gfx.cpp`:** `GfxFillPolygonRGBA(shape, colour)`, a polygon blended with alpha (`GfxFillPolygon` only has palette fills). It does nothing on 8 bpp blitters.
+5. **`src/terraform_gui.cpp`:**
+   - The mobile Landscaping toolbar is Shape · Buy land · Demolish · More.
+   - More (`MobileTerraformMoreWindow`, the shared More sheet class) holds the one-corner Raise and Lower (until Corner, item 5), Plant trees and Sign. Those tools stay in the toolbar inside a hidden `NWID_SELECTION` (`WID_TT_SHOW_PLACE_OBJECT`): `HandlePlacePushButton()` lowers the tool's widget, so the widget has to exist.
+   - Shape is selected when the toolbar opens (`ShowTerraformToolbar`).
+   - New widgets: `WID_TT_MOBILE_SHAPE` and `WID_TT_MOBILE_MORE`, at the end of the enum.
+6. **`src/mobile_gui.cpp`:**
+   - The heights button and the legend are placed in `RelocateMobileWindows`.
+   - The new classes are shell windows; the picker is a sheet picker (`IsSheetPicker`).
+   - `SetMobileTreesHiddenForLandscaping()` hides the trees while Landscaping is open; the tree button shows it.
+   - `MobileWidgetMonoIcon(w, widget)` gives a widget its own mono icon when its sprite is shared: Shape → `shape`, the heights button → `heights`, Curve → `curve`. `widget.cpp` uses it for image buttons and tool buttons.
+7. **New window classes** at the end of `WindowClass`: `MobileShapePicker`, `MobileHeightsButton`, `MobileHeightsLegend`. **New widget prefixes:** `WID_MSHP_`, `WID_MHT_`, `WID_MHG_` (checked: no collisions).
+
+8. **Console `mobile_shape_bench [size]`:** times `PlanMobileShape()` for Level, Raise 1 and Lower 1 on a square area at the centre of the view. This is for the designer's question about whether Shape needs a "Calculating…" state.
+
+### Tested (headless, Night, 1222×2714)
+
+- **Opening Landscaping:**
+  - Shape is selected;
+  - the trees fade;
+  - the heights view is on, with the legend "1 2" under the pill and the "Heights on" chip beside the button for 2 s.
+- **First tap:** one tile with its height, and the status "Height 1 / Tap the opposite corner".
+- **Second tap:** a 2 × 8 area. The picker opens: "Shape the land / 2 × 8 tiles · height 1", Level selected, "Most common 1" selected, "↑ 0 up · ↓ 0 down". The status says "The land is already like that" in red, and Build is disabled.
+- **Raise 1:**
+  - The preview tints 40 tiles amber with "+1": the area and its sloping edge.
+  - The status reads "Raise 1: 40 tiles up / Total £5,694 · drag a corner to resize".
+  - The target row hides, and the sheet shrinks to fit.
+- **Build:** 27 steps (one per corner of the 2 × 8 area), cost £5,694 (exactly the estimate), one cost text. DONE reads "Undo · £5,049".
+- **Undo:** 27 steps back; the land is at level 1 again. It cost £5,499, not the estimated £5,049, because lowering land randomly leaves rocks (`DoCommandFlag::ClearToRocks`, decided only when the command executes), and the next step pays to clear them. The estimate can't know this in advance.
+- **`mobile_shape_bench 10`** on the server (flat land at height 1):
+  - Level: 0.08 ms (nothing to do);
+  - Raise 1: 2.7 ms (121 steps);
+  - Lower 1: 10.4 ms (121 steps; lowering tests more tiles).
+  - The phone figure is still to be measured on hilly land.
+
+### Findings
+
+- **The terraform command is relative and recursive.** `CmdTerraformLand(tile, SLOPE_N, up)` moves one corner (the north corner of `tile`) one level. `TerraformTileHeight()` then drags each orthogonal neighbour in the corner grid to within one level, recursively.
+- **Planning in a model gives exact steps.** Shape repeats that recursion in its own height map (`MoveShapeCorner()`). Each step is planned against the heights the earlier steps leave, so the steps can all be posted at once, also in multiplayer, where the server runs them later in the same order.
+- **The steps never overshoot.** Corners move toward targets that differ by at most one between neighbours (Level: all equal; Raise or Lower: the old shape ±1; Undo: the old land). A corner dragged along by a neighbour never passes its own target.
+- **The game's own estimate of an area is rough.** `CmdLevelLand` estimates by testing each step on the unchanged map; its source says so ("completely off due to it basically counting terraforming double"). Shape's estimate adds up its own steps:
+  - corners moved × `Price::Terraform`;
+  - each tile's own cost the first time a step touches it, from its `terraform_tile_proc` tested with the final slope;
+  - nothing on later touches of bare land (`ClearTile_Clear` charges nothing for grass of density 0);
+  - the foundation cost again on later touches of other tiles.
+- **What can't change is found by asking the tile.** Each touched tile is tested with `_tile_type_procs[type]->terraform_tile_proc(tile, {Auto, ForceClearTile, NoModifyTownRating}, z_min, slope)`, plus the bridge and tunnel checks `CmdTerraformLand` makes.
+  - A tile that fails stays, and its four corners are frozen.
+  - The plan is then worked out again, up to 8 rounds.
+  - Water always stays (round 11 design, 1.3).
+- **The terraform limit counts corners, not commands.** Each command uses up as many as it moves (`terraform_limit -= tile_to_new_height.size() << 16`). The plan counts the same (`corner_changes`) and refuses when it's over.
+- **Which glyphs Manrope has:**
+  - it has `·`, `−` (U+2212), `×`, `–`, `…` and the arrows `← ↑ → ↓`;
+  - it does not have `▲ ▼` or `↗ ↘`, so the summary uses ↑ ↓ instead of the design's ▲ ▼, and "Along ↗ / ↘" (item 2) needs another way.
+  - Check before using a symbol: `fc-query --format '%{charset}\n' media/baseset/Manrope-Variable.ttf`.
+
+### Tips
+
+- **The headless layout isn't always the same.** Two runs of `run_headless.sh` gave different sheet heights. Take a screenshot before every tap instead of replaying fixed coordinates.
+- **`Debug(Facility::Misc, Severity::Info, …)` needs `-d misc=4`.** `Severity` counts up from Critical (0) to Trace3, so a temporary trace line is easiest with `Severity::Error` and `-d misc=1`.
+- **A crash in `NWidgetLeaf::NWidgetLeaf` means a widget part is wrong:** `WWT_EMPTY`, `WWT_TEXT` and `WWT_LABEL` must have `Colours::Invalid`, or the constructor throws. The crash log in `/tmp/ttd-headless/crash*.json.log` has the stack.
+- `MobileBuildOnViewportClick(vp, x, y)` gets screen coordinates: `TranslateXYToTileCoord(vp, x, y)` finds the tile.
+- `RemapCoords()` gives viewport coordinates at `ZoomLevel::Min`. Divide with `UnScaleByZoom(v, vp.zoom)` for screen pixels, as the overlay pass does.
+- **Widget comments must be ASCII.** The script API generator copies each widget's `///<` comment into `build/generated/script/api/script_window.hpp`. A `▲` or `·` breaks the line, and the build then fails with hundreds of "conflicts with a previous declaration" errors in that header. Find such characters with `grep -nP "[^\x00-\x7F]" src/widgets/*.h`.
+- **In `english.txt`, write plurals as `{P "" s}`.** Watch out when generating lines from Python: `"tile{P "" s}"` in source code is two adjacent string literals, and the `""` disappears. strgen then fails with "Invalid number of plural forms".

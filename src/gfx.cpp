@@ -319,6 +319,54 @@ void GfxFillPolygon(std::span<const Point> shape, const std::variant<PixelColour
 }
 
 /**
+ * Fill a polygon with a colour blended over what is there (the mobile layout's heights view and Shape preview).
+ * Only 32 bpp blitters blend; others draw nothing.
+ * @param shape The polygon, in the current draw area's coordinates.
+ * @param colour The colour and its alpha.
+ */
+void GfxFillPolygonRGBA(std::span<const Point> shape, Colour colour)
+{
+	Blitter *blitter = BlitterFactory::GetCurrentBlitter();
+	const DrawPixelInfo *dpi = _cur_dpi;
+	if (dpi->zoom != ZoomLevel::Min || colour.a == 0 || blitter->GetScreenDepth() != 32) return;
+
+	std::vector<LineSegment> segments = MakePolygonSegments(shape, Point{ dpi->left, dpi->top });
+	segments.erase(std::remove_if(segments.begin(), segments.end(), [dpi](const LineSegment &s) { return s.second.y <= 0 || s.first.y >= dpi->height; }), segments.end());
+	if (segments.empty()) return;
+	std::sort(segments.begin(), segments.end(), [](const LineSegment &a, const LineSegment &b) { return a.first.y < b.first.y; });
+
+	std::vector<LineSegment> active;
+	std::vector<int> intersections;
+	int y = segments.front().first.y;
+	std::vector<LineSegment>::iterator nextseg = segments.begin();
+	while (!active.empty() || nextseg != segments.end()) {
+		active.erase(std::remove_if(active.begin(), active.end(), [y](const LineSegment &s) { return s.second.y == y; }), active.end());
+		while (nextseg != segments.end() && nextseg->first.y == y) {
+			active.push_back(*nextseg);
+			++nextseg;
+		}
+		if (y < 0) {
+			++y;
+			continue;
+		}
+		if (y >= dpi->height) return;
+
+		intersections.clear();
+		for (const LineSegment &s : active) {
+			intersections.push_back(s.first.x + (s.second.x - s.first.x) * (y - s.first.y) / (s.second.y - s.first.y));
+		}
+		std::sort(intersections.begin(), intersections.end());
+		for (size_t i = 1; i < intersections.size(); i += 2) {
+			const int x1 = std::max(0, intersections[i - 1]);
+			const int x2 = std::min(intersections[i], dpi->width);
+			if (x2 <= x1) continue;
+			blitter->DrawRectRGBA(blitter->MoveTo(dpi->dst_ptr, x1, y), x2 - x1, 1, colour);
+		}
+		++y;
+	}
+}
+
+/**
  * Check line clipping by using a linear equation and draw the visible part of
  * the line given by x/y and x2/y2.
  * @param video Destination pointer to draw into.

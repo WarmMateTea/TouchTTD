@@ -41,6 +41,8 @@
 #include "widgets/terraform_widget.h"
 #include "mobile_toolbar.h"
 #include "mobile_gui.h"
+#include "mobile_terraform.h"
+#include "mobile_skin.h"
 
 #include "table/strings.h"
 
@@ -426,24 +428,57 @@ struct TerraformToolbarWindow : Window {
 	}, TerraformToolbarGlobalHotkeys};
 };
 
-/** The landscape toolbar of the mobile layout (round 5 design, 11.1). */
+static void ShowMobileTerraformMoreFlyout(struct MobileTerraformToolbarWindow *toolbar);
+
+/**
+ * The landscape toolbar of the mobile layout (round 5 design, 11.1): Shape, Buy land, Demolish and More (round 11
+ * design, 1.1). The tools in More stay in the toolbar, hidden, so they can be selected as usual.
+ */
 struct MobileTerraformToolbarWindow : MobileToolbarWindow {
+	/** The tools in More: the desktop's one-corner tools until Corner replaces them, trees and signs. */
+	static constexpr WidgetID more_tools[] = {WID_TT_RAISE_LAND, WID_TT_LOWER_LAND, WID_TT_PLANT_TREES, WID_TT_PLACE_SIGN};
+
 	MobileTerraformToolbarWindow(WindowDesc &desc, bool landscape) : MobileToolbarWindow(desc, landscape)
 	{
-		this->InitNested(0);
+		this->CreateNestedTree();
+		this->GetWidget<NWidgetStacked>(WID_TT_SHOW_PLACE_OBJECT)->SetDisplayedPlane(SZSP_NONE);
+		this->FinishInitNested(0);
 		this->UpdateMobileHint();
 		this->UpdateMobileWidgets();
 	}
 
+	/**
+	 * The icon of a tool, for More's cells.
+	 * @param tool The tool.
+	 * @return Its sprite.
+	 */
+	SpriteID GetToolSprite(WidgetID tool) const
+	{
+		switch (tool) {
+			case WID_TT_RAISE_LAND: return SPR_IMG_TERRAFORM_UP;
+			case WID_TT_LOWER_LAND: return SPR_IMG_TERRAFORM_DOWN;
+			case WID_TT_PLANT_TREES: return SPR_IMG_PLANTTREES;
+			case WID_TT_PLACE_SIGN: return SPR_IMG_SIGN;
+			default: return SPR_EMPTY;
+		}
+	}
+
+	/** @return Whether the selected tool is one of More's. */
+	bool IsMoreToolActive() const
+	{
+		return std::ranges::find(more_tools, this->last_tool) != std::end(more_tools) && this->last_tool != WID_TT_PLANT_TREES && this->IsWidgetLowered(this->last_tool);
+	}
+
 	bool IsPickerOpen() const override
 	{
-		return FindWindowById(WindowClass::BuildTrees, 0) != nullptr;
+		return FindWindowById(WindowClass::BuildTrees, 0) != nullptr || IsMobileShapePickerOpen();
 	}
 
 	StringID GetToolHint() const override
 	{
-		if (this->IsPickerOpen()) return STR_MOBILE_BUILD_HINT_TREES;
+		if (FindWindowById(WindowClass::BuildTrees, 0) != nullptr) return STR_MOBILE_BUILD_HINT_TREES;
 		switch (this->last_tool) {
+			case WID_TT_MOBILE_SHAPE: return STR_MOBILE_BUILD_HINT_SHAPE;
 			case WID_TT_RAISE_LAND: return STR_MOBILE_BUILD_HINT_RAISE;
 			case WID_TT_LOWER_LAND: return STR_MOBILE_BUILD_HINT_LOWER;
 			case WID_TT_LEVEL_LAND: return STR_MOBILE_BUILD_HINT_LEVEL;
@@ -461,18 +496,37 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 		WidgetID tool = _thd.GetCallbackWnd() == this ? this->last_tool : INVALID_WIDGET;
 		this->Close();
 		Window *w = ShowTerraformToolbar(nullptr);
-		if (w != nullptr && tool != INVALID_WIDGET) w->OnClick({0, 0}, tool, 1);
+		/* Shape is selected when the toolbar opens. */
+		if (w != nullptr && tool != INVALID_WIDGET && tool != WID_TT_MOBILE_SHAPE) w->OnClick({0, 0}, tool, 1);
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		if (widget == WID_MTB_STATUS) this->DrawStatus(r);
+		if (widget == WID_TT_MOBILE_MORE) {
+			/* The tool chosen from More with its name, or "..." and "More" while none is (as the rail toolbar). */
+			if (this->IsMoreToolActive()) {
+				DrawMobileIconButton(r, this->GetToolSprite(this->last_tool), GetMobileToolLabel(this, this->last_tool), true, false, FontSize::Normal);
+			} else {
+				DrawMobileMoreButton(r);
+			}
+		}
+	}
+
+	void OnPaint() override
+	{
+		this->SetWidgetLoweredState(WID_TT_MOBILE_MORE, this->IsMoreToolActive());
+		this->DrawWidgets();
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		if (this->OnMobileClick(widget)) return;
 		switch (widget) {
+			case WID_TT_MOBILE_SHAPE: HandlePlacePushButton(this, widget, SPR_CURSOR_LEVEL_LAND, HT_RECT); break;
+			case WID_TT_MOBILE_MORE:
+				ShowMobileTerraformMoreFlyout(this);
+				return;
 			case WID_TT_RAISE_LAND: HandlePlacePushButton(this, widget, ANIMCURSOR_RAISELAND, HT_POINT | HT_DIAGONAL); break;
 			case WID_TT_LOWER_LAND: HandlePlacePushButton(this, widget, ANIMCURSOR_LOWERLAND, HT_POINT | HT_DIAGONAL); break;
 			case WID_TT_LEVEL_LAND: HandlePlacePushButton(this, widget, SPR_CURSOR_LEVEL_LAND, HT_POINT | HT_DIAGONAL); break;
@@ -493,6 +547,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 	void OnPlaceObject([[maybe_unused]] Point pt, TileIndex tile) override
 	{
 		switch (this->last_tool) {
+			case WID_TT_MOBILE_SHAPE: VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_MOBILE_SHAPE); break;
 			case WID_TT_LOWER_LAND: VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_LOWER_AND_LEVEL_AREA); break;
 			case WID_TT_RAISE_LAND: VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_RAISE_AND_LEVEL_AREA); break;
 			case WID_TT_LEVEL_LAND: VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_LEVEL_AREA); break;
@@ -543,27 +598,34 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 	}
 };
 
+/** The tools in More, hidden in the toolbar (#MobileTerraformToolbarWindow). */
+#define MOBILE_TERRAFORM_HIDDEN_TOOLS \
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_TT_SHOW_PLACE_OBJECT), \
+		NWidget(NWID_HORIZONTAL), \
+			MOBILE_TOOLBAR_TOOL(WID_TT_RAISE_LAND, SPR_IMG_TERRAFORM_UP, STR_LANDSCAPING_TOOLTIP_RAISE_A_CORNER_OF_LAND), \
+			MOBILE_TOOLBAR_TOOL(WID_TT_LOWER_LAND, SPR_IMG_TERRAFORM_DOWN, STR_LANDSCAPING_TOOLTIP_LOWER_A_CORNER_OF_LAND), \
+			MOBILE_TOOLBAR_TOOL(WID_TT_PLANT_TREES, SPR_IMG_PLANTTREES, STR_SCENEDIT_TOOLBAR_PLANT_TREES_TOOLTIP), \
+			MOBILE_TOOLBAR_TOOL(WID_TT_PLACE_SIGN, SPR_IMG_SIGN, STR_SCENEDIT_TOOLBAR_PLACE_SIGN_TOOLTIP), \
+		EndContainer(), \
+	EndContainer()
+
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_terraform_landscape_widgets = {
 	MOBILE_TOOLBAR_LANDSCAPE_BEGIN(SPR_IMG_LANDSCAPING),
-		MOBILE_TOOLBAR_TOOL(WID_TT_RAISE_LAND, SPR_IMG_TERRAFORM_UP, STR_LANDSCAPING_TOOLTIP_RAISE_A_CORNER_OF_LAND),
-		MOBILE_TOOLBAR_TOOL(WID_TT_LOWER_LAND, SPR_IMG_TERRAFORM_DOWN, STR_LANDSCAPING_TOOLTIP_LOWER_A_CORNER_OF_LAND),
-		MOBILE_TOOLBAR_TOOL(WID_TT_LEVEL_LAND, SPR_IMG_LEVEL_LAND, STR_LANDSCAPING_LEVEL_LAND_TOOLTIP),
-		MOBILE_TOOLBAR_TOOL(WID_TT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
-		MOBILE_TOOLBAR_TOOL(WID_TT_PLANT_TREES, SPR_IMG_PLANTTREES, STR_SCENEDIT_TOOLBAR_PLANT_TREES_TOOLTIP),
+		MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_SHAPE, SPR_IMG_LEVEL_LAND, STR_MOBILE_TOOL_SHAPE_TOOLTIP),
 		MOBILE_TOOLBAR_TOOL(WID_TT_BUY_LAND, SPR_IMG_BUY_LAND, STR_LANDSCAPING_TOOLTIP_PURCHASE_LAND),
-		MOBILE_TOOLBAR_TOOL(WID_TT_PLACE_SIGN, SPR_IMG_SIGN, STR_SCENEDIT_TOOLBAR_PLACE_SIGN_TOOLTIP),
+		MOBILE_TOOLBAR_TOOL(WID_TT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
+		NWidget(WWT_PANEL, Colours::Grey, WID_TT_MOBILE_MORE), SetMinimalSize(46, 56), SetToolTip(STR_MOBILE_LANDSCAPE_MORE_TOOLTIP), EndContainer(),
+		MOBILE_TERRAFORM_HIDDEN_TOOLS,
 	MOBILE_TOOLBAR_LANDSCAPE_END,
 };
 
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_terraform_portrait_widgets = {
 	MOBILE_TOOLBAR_PORTRAIT_BEGIN(SPR_IMG_LANDSCAPING),
-		MOBILE_TOOLBAR_TOOL(WID_TT_RAISE_LAND, SPR_IMG_TERRAFORM_UP, STR_LANDSCAPING_TOOLTIP_RAISE_A_CORNER_OF_LAND), SetFill(1, 0), SetResize(1, 0),
-		MOBILE_TOOLBAR_TOOL(WID_TT_LOWER_LAND, SPR_IMG_TERRAFORM_DOWN, STR_LANDSCAPING_TOOLTIP_LOWER_A_CORNER_OF_LAND), SetFill(1, 0), SetResize(1, 0),
-		MOBILE_TOOLBAR_TOOL(WID_TT_LEVEL_LAND, SPR_IMG_LEVEL_LAND, STR_LANDSCAPING_LEVEL_LAND_TOOLTIP), SetFill(1, 0), SetResize(1, 0),
-		MOBILE_TOOLBAR_TOOL(WID_TT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC), SetFill(1, 0), SetResize(1, 0),
-		MOBILE_TOOLBAR_TOOL(WID_TT_PLANT_TREES, SPR_IMG_PLANTTREES, STR_SCENEDIT_TOOLBAR_PLANT_TREES_TOOLTIP), SetFill(1, 0), SetResize(1, 0),
+		MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_SHAPE, SPR_IMG_LEVEL_LAND, STR_MOBILE_TOOL_SHAPE_TOOLTIP), SetFill(1, 0), SetResize(1, 0),
 		MOBILE_TOOLBAR_TOOL(WID_TT_BUY_LAND, SPR_IMG_BUY_LAND, STR_LANDSCAPING_TOOLTIP_PURCHASE_LAND), SetFill(1, 0), SetResize(1, 0),
-		MOBILE_TOOLBAR_TOOL(WID_TT_PLACE_SIGN, SPR_IMG_SIGN, STR_SCENEDIT_TOOLBAR_PLACE_SIGN_TOOLTIP), SetFill(1, 0), SetResize(1, 0),
+		MOBILE_TOOLBAR_TOOL(WID_TT_DEMOLISH, SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC), SetFill(1, 0), SetResize(1, 0),
+		NWidget(WWT_PANEL, Colours::Grey, WID_TT_MOBILE_MORE), SetMinimalSize(46, 56), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_MOBILE_LANDSCAPE_MORE_TOOLTIP), EndContainer(),
+		MOBILE_TERRAFORM_HIDDEN_TOOLS,
 	MOBILE_TOOLBAR_PORTRAIT_END,
 };
 
@@ -580,6 +642,80 @@ static WindowDesc _mobile_terraform_portrait_desc(
 	WindowDefaultFlag::Construction,
 	_nested_mobile_terraform_portrait_widgets
 );
+
+/** The More sheet of the mobile Landscaping toolbar (round 11 design, 1.1), as the rail toolbar's. */
+struct MobileTerraformMoreWindow : Window {
+	MobileTerraformToolbarWindow *toolbar; ///< The toolbar the tools belong to.
+
+	MobileTerraformMoreWindow(WindowDesc &desc, MobileTerraformToolbarWindow *toolbar) : Window(desc), toolbar(toolbar)
+	{
+		this->CreateNestedTree();
+		size_t tools = std::size(MobileTerraformToolbarWindow::more_tools);
+		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_ROW2)->SetDisplayedPlane(tools > 3 ? 0 : SZSP_HORIZONTAL);
+		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_EXTRA)->SetDisplayedPlane(tools > 6 ? 0 : SZSP_HORIZONTAL);
+		this->FinishInitNested(0);
+		this->flags.Reset(WindowFlag::WhiteBorder);
+		PlaceMobileMoreSheet(this, toolbar);
+	}
+
+	/**
+	 * The toolbar tool behind a cell.
+	 * @param widget The cell.
+	 * @return The tool, or \c INVALID_WIDGET.
+	 */
+	WidgetID GetTool(WidgetID widget) const
+	{
+		size_t index = widget - WID_RMORE_FIRST;
+		return index < std::size(MobileTerraformToolbarWindow::more_tools) ? MobileTerraformToolbarWindow::more_tools[index] : INVALID_WIDGET;
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget == WID_RMORE_TITLE) {
+			DrawMobileTitle(r, GetString(STR_MOBILE_MORE_LANDSCAPE_TOOLS));
+			return;
+		}
+		WidgetID tool = this->GetTool(widget);
+		if (tool == INVALID_WIDGET) return;
+		bool active = this->toolbar->last_tool == tool && this->toolbar->IsWidgetLowered(tool);
+		DrawMobileMoreCell(r, this->toolbar->GetToolSprite(tool), GetMobileToolLabel(this->toolbar, tool), active, false);
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget == WID_RMORE_CLOSE) {
+			this->Close();
+			return;
+		}
+		WidgetID tool = this->GetTool(widget);
+		if (tool == INVALID_WIDGET) return;
+		MobileTerraformToolbarWindow *toolbar = this->toolbar;
+		this->Close();
+		toolbar->OnClick({0, 0}, tool, 1);
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_terraform_more_widgets = { MOBILE_MORE_GRID_WIDGETS };
+
+static WindowDesc _mobile_terraform_more_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::MobileRailMore, WindowClass::None,
+	{},
+	_nested_mobile_terraform_more_widgets
+);
+
+/**
+ * Open the More sheet of the mobile Landscaping toolbar, or close it when it is open.
+ * @param toolbar The toolbar.
+ */
+static void ShowMobileTerraformMoreFlyout(MobileTerraformToolbarWindow *toolbar)
+{
+	if (FindWindowById(WindowClass::MobileRailMore, 0) != nullptr) {
+		CloseWindowById(WindowClass::MobileRailMore, 0);
+		return;
+	}
+	new MobileTerraformMoreWindow(_mobile_terraform_more_desc, toolbar);
+}
 
 static constexpr std::initializer_list<NWidgetPart> _nested_terraform_widgets = {
 	NWidget(NWID_HORIZONTAL),
@@ -636,7 +772,10 @@ Window *ShowTerraformToolbar(Window *link)
 		CloseWindowByClass(WindowClass::BuildToolbar);
 		CloseWindowById(WindowClass::ScenarioGenerateLandscape, 0, true);
 		bool landscape = IsMobileLandscapeLayout();
-		return new MobileTerraformToolbarWindow(landscape ? _mobile_terraform_landscape_desc : _mobile_terraform_portrait_desc, landscape);
+		Window *w = new MobileTerraformToolbarWindow(landscape ? _mobile_terraform_landscape_desc : _mobile_terraform_portrait_desc, landscape);
+		/* Shape is the tool selected when the toolbar opens (round 11 design, 1.1). */
+		w->OnClick({0, 0}, WID_TT_MOBILE_SHAPE, 1);
+		return w;
 	}
 
 	/* Delete the terraform toolbar to place it again. */

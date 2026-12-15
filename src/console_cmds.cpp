@@ -58,6 +58,7 @@
 #include "mobile_gui.h"
 #include "mobile_build.h"
 #include "mobile_skin.h"
+#include "mobile_terraform.h"
 
 #include "safeguards.h"
 
@@ -303,6 +304,22 @@ static bool ConMobileFrostedStats(std::span<std::string_view> argv)
 		return true;
 	}
 	MobileSkinPrintFrostedStats();
+	return true;
+}
+
+static bool ConMobileShapeBench(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Mobile layout: time Shape's plan on an area at the centre of the map view. Usage: 'mobile_shape_bench [<size>]' (default 10).");
+		return true;
+	}
+	uint size = 10;
+	if (argv.size() > 1) {
+		auto v = ParseInteger<uint>(argv[1]);
+		if (!v.has_value() || *v < 1 || *v > 64) return false;
+		size = *v;
+	}
+	MobileShapeBenchmark(size);
 	return true;
 }
 
@@ -3051,6 +3068,7 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("mobile_resume_banner",    ConMobileResumeBanner);
 	IConsole::CmdRegister("mobile_skin_tokens",      ConMobileSkinTokens);
 	IConsole::CmdRegister("mobile_frosted_stats",    ConMobileFrostedStats);
+	IConsole::CmdRegister("mobile_shape_bench",      ConMobileShapeBench);
 	IConsole::CmdRegister("mobile_piece_menu",       ConMobilePieceMenu);
 	IConsole::CmdRegister("script",                  ConScript);
 	IConsole::CmdRegister("zoomto",                  ConZoomToLevel);

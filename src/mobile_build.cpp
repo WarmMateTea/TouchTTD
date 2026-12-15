@@ -79,6 +79,7 @@
 #include "table/strings.h"
 
 #include "mobile_touch.h"
+#include "mobile_terraform.h"
 
 #include "safeguards.h"
 
@@ -108,6 +109,7 @@ struct PendingSelection {
 	std::vector<MobileBridgeSpan> spans; ///< The stretches of a track line that a bridge can cross (round 9 design, 6).
 	bool one_way = false; ///< The road toolbar's one-way tool: toggles the direction of existing road.
 	std::vector<MobileCurvePart> curve; ///< The Curve tool: the parts of the path between the two ends.
+	MobileShape shape; ///< Shape (round 11 design, 1.3): what to do with the area.
 
 	void (*tap_post)(TileIndex tile) = nullptr; ///< A tapped thing (lock, buoy, dock, aqueduct, airport): posts it at #tap_tile.
 	TileIndex tap_tile = INVALID_TILE; ///< Where the thing was tapped (for an airport: its north tile).
@@ -161,6 +163,7 @@ struct PendingSelection {
 			case DDSP_RAISE_AND_LEVEL_AREA:
 			case DDSP_LOWER_AND_LEVEL_AREA:
 			case DDSP_LEVEL_AREA:
+			case DDSP_MOBILE_SHAPE:
 			case DDSP_BUILD_OBJECT:
 			case DDSP_PLANT_TREES:
 			case DDSP_CREATE_WATER:
@@ -551,6 +554,10 @@ static void ReplaySelection(const PendingSelection &sel)
 		sel.tap_post(sel.tap_tile);
 		return;
 	}
+	if (sel.proc == DDSP_MOBILE_SHAPE) {
+		PostMobileShape(sel.Area(), sel.shape);
+		return;
+	}
 	if (sel.proc == DDSP_MOBILE_CURVE) {
 		/* The curve's parts one by one: each piece can have its own track. One cost text for all of it, at the end. */
 		RailType railtype = static_cast<RailType>(GetMobileRailToolbarType());
@@ -778,8 +785,11 @@ static BuildResult TrySelectionOnce(const PendingSelection &sel, bool estimate_o
  * @param estimate_only Only estimate.
  * @return The result.
  */
+static BuildResult EstimateShape(const PendingSelection &sel);
+
 static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 {
+	if (sel.proc == DDSP_MOBILE_SHAPE && estimate_only) return EstimateShape(sel);
 	if (sel.proc == DDSP_MOBILE_CURVE && sel.curve.empty()) {
 		/* No path: say so rather than an empty estimate. */
 		BuildResult none;
@@ -807,6 +817,46 @@ static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 				result.error = GetString(STR_MOBILE_BUILD_LEVEL_IMPOSSIBLE, CapitaliseError(why));
 			}
 		}
+	}
+	return result;
+}
+
+/**
+ * Estimate a Shape from its plan, without commands: its steps can only be tested one after another on the changed
+ * land (round 11 design, 1.3).
+ * @param sel The selection.
+ * @return The estimate.
+ */
+static BuildResult EstimateShape(const PendingSelection &sel)
+{
+	MobileShapePlan plan;
+	PlanMobileShape(sel.Area(), sel.shape, plan);
+	InvalidateMobileShapePreview();
+	BuildResult result;
+	result.valid = true;
+	result.cost = plan.cost;
+	if (plan.steps.empty()) {
+		result.failed = true;
+		StringID error = plan.error;
+		if (error == INVALID_STRING_ID) error = plan.stay > 0 ? STR_MOBILE_SHAPE_NOTHING_CAN_CHANGE : STR_MOBILE_SHAPE_NOTHING_TO_CHANGE;
+		result.error = GetString(error);
+		return result;
+	}
+	if (plan.error == STR_ERROR_TERRAFORM_LIMIT_REACHED) {
+		result.failed = true;
+		result.error = GetString(plan.error);
+		return result;
+	}
+	if (MobileBuildUnaffordable(result.cost, result.error)) {
+		result.failed = true;
+		return result;
+	}
+	if (_pause_mode.Any() && !IsCommandAllowedWhilePaused(Commands::TerraformLand)) {
+		/* Paused: it waits in the queue like other construction (round 11 design, 1.3). */
+		result.queueable = !_networking && _mobile_build_queue.size() < MOBILE_BUILD_QUEUE_MAX;
+		result.failed = true;
+		result.paused = true;
+		result.error = GetString(result.queueable ? STR_MOBILE_BUILD_STATUS_PAUSED_QUEUE : STR_MOBILE_BUILD_STATUS_PAUSED);
 	}
 	return result;
 }
@@ -1018,6 +1068,11 @@ static PendingSelection SnapshotSelection(const Window *w)
 	sel.fract = _tile_fract_coords;
 	AddOfferedBridges(sel);
 	if (sel.proc == DDSP_MOBILE_CURVE) PlanMobileCurve(sel.StartTile(), sel.EndTile(), sel.curve);
+	if (sel.proc == DDSP_MOBILE_SHAPE && _mb.sel.proc == DDSP_MOBILE_SHAPE) {
+		/* A new or resized area keeps the choices made last (Level, to which height). */
+		sel.shape = _mb.sel.shape;
+		sel.shape.restore.clear();
+	}
 	return sel;
 }
 
@@ -1129,6 +1184,7 @@ static void SetState(MobileBuildState state)
 	_mb.state = state;
 	if (state != MobileBuildState::Dragging) CloseBuildLabel();
 	SetMobileBuildDirty();
+	UpdateMobileShapePicker();
 	RelocateMobileWindows();
 }
 
@@ -1273,6 +1329,20 @@ static std::string GetSelectionCostText(const PendingSelection &sel, Money cost)
 		}
 		return GetString(STR_MOBILE_BUILD_STATUS_TRACK_BRIDGES, sel.TileCount() - bridge_tiles, bridges, bridge_tiles, money);
 	}
+	if (sel.proc == DDSP_MOBILE_SHAPE) {
+		/* "Level to 3: 14 up, 9 down" / "Total £1,240 · drag a corner to resize" (round 11 design, 1.3). */
+		MobileShapePlan plan;
+		const MobileShapePlan *preview = GetMobileShapePreview();
+		if (preview == nullptr) {
+			PlanMobileShape(sel.Area(), sel.shape, plan);
+			preview = &plan;
+		}
+		switch (sel.shape.action) {
+			case MobileShapeAction::Raise: return GetString(STR_MOBILE_SHAPE_STATUS_RAISE, preview->up, money);
+			case MobileShapeAction::Lower: return GetString(STR_MOBILE_SHAPE_STATUS_LOWER, preview->down, money);
+			default: return GetString(STR_MOBILE_SHAPE_STATUS_LEVEL, preview->target, preview->up, preview->down, money);
+		}
+	}
 	switch (sel.proc) {
 		case DDSP_RAISE_AND_LEVEL_AREA: return GetString(STR_MOBILE_BUILD_STATUS_RAISE, sel.TileCount(), money);
 		case DDSP_LOWER_AND_LEVEL_AREA: return GetString(STR_MOBILE_BUILD_STATUS_LOWER, sel.TileCount(), money);
@@ -1416,6 +1486,7 @@ bool MobileBuildReviewWanted(const Window *w)
 		case DDSP_RAISE_AND_LEVEL_AREA:
 		case DDSP_LOWER_AND_LEVEL_AREA:
 		case DDSP_LEVEL_AREA:
+		case DDSP_MOBILE_SHAPE:
 		case DDSP_BUILD_OBJECT:
 		case DDSP_PLANT_TREES:
 		case DDSP_CREATE_WATER:
@@ -1583,7 +1654,7 @@ void MobileBuildOnSizingUpdate(Window *w)
 	}
 
 	TileIndex end = sel.EndTile();
-	bool estimate = sel.proc == DDSP_PLACE_RAIL || sel.proc == DDSP_MOBILE_CURVE || sel.proc == DDSP_DEMOLISH_AREA || sel.proc == DDSP_CONVERT_RAIL || sel.proc == DDSP_BUILD_SIGNALS || sel.station || sel.depot;
+	bool estimate = sel.proc == DDSP_PLACE_RAIL || sel.proc == DDSP_MOBILE_CURVE || sel.proc == DDSP_MOBILE_SHAPE || sel.proc == DDSP_DEMOLISH_AREA || sel.proc == DDSP_CONVERT_RAIL || sel.proc == DDSP_BUILD_SIGNALS || sel.station || sel.depot;
 	if (end != _mb.estimated_end || sel.StartTile() != _mb.estimated_start) {
 		_mb.estimated_end = end;
 		_mb.estimated_start = sel.StartTile();
@@ -1692,6 +1763,7 @@ static bool WaitsForSecondTap(const PendingSelection &sel)
 		case DDSP_RAISE_AND_LEVEL_AREA:
 		case DDSP_LOWER_AND_LEVEL_AREA:
 		case DDSP_LEVEL_AREA:
+		case DDSP_MOBILE_SHAPE:
 		case DDSP_PLANT_TREES:
 		case DDSP_CREATE_WATER:
 		case DDSP_BUILD_BRIDGE: // A bridge from one end to the other (round 9 design, 6.7).
@@ -1825,6 +1897,12 @@ static bool IsValidSecondTap(const PendingSelection &sel, TileIndex from, TileIn
 MobileViewportClick MobileBuildOnViewportClick(const Viewport &vp, int x, int y)
 {
 	if (!IsMobileLayout()) return MobileViewportClick::NotHandled;
+
+	/* Shape's "Pick a tile": the tap takes the tile's height, inside the area or not (round 11 design, 1.3). */
+	if (IsMobileShapePicking()) {
+		Point pt = TranslateXYToTileCoord(vp, x, y);
+		if (pt.x != -1 && MobileShapePickTile(TileVirtXY(pt.x, pt.y))) return MobileViewportClick::Consumed;
+	}
 
 	switch (_mb.state) {
 		case MobileBuildState::Done:
@@ -2364,6 +2442,7 @@ struct UndoPlan {
 	bool offer; ///< A plain construction Undo can remove (track, road, a waypoint) on tiles that had none.
 	bool station; ///< A station not over an existing one.
 	bool keep_rail; ///< The tiles had track: undoing a station keeps it.
+	std::vector<MobileShapeCorner> shape_restore; ///< Shape: the heights its corners had (round 11 design, 1.3: one Undo).
 };
 
 /**
@@ -2380,6 +2459,11 @@ static UndoPlan PlanUndo(const PendingSelection &sel)
 	/* One-way changes and conversions have no undo of their own; landscaping, trees and canals neither. */
 	if (sel.one_way || (!sel.IsRail() && !sel.IsRoad())) plan.offer = false;
 	plan.keep_rail = SelectionHasTrack(sel);
+	if (sel.proc == DDSP_MOBILE_SHAPE) {
+		MobileShapePlan shape;
+		PlanMobileShape(sel.Area(), sel.shape, shape);
+		plan.shape_restore = std::move(shape.original);
+	}
 	return plan;
 }
 
@@ -2395,6 +2479,13 @@ static UndoPlan PlanUndo(const PendingSelection &sel)
 static bool MakeUndo(const PendingSelection &sel, const BuildResult &result, const UndoPlan &plan, PendingSelection &undo, bool &keep_rail)
 {
 	keep_rail = false;
+	if (sel.proc == DDSP_MOBILE_SHAPE) {
+		/* Undo puts every corner the Shape moved back where it was. */
+		if (plan.shape_restore.empty() || !result.valid) return false;
+		undo = sel;
+		undo.shape.restore = plan.shape_restore;
+		return true;
+	}
 	if ((sel.tunnel || sel.depot || sel.tap_post != nullptr) && result.valid) {
 		/* Undo a tunnel by demolishing its entrance, which removes the whole tunnel; a depot by demolishing it. */
 		undo = sel;
@@ -2685,7 +2776,8 @@ std::string GetMobileBuildStatus(TextColour &colour)
 	std::string status = GetMobileBuildStatusText(colour);
 	/* The status names the tool it's about ("Track: Tap the other end"), but not errors. */
 	if (_mb.tool_name == STR_NULL || status.empty() || colour == TextColour::Red) return status;
-	/* "Demolish 16 tiles" already says what it is about. */
+	/* "Demolish 16 tiles" already says what it is about; so does Shape's "Level to 3: ..." (round 11 design, 1.3). */
+	if (_mb.sel.proc == DDSP_MOBILE_SHAPE && _mb.state == MobileBuildState::Pending) return status;
 	std::string name = GetString(_mb.tool_name);
 	if (status.starts_with(name)) return status;
 	return GetString(STR_MOBILE_BUILD_STATUS_TOOL, _mb.tool_name, status);
@@ -2709,6 +2801,8 @@ static std::string GetMobileBuildStatusText(TextColour &colour)
 				return GetString(STR_MOBILE_BUILD_STATUS_TRACK_PIECE_QUEUE, GetTrackPieceIndex(_mb.sel) + 1, std::size(TRACK_PIECE_CYCLE));
 			}
 			if (_mb.estimate.level_offer) return GetString(STR_MOBILE_BUILD_STATUS_LEVEL_OFFER, _mb.estimate.level_cost);
+			/* Shape's first corner: its height, not the estimate of one tile (round 11 design, 1.3). */
+			if (_mb.sel.proc == DDSP_MOBILE_SHAPE && WaitsForSecondTap(_mb.sel)) return GetString(STR_MOBILE_SHAPE_STATUS_FIRST, GetMobileShapeHeight(_mb.sel.StartTile()));
 			if (_mb.estimate.failed) {
 				colour = TextColour::Red;
 				return GetString(STR_MOBILE_BUILD_STATUS_ERROR, CapitaliseError(_mb.estimate.error));
@@ -3300,4 +3394,29 @@ int GetMobileQueueOverlap(size_t index)
 		if (a.Intersects(_mobile_build_queue[i].sel.Area())) return static_cast<int>(i + 1);
 	}
 	return 0;
+}
+
+/**
+ * The Shape in review or being chosen (round 11 design, 1.3).
+ * @param[out] area Its area.
+ * @param[out] pending Whether the area is chosen (it waits for Build); \c false while it is dragged or waits for its second corner.
+ * @return The Shape, or \c nullptr when there is none.
+ */
+const MobileShape *GetMobileShapeSelection(TileArea &area, bool &pending)
+{
+	if (_mb.sel.proc != DDSP_MOBILE_SHAPE) return nullptr;
+	if (_mb.state != MobileBuildState::Pending && _mb.state != MobileBuildState::Dragging) return nullptr;
+	area = _mb.sel.Area();
+	pending = _mb.state == MobileBuildState::Pending && !WaitsForSecondTap(_mb.sel);
+	return &_mb.sel.shape;
+}
+
+/**
+ * The Shape in review, to change its choices (the picker).
+ * @return The Shape, or \c nullptr when none waits for Build.
+ */
+MobileShape *GetMobileShapePending()
+{
+	if (_mb.sel.proc != DDSP_MOBILE_SHAPE || _mb.state != MobileBuildState::Pending) return nullptr;
+	return &_mb.sel.shape;
 }

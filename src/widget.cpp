@@ -375,14 +375,14 @@ void DrawSpriteIgnorePadding(SpriteID img, PaletteID pal, const Rect &r, Alignme
  * @param img     Sprite to draw.
  * @param align   Alignment of the sprite.
  */
-static inline void DrawImageButtons(const Rect &r, WidgetType type, Colours colour, bool clicked, SpriteID img, Alignment align)
+static inline void DrawImageButtons(const Rect &r, WidgetType type, Colours colour, bool clicked, SpriteID img, Alignment align, std::string_view mono_icon = {})
 {
 	assert(img != 0);
 	DrawFrameRect(r, colour, clicked ? FrameFlag::Lowered : FrameFlags{});
 
 	if ((type & WWT_MASK) == WWT_IMGBTN_2 && clicked) img++; // Show different image when clicked for #WWT_IMGBTN_2.
-	/* Skins with the mono icon sheet draw its icon instead (round 8 design, 6). */
-	if (std::string_view mono = MobileMonoIcon(img); !mono.empty()) {
+	/* Skins with the mono icon sheet draw its icon instead (round 8 design, 6); a widget can have its own. */
+	if (std::string_view mono = mono_icon.empty() ? MobileMonoIcon(img) : mono_icon; !mono.empty()) {
 		int offset = clicked ? ScaleGUITrad(1) : 0;
 		/* Arrows are smaller than tool icons; a dropdown's button is narrow. */
 		bool arrow = img == SPR_ARROW_DOWN || img == SPR_ARROW_UP || img == SPR_ARROW_LEFT || img == SPR_ARROW_RIGHT;
@@ -3121,8 +3121,10 @@ void NWidgetLeaf::Draw(const Window *w)
 		case WWT_IMGBTN_2: {
 			/* Mobile layout: a construction tool shows its name under its icon (round 8 design, 1.2). */
 			StringID label = IsMobileLayout() && r.Height() >= ScaleGUITrad(44) ? GetMobileToolLabel(w, this->index) : STR_NULL;
+			/* A tool whose sprite is shared with another (Shape, Curve, the heights button) has its own mono icon (round 11 design). */
+			std::string_view own_icon = IsMobileLayout() ? MobileWidgetMonoIcon(w, this->index) : std::string_view{};
 			if (label == STR_NULL) {
-				DrawImageButtons(r, this->type, this->colour, clicked, this->widget_data.sprite, this->align);
+				DrawImageButtons(r, this->type, this->colour, clicked, this->widget_data.sprite, this->align, own_icon);
 				break;
 			}
 			{
@@ -3134,7 +3136,7 @@ void NWidgetLeaf::Draw(const Window *w)
 			}
 			SpriteID sprite = this->widget_data.sprite;
 			if (this->type == WWT_IMGBTN_2 && clicked) sprite++;
-			std::string_view mono = MobileMonoIcon(sprite);
+			std::string_view mono = own_icon.empty() ? MobileMonoIcon(sprite) : own_icon;
 			Dimension d = !mono.empty() && HasMobileIcon(mono) ? Dimension(ScaleGUITrad(18), ScaleGUITrad(18)) : GetSpriteSize(sprite);
 			int small = GetCharacterHeight(FontSize::Normal); // Labels use the normal font (round 9 design, 3.1).
 			int gap = ScaleGUITrad(3);

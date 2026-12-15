@@ -123,6 +123,34 @@ enum MobileBridgeChipWidgets : WidgetID {
 	WID_MBC_CHIP, ///< The chip: opens the span's list of bridges.
 };
 
+/** Widgets of the Shape picker (#MobileShapePickerWindow). */
+enum MobileShapePickerWidgets : WidgetID {
+	WID_MSHP_TITLE, ///< "Shape the land", and the area under it.
+	WID_MSHP_CLOSE, ///< Close: cancels the area.
+	WID_MSHP_LEVEL, ///< Action: level.
+	WID_MSHP_RAISE, ///< Action: raise one level.
+	WID_MSHP_LOWER, ///< Action: lower one level.
+	WID_MSHP_SEL_TARGET, ///< Shows the target height's row for Level only.
+	WID_MSHP_TARGET_LABEL, ///< "LEVEL TO HEIGHT".
+	WID_MSHP_LOWEST, ///< Level to the lowest height.
+	WID_MSHP_COMMON, ///< Level to the most common height.
+	WID_MSHP_HIGHEST, ///< Level to the highest height.
+	WID_MSHP_PICK, ///< Level to a tapped tile's height.
+	WID_MSHP_SUMMARY, ///< How many tiles go up and down, and how many stay.
+};
+
+/** Widgets of the heights button (#MobileHeightsButtonWindow). */
+enum MobileHeightsButtonWidgets : WidgetID {
+	WID_MHT_BUTTON, ///< Switches the heights view.
+	WID_MHT_SEL_CHIP, ///< Shows the chip.
+	WID_MHT_CHIP, ///< "Heights on", for 2 seconds the first time.
+};
+
+/** Widgets of the heights legend (#MobileHeightsLegendWindow). */
+enum MobileHeightsLegendWidgets : WidgetID {
+	WID_MHG_LEGEND, ///< The swatches of the levels on screen.
+};
+
 /** Widgets of the tree button (#MobileTreeButtonWindow). */
 enum MobileTreeButtonWidgets : WidgetID {
 	WID_MTRE_BUTTON, ///< Hides or shows the trees.

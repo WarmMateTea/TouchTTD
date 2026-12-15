@@ -22,6 +22,8 @@ enum TerraformToolbarWidgets : WidgetID {
 	WID_TT_PLANT_TREES,                       ///< Plant trees button (note: opens separate window, no place-push-button).
 	WID_TT_PLACE_SIGN,                        ///< Place sign button.
 	WID_TT_PLACE_OBJECT,                      ///< Place object button.
+	WID_TT_MOBILE_SHAPE,                      ///< Mobile layout: shape an area (level, raise, lower).
+	WID_TT_MOBILE_MORE,                       ///< Mobile layout: the less used tools.
 };
 
 /** Widgets of the #ScenarioEditorLandscapeGenerationWindow class. */

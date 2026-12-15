@@ -1,0 +1,1068 @@
+/*
+ * This file is part of OpenTTD.
+ * OpenTTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenTTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenTTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/**
+ * @file mobile_terraform.cpp Shaping the land in the mobile layout (round 11 design, 1): the heights view, and Shape,
+ * which levels, raises or lowers an area with a preview and one Undo.
+ *
+ * Shape is built from the game's own one-corner terraform command, so multiplayer stays compatible. The plan is worked
+ * out first in a model of the corner heights that repeats what that command does (#TerraformTileHeight(): a corner
+ * moved more than one level from a neighbour drags the neighbour along), so the steps can be sent at once and the
+ * preview and estimate need no command at all.
+ */
+
+#include "stdafx.h"
+#include "mobile_terraform.h"
+#include "mobile_build.h"
+#include "mobile_gui.h"
+#include "mobile_skin.h"
+#include "mobile_toolbar.h"
+#include "command_func.h"
+#include "terraform_cmd.h"
+#include "company_base.h"
+#include "company_func.h"
+#include "tile_cmd.h"
+#include "tile_map.h"
+#include "map_func.h"
+#include "landscape.h"
+#include "bridge_map.h"
+#include "tunnel_map.h"
+#include "texteff.hpp"
+#include "economy_func.h"
+#include "settings_type.h"
+#include "strings_func.h"
+#include "window_gui.h"
+#include "window_func.h"
+#include "viewport_func.h"
+#include "zoom_func.h"
+#include "gfx_func.h"
+#include "blitter/factory.hpp"
+#include "openttd.h"
+#include "core/backup_type.hpp"
+#include "timer/timer.h"
+#include "timer/timer_window.h"
+#include "widgets/mobile_widget.h"
+#include "console_func.h"
+
+#include "table/strings.h"
+
+#include <map>
+#include <set>
+#include <unordered_set>
+
+#include "safeguards.h"
+
+/**
+ * The height Shape gives a tile: its lowest corner, as the heights view colours it.
+ * @param tile The tile.
+ * @return The height.
+ */
+uint GetMobileShapeHeight(TileIndex tile)
+{
+	return GetTileZ(tile);
+}
+
+/** Corner heights while a plan is worked out: the changed ones, over the map's. */
+using ShapeHeights = std::unordered_map<TileIndex, int>;
+
+static int GetShapeHeight(const ShapeHeights &heights, TileIndex corner)
+{
+	auto it = heights.find(corner);
+	return it != heights.end() ? it->second : TileHeight(corner);
+}
+
+/**
+ * Move one corner in the model, as #TerraformTileHeight() does on the map: neighbours more than one level away follow.
+ * @param base The model so far.
+ * @param frozen Corners that must not move (they belong to a tile that can't change).
+ * @param[in,out] step The corners this step changes, with their new heights.
+ * @param corner The corner.
+ * @param height Its new height.
+ * @param[out] error Why it can't move; INVALID_STRING_ID when a frozen corner is in the way.
+ * @return Whether it can move.
+ */
+static bool MoveShapeCorner(const ShapeHeights &base, const std::unordered_set<TileIndex> &frozen, std::map<TileIndex, int> &step, TileIndex corner, int height, StringID &error)
+{
+	if (height < 0) {
+		error = STR_ERROR_ALREADY_AT_SEA_LEVEL;
+		return false;
+	}
+	if (height > _settings_game.construction.map_height_limit) {
+		error = STR_ERROR_TOO_HIGH;
+		return false;
+	}
+	uint x = TileX(corner);
+	uint y = TileY(corner);
+	if (!_settings_game.construction.freeform_edges && (x <= 1 || y <= 1 || x >= Map::MaxX() - 1 || y >= Map::MaxY() - 1)) {
+		error = STR_ERROR_TOO_CLOSE_TO_EDGE_OF_MAP;
+		return false;
+	}
+	if (frozen.contains(corner)) {
+		error = INVALID_STRING_ID;
+		return false;
+	}
+	step[corner] = height;
+	for (DiagDirection dir : EnumRange(DiagDirection::End)) {
+		TileIndex neighbour = AddTileIndexDiffCWrap(corner, TileIndexDiffCByDiagDir(dir));
+		if (neighbour == INVALID_TILE) continue;
+		auto it = step.find(neighbour);
+		int r = it != step.end() ? it->second : GetShapeHeight(base, neighbour);
+		int diff = height - r;
+		if (std::abs(diff) > 1) {
+			diff += diff < 0 ? 1 : -1;
+			if (!MoveShapeCorner(base, frozen, step, neighbour, r + diff, error)) return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Can a tile take the heights the model gives its corners? The same checks as #CmdTerraformLand() makes of each tile,
+ * tested once with the final heights.
+ * @param tile The tile.
+ * @param heights The model.
+ * @return The cost of changing it (clearing trees, a foundation...), or why it can't.
+ */
+static CommandCost TestShapeTile(TileIndex tile, const ShapeHeights &heights)
+{
+	if (IsTileType(tile, TileType::Void)) return CommandCost();
+	/* Water stays, and the land around it: a coast moved by Shape would flood or drain (round 11 design, 1.3). */
+	if (IsTileType(tile, TileType::Water)) return CommandCost(STR_ERROR_CAN_T_BUILD_ON_WATER);
+
+	int z_n = GetShapeHeight(heights, tile);
+	int z_w = GetShapeHeight(heights, tile + TileDiffXY(1, 0));
+	int z_s = GetShapeHeight(heights, tile + TileDiffXY(1, 1));
+	int z_e = GetShapeHeight(heights, tile + TileDiffXY(0, 1));
+	int z_min = std::min({z_n, z_w, z_s, z_e});
+	int z_max = std::max({z_n, z_w, z_s, z_e});
+	Slope tileh = z_max > z_min + 1 ? SLOPE_STEEP : SLOPE_FLAT;
+	if (z_w > z_min) tileh |= SLOPE_W;
+	if (z_s > z_min) tileh |= SLOPE_S;
+	if (z_e > z_min) tileh |= SLOPE_E;
+	if (z_n > z_min) tileh |= SLOPE_N;
+
+	if (IsBridgeAbove(tile)) {
+		int bridge_height = GetBridgeHeight(GetSouthernBridgeEnd(tile));
+		if (bridge_height <= z_max) return CommandCost(STR_ERROR_MUST_DEMOLISH_BRIDGE_FIRST);
+		if (bridge_height > z_min + _settings_game.construction.max_bridge_height) return CommandCost(STR_ERROR_BRIDGE_TOO_HIGH_AFTER_LOWER_LAND);
+	}
+	if (z_min < static_cast<int>(GetTileZ(tile)) && IsTunnelInWay(tile, z_min)) return CommandCost(STR_ERROR_EXCAVATION_WOULD_DAMAGE);
+
+	Backup<CompanyID> cur_company(_current_company, _local_company);
+	CommandCost cost = _tile_type_procs[GetTileType(tile)]->terraform_tile_proc(tile, {DoCommandFlag::Auto, DoCommandFlag::ForceClearTile, DoCommandFlag::NoModifyTownRating}, z_min, tileh);
+	cur_company.Restore();
+	return cost;
+}
+
+/**
+ * What a tile that stays is, for "2 stay (house)".
+ * @param tile The tile.
+ * @return Its name.
+ */
+static StringID GetShapeStayName(TileIndex tile)
+{
+	switch (GetTileType(tile)) {
+		case TileType::House: return STR_MOBILE_SHAPE_STAY_HOUSE;
+		case TileType::Industry: return STR_MOBILE_SHAPE_STAY_INDUSTRY;
+		case TileType::Station: return STR_MOBILE_SHAPE_STAY_STATION;
+		case TileType::Water: return STR_MOBILE_SHAPE_STAY_WATER;
+		case TileType::Railway: return STR_MOBILE_SHAPE_STAY_TRACK;
+		case TileType::Road: return STR_MOBILE_SHAPE_STAY_ROAD;
+		case TileType::TunnelBridge: return STR_MOBILE_SHAPE_STAY_BRIDGE;
+		default: return STR_MOBILE_SHAPE_STAY_OTHER;
+	}
+}
+
+/**
+ * The four tiles around a corner: the tiles it is a corner of.
+ * @param corner The corner.
+ * @param[out] tiles The tiles, up to four.
+ * @return How many there are.
+ */
+static uint GetTilesAroundCorner(TileIndex corner, std::array<TileIndex, 4> &tiles)
+{
+	uint x = TileX(corner);
+	uint y = TileY(corner);
+	uint n = 0;
+	tiles[n++] = corner;
+	if (x > 0) tiles[n++] = TileXY(x - 1, y);
+	if (y > 0) tiles[n++] = TileXY(x, y - 1);
+	if (x > 0 && y > 0) tiles[n++] = TileXY(x - 1, y - 1);
+	return n;
+}
+
+/**
+ * Work out a Shape: the heights it gives the area's corners, the terraform steps that get there (with the land around
+ * the area sloping into it as the game requires), what can't change, and the estimate.
+ * @param area_in The area.
+ * @param shape What to do with it.
+ * @param[out] plan The plan.
+ */
+void PlanMobileShape(const TileArea &area_in, const MobileShape &shape, MobileShapePlan &plan)
+{
+	plan = {};
+	/* The tiles of the area, within the map (its last row and column have no tiles of their own). */
+	uint x0 = std::min<uint>(TileX(area_in.tile), Map::MaxX() - 1);
+	uint y0 = std::min<uint>(TileY(area_in.tile), Map::MaxY() - 1);
+	uint x1 = std::min<uint>(x0 + std::max<uint>(area_in.w, 1) - 1, Map::MaxX() - 1);
+	uint y1 = std::min<uint>(y0 + std::max<uint>(area_in.h, 1) - 1, Map::MaxY() - 1);
+
+	std::map<uint, uint> count;
+	for (uint y = y0; y <= y1; y++) {
+		for (uint x = x0; x <= x1; x++) count[GetMobileShapeHeight(TileXY(x, y))]++;
+	}
+	plan.lowest = count.begin()->first;
+	plan.highest = count.rbegin()->first;
+	plan.common = std::ranges::max_element(count, {}, [](const auto &p) { return p.second; })->first;
+
+	/* The height each corner should get. */
+	std::vector<std::pair<TileIndex, int>> targets;
+	int limit = _settings_game.construction.map_height_limit;
+	if (!shape.restore.empty()) {
+		for (const MobileShapeCorner &c : shape.restore) targets.emplace_back(c.corner, c.height);
+	} else {
+		if (shape.action == MobileShapeAction::Level) {
+			switch (shape.level) {
+				case MobileShapeLevel::Lowest: plan.target = plan.lowest; break;
+				case MobileShapeLevel::Highest: plan.target = plan.highest; break;
+				case MobileShapeLevel::Pick: plan.target = shape.picked >= 0 ? shape.picked : plan.common; break;
+				default: plan.target = plan.common; break;
+			}
+		}
+		for (uint y = y0; y <= y1 + 1; y++) {
+			for (uint x = x0; x <= x1 + 1; x++) {
+				TileIndex corner = TileXY(x, y);
+				int h = TileHeight(corner);
+				int t = h;
+				switch (shape.action) {
+					case MobileShapeAction::Level: t = plan.target; break;
+					case MobileShapeAction::Raise: t = std::min(h + 1, limit); break;
+					case MobileShapeAction::Lower: t = std::max(h - 1, 0); break;
+				}
+				targets.emplace_back(corner, t);
+			}
+		}
+	}
+
+	/* Move the corners in the model; a tile that can't take its new heights stays, its corners frozen, and the model
+	 * is worked out again without them. A few rounds settle it. */
+	std::unordered_set<TileIndex> frozen;
+	std::unordered_set<TileIndex> stay;
+	ShapeHeights heights;
+	std::vector<std::vector<TileIndex>> step_corners;
+	std::unordered_map<TileIndex, Money> tile_cost;
+	for (int round = 0; round < 8; round++) {
+		heights.clear();
+		plan.steps.clear();
+		step_corners.clear();
+		plan.error = INVALID_STRING_ID;
+		std::unordered_set<TileIndex> blocked;
+		bool progress = true;
+		for (int pass = 0; progress && pass < 2 * (limit + 2); pass++) {
+			progress = false;
+			for (const auto &[corner, target] : targets) {
+				if (blocked.contains(corner)) continue;
+				int now = GetShapeHeight(heights, corner);
+				if (now == target) continue;
+				bool up = target > now;
+				std::map<TileIndex, int> step;
+				StringID error = INVALID_STRING_ID;
+				if (!MoveShapeCorner(heights, frozen, step, corner, now + (up ? 1 : -1), error)) {
+					blocked.insert(corner);
+					if (error != INVALID_STRING_ID && plan.error == INVALID_STRING_ID) plan.error = error;
+					continue;
+				}
+				std::vector<TileIndex> moved;
+				for (const auto &[c, h] : step) {
+					heights[c] = h;
+					moved.push_back(c);
+				}
+				plan.steps.emplace_back(corner, up);
+				step_corners.push_back(std::move(moved));
+				progress = true;
+			}
+		}
+
+		/* Test every tile with a changed corner. */
+		std::set<TileIndex> touched;
+		for (const auto &[corner, h] : heights) {
+			if (h == static_cast<int>(TileHeight(corner))) continue;
+			std::array<TileIndex, 4> around;
+			uint n = GetTilesAroundCorner(corner, around);
+			for (uint i = 0; i < n; i++) touched.insert(around[i]);
+		}
+		bool new_stay = false;
+		tile_cost.clear();
+		for (TileIndex t : touched) {
+			if (stay.contains(t)) continue;
+			CommandCost cost = TestShapeTile(t, heights);
+			if (cost.Succeeded()) {
+				tile_cost[t] = cost.GetCost();
+				continue;
+			}
+			stay.insert(t);
+			if (plan.stay_what == INVALID_STRING_ID) plan.stay_what = GetShapeStayName(t);
+			for (TileIndex c : {t, t + TileDiffXY(1, 0), t + TileDiffXY(1, 1), t + TileDiffXY(0, 1)}) frozen.insert(c);
+			new_stay = true;
+		}
+		if (!new_stay) break;
+	}
+
+	/* What each tile does. */
+	for (const auto &[corner, h] : heights) {
+		int change = h - static_cast<int>(TileHeight(corner));
+		if (change == 0) continue;
+		plan.original.push_back({corner, static_cast<uint8_t>(TileHeight(corner))});
+		std::array<TileIndex, 4> around;
+		uint n = GetTilesAroundCorner(corner, around);
+		for (uint i = 0; i < n; i++) {
+			if (IsTileType(around[i], TileType::Void)) continue;
+			MobileShapeTile &st = plan.tiles[around[i]];
+			st.net += change;
+			if (std::abs(change) > std::abs(st.change)) st.change = change;
+		}
+	}
+	for (TileIndex t : stay) plan.tiles[t].stay = true;
+	for (const auto &[t, st] : plan.tiles) {
+		if (st.stay) {
+			plan.stay++;
+		} else if (st.net > 0 || (st.net == 0 && st.change > 0)) {
+			plan.up++;
+		} else if (st.net < 0 || st.change < 0) {
+			plan.down++;
+		}
+	}
+
+	/* The estimate: each step costs its corners, and each tile it touches is cleared again (free on bare land). */
+	std::unordered_set<TileIndex> charged;
+	for (const std::vector<TileIndex> &moved : step_corners) {
+		plan.corner_changes += static_cast<uint>(moved.size());
+		plan.cost += _price[Price::Terraform] * static_cast<int64_t>(moved.size());
+		std::set<TileIndex> dirty;
+		for (TileIndex c : moved) {
+			std::array<TileIndex, 4> around;
+			uint n = GetTilesAroundCorner(c, around);
+			for (uint i = 0; i < n; i++) dirty.insert(around[i]);
+		}
+		for (TileIndex t : dirty) {
+			auto it = tile_cost.find(t);
+			if (it == tile_cost.end()) continue;
+			bool cleared_once = IsTileType(t, TileType::Clear) || IsTileType(t, TileType::Trees);
+			if (charged.insert(t).second || !cleared_once) plan.cost += it->second;
+		}
+	}
+
+	if (const Company *c = Company::GetIfValid(_local_company); c != nullptr && GB(c->terraform_limit, 16, 16) < plan.corner_changes) {
+		plan.error = STR_ERROR_TERRAFORM_LIMIT_REACHED;
+	}
+}
+
+/**
+ * Shape the land: work the plan out on the map as it is now and send its steps. Under a #CommandResultCapture this
+ * builds (or is refused while paused) like any construction; one cost text shows for all of it.
+ * @param area The area.
+ * @param shape What to do.
+ */
+void PostMobileShape(const TileArea &area, const MobileShape &shape)
+{
+	MobileShapePlan plan;
+	PlanMobileShape(area, shape, plan);
+	{
+		AutoRestoreBackup quiet(_mobile_quiet_costs, true);
+		for (const auto &[corner, up] : plan.steps) {
+			Command<Commands::TerraformLand>::Post(up ? STR_ERROR_CAN_T_RAISE_LAND_HERE : STR_ERROR_CAN_T_LOWER_LAND_HERE, corner, SLOPE_N, up);
+		}
+	}
+	if (const CommandResultCapture *c = CommandResultCapture::active; c != nullptr && !c->estimate_only && c->cost != 0) {
+		TileIndex centre = TileAddXY(area.tile, area.w / 2, area.h / 2);
+		int x = TileX(centre) * TILE_SIZE + TILE_SIZE / 2;
+		int y = TileY(centre) * TILE_SIZE + TILE_SIZE / 2;
+		ShowCostOrIncomeAnimation(x, y, GetSlopePixelZ(x, y), c->cost);
+	}
+}
+
+/* --- Preview --- */
+
+/** The pending Shape's plan, kept while nothing about it changes. */
+static struct {
+	bool valid = false; ///< The plan is for the pending selection as it is.
+	TileArea area; ///< The area it was worked out for.
+	MobileShapeAction action{}; ///< The action.
+	MobileShapeLevel level{}; ///< The level choice.
+	int picked = -1; ///< The picked height.
+	MobileShapePlan plan; ///< The plan.
+} _shape_preview;
+
+/** Work the preview out again at the next look (the pending Shape was estimated again: the land may have changed). */
+void InvalidateMobileShapePreview()
+{
+	_shape_preview.valid = false;
+}
+
+/**
+ * The plan of the Shape in review, for its preview.
+ * @return The plan, or \c nullptr when no Shape is in review.
+ */
+const MobileShapePlan *GetMobileShapePreview()
+{
+	TileArea area;
+	bool pending;
+	const MobileShape *shape = GetMobileShapeSelection(area, pending);
+	if (shape == nullptr || !pending) return nullptr;
+	if (!_shape_preview.valid || _shape_preview.area.tile != area.tile || _shape_preview.area.w != area.w || _shape_preview.area.h != area.h ||
+			_shape_preview.action != shape->action || _shape_preview.level != shape->level || _shape_preview.picked != shape->picked) {
+		PlanMobileShape(area, *shape, _shape_preview.plan);
+		_shape_preview.area = area;
+		_shape_preview.action = shape->action;
+		_shape_preview.level = shape->level;
+		_shape_preview.picked = shape->picked;
+		_shape_preview.valid = true;
+	}
+	return &_shape_preview.plan;
+}
+
+/* --- Heights view --- */
+
+/** The colour of each level (round 11 design, 1.2), from sea level up to 7. */
+static constexpr uint32_t HEIGHT_COLOURS[] = {0x2C6F86, 0x2F8A6A, 0x5C9F45, 0x9CB342, 0xD0B44A, 0xD38C3F, 0xB9613A, 0x8F4635};
+
+static bool _heights_on = false; ///< The heights view is on.
+static uint _heights_low = 0; ///< The lowest height on screen.
+static uint _heights_high = 0; ///< The highest height on screen.
+
+/** @return Whether the heights view is on. */
+bool IsMobileHeightsViewOn()
+{
+	return _heights_on && IsMobileLayout();
+}
+
+/**
+ * Which of the eight colours a height gets: its own up to 7; on higher maps, the ramp stretched over the heights on
+ * screen (round 11 design, 1.2).
+ * @param height The height.
+ * @return The colour's index.
+ */
+static uint GetHeightColourIndex(uint height)
+{
+	uint last = static_cast<uint>(std::size(HEIGHT_COLOURS)) - 1;
+	if (_heights_high <= last) return std::min(height, last);
+	if (_heights_high <= _heights_low) return 0;
+	return (Clamp(height, _heights_low, _heights_high) - _heights_low) * last / (_heights_high - _heights_low);
+}
+
+/**
+ * A colour from 0xRRGGBB and an alpha.
+ * @param rgb The colour.
+ * @param alpha Its alpha, 0-255.
+ * @return The colour.
+ */
+static Colour RgbColour(uint32_t rgb, uint8_t alpha)
+{
+	return Colour(static_cast<uint8_t>(rgb >> 16), static_cast<uint8_t>(rgb >> 8), static_cast<uint8_t>(rgb), alpha);
+}
+
+/**
+ * What the mobile layout draws over a tile: the heights view's colour, Shape's preview (amber up, blue down, with the
+ * change), or the heights inside an area being chosen.
+ * @param tile The tile.
+ * @param[out] tint The colour over the ground; alpha 0 for none.
+ * @param[out] label Text on the tile; empty for none.
+ * @return Whether there is anything.
+ */
+bool GetMobileTileOverlay(TileIndex tile, Colour &tint, std::string &label)
+{
+	if (!IsMobileLayout() || IsTileType(tile, TileType::Void)) return false;
+	tint = Colour(0, 0, 0, 0);
+	label.clear();
+
+	TileArea area;
+	bool pending;
+	if (const MobileShape *shape = GetMobileShapeSelection(area, pending); shape != nullptr) {
+		if (!pending) {
+			/* Choosing the area: each tile in it shows its height (round 11 design, 1.3). */
+			if (area.Contains(tile)) label = GetString(STR_JUST_INT, GetMobileShapeHeight(tile));
+		} else if (const MobileShapePlan *plan = GetMobileShapePreview(); plan != nullptr) {
+			auto it = plan->tiles.find(tile);
+			if (it != plan->tiles.end()) {
+				if (it->second.stay) return false;
+				bool up = it->second.net > 0 || (it->second.net == 0 && it->second.change > 0);
+				tint = up ? RgbColour(0xFFB020, 140) : RgbColour(0x3D8BFF, 140); // 55 %.
+				label = GetString(up ? STR_MOBILE_SHAPE_TILE_UP : STR_MOBILE_SHAPE_TILE_DOWN, std::abs(it->second.change));
+				return true;
+			}
+			if (area.Contains(tile)) {
+				label = GetString(STR_MOBILE_SHAPE_TILE_SAME);
+				return true;
+			}
+			/* The preview alone: the heights view's colours would read as changes (amber is level 4's colour). */
+			return false;
+		}
+	}
+	if (IsMobileHeightsViewOn()) tint = RgbColour(HEIGHT_COLOURS[GetHeightColourIndex(GetMobileShapeHeight(tile))], 179); // 70 %.
+	return tint.a != 0 || !label.empty();
+}
+
+/** The legend of the heights view: a glass chip under the pill with the levels on screen (round 11 design, 1.2). */
+struct MobileHeightsLegendWindow : Window {
+	std::vector<uint> levels; ///< The heights shown, one swatch each.
+
+	MobileHeightsLegendWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->levels = GetLevels();
+		this->InitNested(0);
+		this->flags.Reset(WindowFlag::WhiteBorder);
+	}
+
+	/** @return The heights to show: each level on screen, or eight steps of the stretched ramp. */
+	static std::vector<uint> GetLevels()
+	{
+		std::vector<uint> levels;
+		uint last = static_cast<uint>(std::size(HEIGHT_COLOURS)) - 1;
+		if (_heights_high <= last) {
+			for (uint h = _heights_low; h <= _heights_high; h++) levels.push_back(h);
+		} else {
+			for (uint i = 0; i <= last; i++) levels.push_back(_heights_low + (_heights_high - _heights_low) * i / last);
+		}
+		return levels;
+	}
+
+	/** The heights on screen changed: show the new levels. */
+	void Refresh()
+	{
+		std::vector<uint> levels = GetLevels();
+		if (levels == this->levels) return;
+		this->levels = std::move(levels);
+		this->ReInit();
+		RelocateMobileWindows();
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		if (widget != WID_MHG_LEGEND) return;
+		int swatch = ScaleGUITrad(12);
+		int width = ScaleGUITrad(12);
+		for (uint h : this->levels) width += swatch + ScaleGUITrad(4) + GetStringBoundingBox(GetString(STR_JUST_INT, h), FontSize::Small).width + ScaleGUITrad(8);
+		size.width = std::max<uint>(size.width, width);
+		size.height = std::max<uint>(size.height, ScaleGUITrad(28));
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget != WID_MHG_LEGEND) return;
+		if (IsMobileSkinned()) {
+			DrawMobileCapsuleSurface(r);
+		} else {
+			GfxFillRect(r, PC_BLACK);
+		}
+		int swatch = ScaleGUITrad(12);
+		int x = r.left + ScaleGUITrad(10);
+		int top = CentreBounds(r.top, r.bottom + 1, swatch);
+		int text_top = CentreBounds(r.top, r.bottom + 1, GetCharacterHeight(FontSize::Small));
+		for (uint h : this->levels) {
+			Rect s{x, top, x + swatch - 1, top + swatch - 1};
+			if (BlitterFactory::GetCurrentBlitter()->GetScreenDepth() == 32) {
+				GfxFillRectRGBA(s, RgbColour(HEIGHT_COLOURS[GetHeightColourIndex(h)], 255));
+			} else {
+				GfxFillRect(s, PC_GREEN);
+			}
+			x += swatch + ScaleGUITrad(4);
+			x = DrawString(x, r.right, text_top, GetString(STR_JUST_INT, h), TextColour::White, AlignmentH::Start, false, FontSize::Small) + ScaleGUITrad(8);
+		}
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_heights_legend_widgets = {
+	NWidget(WWT_EMPTY, Colours::Invalid, WID_MHG_LEGEND),
+};
+
+static WindowDesc _mobile_heights_legend_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::MobileHeightsLegend, WindowClass::None,
+	{WindowDefaultFlag::NoFocus, WindowDefaultFlag::NoClose},
+	_nested_mobile_heights_legend_widgets
+);
+
+/** Find the lowest and highest heights on the main map's screen; the legend and the stretched ramp follow them. */
+static void UpdateHeightsRange()
+{
+	const Window *main = GetMainWindow();
+	if (main == nullptr || main->viewport == nullptr) return;
+	const Viewport &vp = *main->viewport;
+	/* The tiles under the screen's corners; tiles further down the screen can be seen when they are high. */
+	int extra = _settings_game.construction.map_height_limit * TILE_HEIGHT;
+	int xs[] = {vp.virtual_left, vp.virtual_left + vp.virtual_width};
+	int ys[] = {vp.virtual_top, vp.virtual_top + vp.virtual_height + extra};
+	int min_x = INT_MAX, min_y = INT_MAX, max_x = INT_MIN, max_y = INT_MIN;
+	for (int sx : xs) {
+		for (int sy : ys) {
+			Point p = InverseRemapCoords(sx, sy);
+			min_x = std::min(min_x, p.x / static_cast<int>(TILE_SIZE));
+			max_x = std::max(max_x, p.x / static_cast<int>(TILE_SIZE));
+			min_y = std::min(min_y, p.y / static_cast<int>(TILE_SIZE));
+			max_y = std::max(max_y, p.y / static_cast<int>(TILE_SIZE));
+		}
+	}
+	min_x = Clamp(min_x, 0, static_cast<int>(Map::MaxX()) - 1);
+	max_x = Clamp(max_x, 0, static_cast<int>(Map::MaxX()) - 1);
+	min_y = Clamp(min_y, 0, static_cast<int>(Map::MaxY()) - 1);
+	max_y = Clamp(max_y, 0, static_cast<int>(Map::MaxY()) - 1);
+	/* Zoomed far out, a sample is enough. */
+	int area = (max_x - min_x + 1) * (max_y - min_y + 1);
+	int stride = std::max(1, static_cast<int>(std::sqrt(area / 20000.0)) + 1);
+	uint low = UINT_MAX, high = 0;
+	for (int y = min_y; y <= max_y; y += stride) {
+		for (int x = min_x; x <= max_x; x += stride) {
+			uint h = GetMobileShapeHeight(TileXY(x, y));
+			low = std::min(low, h);
+			high = std::max(high, h);
+		}
+	}
+	if (low == UINT_MAX) return;
+	if (low == _heights_low && high == _heights_high) return;
+	bool stretched = _heights_high >= std::size(HEIGHT_COLOURS) || high >= std::size(HEIGHT_COLOURS);
+	_heights_low = low;
+	_heights_high = high;
+	/* The stretched ramp's colours move with the range. */
+	if (stretched) MarkWholeScreenDirty();
+	if (MobileHeightsLegendWindow *w = dynamic_cast<MobileHeightsLegendWindow *>(FindWindowById(WindowClass::MobileHeightsLegend, 0)); w != nullptr) w->Refresh();
+}
+
+static bool _heights_off_in_landscaping = false; ///< The player switched the heights view off while landscaping; it stays off there.
+static bool _heights_chip_seen = false; ///< "Heights on" was shown once.
+static std::chrono::steady_clock::time_point _heights_chip_until{}; ///< "Heights on" shows until then.
+
+/**
+ * Switch the heights view.
+ * @param on Whether it's on.
+ */
+static void SetHeightsView(bool on)
+{
+	if (on == _heights_on) return;
+	_heights_on = on;
+	if (on) {
+		UpdateHeightsRange();
+		if (FindWindowById(WindowClass::MobileHeightsLegend, 0) == nullptr) new MobileHeightsLegendWindow(_mobile_heights_legend_desc);
+		if (!_heights_chip_seen) {
+			/* The first time: "Heights on" next to the button for 2 s (round 11 design, 1.2). */
+			_heights_chip_seen = true;
+			_heights_chip_until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+		}
+	} else {
+		CloseWindowById(WindowClass::MobileHeightsLegend, 0);
+	}
+	InvalidateWindowData(WindowClass::MobileHeightsButton, 0);
+	RelocateMobileWindows();
+	MarkWholeScreenDirty();
+}
+
+/** The round map button under the tree button that switches the heights view (round 11 design, 1.2). */
+struct MobileHeightsButtonWindow : Window {
+	bool chip = false; ///< "Heights on" shows.
+
+	MobileHeightsButtonWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->CreateNestedTree();
+		this->chip = std::chrono::steady_clock::now() < _heights_chip_until;
+		this->GetWidget<NWidgetStacked>(WID_MHT_SEL_CHIP)->SetDisplayedPlane(this->chip ? 0 : SZSP_NONE);
+		this->FinishInitNested(0);
+		this->flags.Reset(WindowFlag::WhiteBorder);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		if (widget != WID_MHT_CHIP) return;
+		Dimension d = GetStringBoundingBox(GetString(STR_MOBILE_HEIGHTS_ON));
+		size.width = std::max<uint>(size.width, d.width + ScaleGUITrad(24));
+		size.height = std::max<uint>(size.height, ScaleGUITrad(32));
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget != WID_MHT_CHIP) return;
+		Rect chip = r.WithHeight(ScaleGUITrad(32)).Translate(0, (r.Height() - ScaleGUITrad(32)) / 2);
+		if (IsMobileSkinned()) {
+			DrawMobileCapsuleSurface(chip);
+		} else {
+			GfxFillRect(chip, PC_BLACK);
+		}
+		DrawString(chip.left, chip.right, CentreBounds(chip.top, chip.bottom + 1, GetCharacterHeight(FontSize::Normal)), STR_MOBILE_HEIGHTS_ON, TextColour::White, AlignmentH::Centre);
+	}
+
+	void OnPaint() override
+	{
+		this->SetWidgetLoweredState(WID_MHT_BUTTON, IsMobileHeightsViewOn());
+		AutoRestoreBackup capsule(_mobile_skin_capsule, MobileSkinFloatingShell());
+		this->DrawWidgets();
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget != WID_MHT_BUTTON) return;
+		bool on = !_heights_on;
+		/* Switched off while landscaping, it stays off there (round 11 design, 1.2). */
+		if (const Window *toolbar = GetMobileConstructionToolbar(); toolbar != nullptr && toolbar->window_class == WindowClass::ScenarioGenerateLandscape) _heights_off_in_landscaping = !on;
+		SetHeightsView(on);
+	}
+
+	void OnInvalidateData([[maybe_unused]] int data = 0, [[maybe_unused]] bool gui_scope = true) override
+	{
+		if (!gui_scope) return;
+		bool chip = std::chrono::steady_clock::now() < _heights_chip_until;
+		if (chip != this->chip) {
+			this->chip = chip;
+			this->GetWidget<NWidgetStacked>(WID_MHT_SEL_CHIP)->SetDisplayedPlane(chip ? 0 : SZSP_NONE);
+			this->ReInit();
+			RelocateMobileWindows();
+		}
+		this->SetDirty();
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_heights_button_widgets = {
+	NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0),
+		NWidget(NWID_SELECTION, Colours::Invalid, WID_MHT_SEL_CHIP),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MHT_CHIP), SetFill(0, 1),
+		EndContainer(),
+		NWidget(WWT_IMGBTN, Colours::Grey, WID_MHT_BUTTON), SetMinimalSize(40, 40), SetSpriteTip(SPR_IMG_LEVEL_LAND, STR_MOBILE_HEIGHTS_TOOLTIP),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_heights_button_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::MobileHeightsButton, WindowClass::None,
+	{WindowDefaultFlag::NoFocus, WindowDefaultFlag::NoClose},
+	_nested_mobile_heights_button_widgets
+);
+
+/**
+ * Show or remove the heights button: it is there while a construction toolbar is open (round 11 design, 1.2).
+ * @return The button, or \c nullptr.
+ */
+Window *UpdateMobileHeightsButton()
+{
+	bool show = IsMobileLayout() && _game_mode == GameMode::Normal && GetMobileConstructionToolbar() != nullptr;
+	Window *w = FindWindowById(WindowClass::MobileHeightsButton, 0);
+	if (show && w == nullptr) w = new MobileHeightsButtonWindow(_mobile_heights_button_desc);
+	if (!show && w != nullptr) {
+		w->Close();
+		w = nullptr;
+	}
+	return w;
+}
+
+static WindowClass _heights_toolbar = WindowClass::Invalid; ///< The construction toolbar seen last.
+
+/**
+ * Follow the construction toolbars: the heights view is on while Landscaping is open (unless the player switched it
+ * off there), off with the other toolbars and without one (round 11 design, 1.2).
+ */
+void UpdateMobileHeightsView()
+{
+	const Window *toolbar = IsMobileLayout() ? GetMobileConstructionToolbar() : nullptr;
+	WindowClass cls = toolbar != nullptr ? toolbar->window_class : WindowClass::Invalid;
+	if (cls != _heights_toolbar) {
+		_heights_toolbar = cls;
+		SetMobileTreesHiddenForLandscaping(cls == WindowClass::ScenarioGenerateLandscape);
+		SetHeightsView(cls == WindowClass::ScenarioGenerateLandscape && !_heights_off_in_landscaping);
+		RelocateMobileWindows();
+	}
+	if (_heights_on) UpdateHeightsRange();
+	/* "Heights on" goes after its 2 s. */
+	if (_heights_chip_until != std::chrono::steady_clock::time_point{} && std::chrono::steady_clock::now() >= _heights_chip_until) {
+		_heights_chip_until = {};
+		InvalidateWindowData(WindowClass::MobileHeightsButton, 0);
+	}
+}
+
+static const IntervalTimer<TimerWindow> _mobile_heights_watch = {std::chrono::milliseconds(250), [](auto) {
+	UpdateMobileHeightsView();
+}};
+
+/* --- Shape picker --- */
+
+static bool _shape_picking = false; ///< "Pick a tile": the next tap on the map takes that tile's height.
+
+/** @return Whether the next tap on the map picks the height Level levels to. */
+bool IsMobileShapePicking()
+{
+	return _shape_picking && IsMobileShapePickerOpen();
+}
+
+/**
+ * Draw a choice of the Shape picker: in select when chosen, soft otherwise.
+ * @param r The choice.
+ * @param selected Whether it is chosen.
+ */
+static void DrawShapeChoiceFrame(const Rect &r, bool selected)
+{
+	if (selected) {
+		AutoRestoreBackup select(_mobile_skin_lowered_select, true);
+		AutoRestoreBackup radius(_mobile_skin_radius, MobileSkinOneSurface() ? 12 : _mobile_skin_radius);
+		DrawFrameRect(r, Colours::Grey, FrameFlag::Lowered);
+	} else if (MobileSkinOneSurface()) {
+		DrawMobileSoftFill(r, 12);
+	} else {
+		DrawFrameRect(r, Colours::Grey, {});
+	}
+}
+
+/** The Shape picker: what to do with the area, in a sheet as tall as its content (round 11 design, 1.3). */
+struct MobileShapePickerWindow : Window {
+	MobileShapePickerWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->CreateNestedTree();
+		this->UpdateTargetRow();
+		this->FinishInitNested(0);
+	}
+
+	void Close(int data = 0) override
+	{
+		_shape_picking = false;
+		this->Window::Close(data);
+	}
+
+	/** Show the target height's row for Level only. */
+	void UpdateTargetRow()
+	{
+		TileArea area;
+		bool pending;
+		const MobileShape *shape = GetMobileShapeSelection(area, pending);
+		bool level = shape != nullptr && shape->action == MobileShapeAction::Level;
+		this->GetWidget<NWidgetStacked>(WID_MSHP_SEL_TARGET)->SetDisplayedPlane(level ? 0 : SZSP_HORIZONTAL);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		switch (widget) {
+			case WID_MSHP_TITLE:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(MobileBoldFont()) + GetCharacterHeight(FontSize::Normal) + ScaleGUITrad(8));
+				break;
+			case WID_MSHP_TARGET_LABEL:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Small) + ScaleGUITrad(6));
+				break;
+			case WID_MSHP_SUMMARY:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal) + ScaleGUITrad(8));
+				break;
+			default: break;
+		}
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		TileArea area;
+		bool pending;
+		const MobileShape *shape = GetMobileShapeSelection(area, pending);
+		const MobileShapePlan *plan = GetMobileShapePreview();
+		if (shape == nullptr) return;
+		int inset = ScaleGUITrad(MobileSkinOneSurface() ? 16 : 6);
+		ExtendedTextColour secondary = MobileSkinTextColour(MobileSkinText::Secondary, TextColour::Black);
+		switch (widget) {
+			case WID_MSHP_TITLE: {
+				Rect tr = r.Shrink(inset, 0);
+				int top = CentreBounds(r.top, r.bottom + 1, GetCharacterHeight(MobileBoldFont()) + GetCharacterHeight(FontSize::Normal));
+				DrawString(tr.left, tr.right, top, STR_MOBILE_SHAPE_TITLE, TextColour::White, AlignmentH::Start, false, MobileBoldFont());
+				if (plan != nullptr) {
+					std::string heights = plan->lowest == plan->highest ? GetString(STR_MOBILE_SHAPE_HEIGHT_ONE, plan->lowest) : GetString(STR_MOBILE_SHAPE_HEIGHTS, plan->lowest, plan->highest);
+					DrawString(tr.left, tr.right, top + GetCharacterHeight(MobileBoldFont()), GetString(STR_MOBILE_SHAPE_AREA, area.w, area.h, heights), secondary);
+				}
+				break;
+			}
+
+			case WID_MSHP_LEVEL:
+			case WID_MSHP_RAISE:
+			case WID_MSHP_LOWER: {
+				static const MobileShapeAction actions[] = {MobileShapeAction::Level, MobileShapeAction::Raise, MobileShapeAction::Lower};
+				static const SpriteID sprites[] = {SPR_IMG_LEVEL_LAND, SPR_IMG_TERRAFORM_UP, SPR_IMG_TERRAFORM_DOWN};
+				static const StringID labels[] = {STR_MOBILE_SHAPE_LEVEL, STR_MOBILE_SHAPE_RAISE, STR_MOBILE_SHAPE_LOWER};
+				int i = widget - WID_MSHP_LEVEL;
+				bool selected = shape->action == actions[i];
+				DrawShapeChoiceFrame(r, selected);
+				DrawMobileIconButton(r, sprites[i], labels[i], selected, false, selected ? MobileBoldFont() : FontSize::Normal);
+				break;
+			}
+
+			case WID_MSHP_TARGET_LABEL:
+				DrawString(r.Shrink(inset, 0), STR_MOBILE_SHAPE_LEVEL_TO, secondary, AlignmentH::Start, false, FontSize::Small);
+				break;
+
+			case WID_MSHP_LOWEST:
+			case WID_MSHP_COMMON:
+			case WID_MSHP_HIGHEST:
+			case WID_MSHP_PICK: {
+				static const MobileShapeLevel levels[] = {MobileShapeLevel::Lowest, MobileShapeLevel::Common, MobileShapeLevel::Highest, MobileShapeLevel::Pick};
+				int i = widget - WID_MSHP_LOWEST;
+				bool selected = shape->level == levels[i];
+				DrawShapeChoiceFrame(r, selected);
+				std::string text;
+				if (plan != nullptr) {
+					switch (levels[i]) {
+						case MobileShapeLevel::Lowest: text = GetString(STR_MOBILE_SHAPE_LOWEST, plan->lowest); break;
+						case MobileShapeLevel::Common: text = GetString(STR_MOBILE_SHAPE_COMMON, plan->common); break;
+						case MobileShapeLevel::Highest: text = GetString(STR_MOBILE_SHAPE_HIGHEST, plan->highest); break;
+						case MobileShapeLevel::Pick: text = shape->picked >= 0 ? GetString(STR_MOBILE_SHAPE_PICKED, shape->picked) : GetString(IsMobileShapePicking() ? STR_MOBILE_SHAPE_PICK_NOW : STR_MOBILE_SHAPE_PICK); break;
+					}
+				}
+				int offset = selected ? ScaleGUITrad(1) : 0;
+				DrawString(r.left + offset, r.right + offset, CentreBounds(r.top, r.bottom + 1, GetCharacterHeight(FontSize::Normal)) + offset, text, TextColour::White, AlignmentH::Centre, false, selected ? MobileBoldFont() : FontSize::Normal);
+				break;
+			}
+
+			case WID_MSHP_SUMMARY: {
+				if (plan == nullptr) break;
+				std::string text = GetString(STR_MOBILE_SHAPE_SUMMARY, plan->up, plan->down);
+				if (plan->stay > 0) text = GetString(STR_MOBILE_SHAPE_SUMMARY_STAY, text, plan->stay, plan->stay_what);
+				DrawString(r.Shrink(inset, 0).left, r.Shrink(inset, 0).right, CentreBounds(r.top, r.bottom + 1, GetCharacterHeight(FontSize::Normal)), text, secondary, AlignmentH::Start);
+				break;
+			}
+
+			default: break;
+		}
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		MobileShape *shape = GetMobileShapePending();
+		if (shape == nullptr) return;
+		switch (widget) {
+			case WID_MSHP_CLOSE:
+				MobileBuildCancel();
+				return;
+			case WID_MSHP_LEVEL: shape->action = MobileShapeAction::Level; break;
+			case WID_MSHP_RAISE: shape->action = MobileShapeAction::Raise; break;
+			case WID_MSHP_LOWER: shape->action = MobileShapeAction::Lower; break;
+			case WID_MSHP_LOWEST: shape->level = MobileShapeLevel::Lowest; break;
+			case WID_MSHP_COMMON: shape->level = MobileShapeLevel::Common; break;
+			case WID_MSHP_HIGHEST: shape->level = MobileShapeLevel::Highest; break;
+			case WID_MSHP_PICK:
+				/* The next tap on a tile, inside the area or not, takes its height (round 11 design, 1.3). */
+				shape->level = MobileShapeLevel::Pick;
+				_shape_picking = true;
+				break;
+			default: return;
+		}
+		if (widget != WID_MSHP_PICK) _shape_picking = false;
+		this->UpdateTargetRow();
+		this->ReInit();
+		InvalidateMobileShapePreview();
+		MobileBuildReestimate();
+		MarkWholeScreenDirty();
+	}
+
+	void OnInvalidateData([[maybe_unused]] int data = 0, [[maybe_unused]] bool gui_scope = true) override
+	{
+		if (!gui_scope) return;
+		this->SetDirty();
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_shape_picker_widgets = {
+	NWidget(WWT_PANEL, Colours::Grey),
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 6, 0),
+			NWidget(NWID_HORIZONTAL),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_TITLE), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MSHP_CLOSE), SetMinimalSize(36, 36), SetStringTip(STR_MOBILE_CROSS, STR_TOOLTIP_CLOSE_WINDOW),
+			EndContainer(),
+			NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPIP(0, 6, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_LEVEL), SetMinimalSize(64, 52), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_RAISE), SetMinimalSize(64, 52), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_LOWER), SetMinimalSize(64, 52), SetFill(1, 0), SetResize(1, 0),
+			EndContainer(),
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_MSHP_SEL_TARGET),
+				NWidget(NWID_VERTICAL), SetPIP(0, 4, 0),
+					NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_TARGET_LABEL), SetFill(1, 0), SetResize(1, 0),
+					NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize), SetPIP(0, 6, 0),
+						NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_LOWEST), SetMinimalSize(48, 40), SetFill(1, 0), SetResize(1, 0),
+						NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_COMMON), SetMinimalSize(48, 40), SetFill(1, 0), SetResize(1, 0),
+						NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_HIGHEST), SetMinimalSize(48, 40), SetFill(1, 0), SetResize(1, 0),
+						NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_PICK), SetMinimalSize(48, 40), SetFill(1, 0), SetResize(1, 0),
+					EndContainer(),
+				EndContainer(),
+			EndContainer(),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_SUMMARY), SetFill(1, 0), SetResize(1, 0),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_shape_picker_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::MobileShapePicker, WindowClass::None,
+	{},
+	_nested_mobile_shape_picker_widgets
+);
+
+/** @return Whether the Shape picker is open. */
+bool IsMobileShapePickerOpen()
+{
+	return FindWindowById(WindowClass::MobileShapePicker, 0) != nullptr;
+}
+
+/** Open the Shape picker while a Shape area is in review, close it otherwise. */
+void UpdateMobileShapePicker()
+{
+	TileArea area;
+	bool pending = false;
+	bool want = IsMobileLayout() && GetMobileShapeSelection(area, pending) != nullptr && pending && GetMobileBuildState() == MobileBuildState::Pending;
+	Window *w = FindWindowById(WindowClass::MobileShapePicker, 0);
+	if (want && w == nullptr) {
+		MobileShowInSheet(new MobileShapePickerWindow(_mobile_shape_picker_desc));
+	} else if (!want && w != nullptr) {
+		w->Close();
+		RelocateMobileWindows();
+	} else if (w != nullptr) {
+		w->SetDirty();
+	}
+}
+
+/**
+ * A tap on the map while "Pick a tile" waits: take the tile's height.
+ * @param tile The tapped tile.
+ * @return Whether the tap was used.
+ */
+bool MobileShapePickTile(TileIndex tile)
+{
+	if (!IsMobileShapePicking()) return false;
+	MobileShape *shape = GetMobileShapePending();
+	if (shape == nullptr) return false;
+	_shape_picking = false;
+	shape->level = MobileShapeLevel::Pick;
+	shape->picked = GetMobileShapeHeight(tile);
+	InvalidateMobileShapePreview();
+	MobileBuildReestimate();
+	SetWindowDirty(WindowClass::MobileShapePicker, 0);
+	MarkWholeScreenDirty();
+	return true;
+}
+
+/**
+ * Time Shape's plan, for the design session's question (round 11 design, 4: over ~100 ms needs a "Calculating..." state).
+ * Plans Level, Raise 1 and Lower 1 on a square area at the centre of the main view; console `mobile_shape_bench`.
+ * @param size The area's side in tiles.
+ */
+void MobileShapeBenchmark(uint size)
+{
+	const Window *main = GetMainWindow();
+	if (main == nullptr || main->viewport == nullptr) return;
+	Point centre = GetTileBelowCursor();
+	const Viewport &vp = *main->viewport;
+	Point pt = TranslateXYToTileCoord(vp, vp.left + vp.width / 2, vp.top + vp.height / 2);
+	if (pt.x == -1) pt = centre;
+	uint x = Clamp<uint>(pt.x / TILE_SIZE, 2, Map::MaxX() - size - 2);
+	uint y = Clamp<uint>(pt.y / TILE_SIZE, 2, Map::MaxY() - size - 2);
+	TileArea area(TileXY(x, y), size, size);
+	for (MobileShapeAction action : {MobileShapeAction::Level, MobileShapeAction::Raise, MobileShapeAction::Lower}) {
+		MobileShape shape;
+		shape.action = action;
+		MobileShapePlan plan;
+		constexpr int RUNS = 20;
+		auto start = std::chrono::steady_clock::now();
+		for (int i = 0; i < RUNS; i++) PlanMobileShape(area, shape, plan);
+		auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count() / RUNS;
+		IConsolePrint(CC_INFO, "Shape {}x{} at {},{} ({}): heights {}-{}, {} steps, {} up, {} down, {} stay, cost {}: {}.{:03} ms per plan",
+			size, size, x, y, action == MobileShapeAction::Level ? "level" : (action == MobileShapeAction::Raise ? "raise 1" : "lower 1"),
+			plan.lowest, plan.highest, plan.steps.size(), plan.up, plan.down, plan.stay, plan.cost.base(), us / 1000, us % 1000);
+	}
+}

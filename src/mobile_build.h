@@ -20,6 +20,7 @@
 #include "direction_type.h"
 #include "tilehighlight_type.h"
 #include "track_type.h"
+#include "tilearea_type.h"
 
 struct Viewport;
 
@@ -150,6 +151,10 @@ void RemoveMobileBuildQueueItem(size_t index);
 void ShowMobileQueueResult(const std::string &text, bool failed);
 uint8_t GetMobileRailToolbarType();
 void MobileBuildReestimate();
+
+struct MobileShape;
+const MobileShape *GetMobileShapeSelection(TileArea &area, bool &pending);
+MobileShape *GetMobileShapePending();
 
 MobileBuildState GetMobileBuildState();
 MobileBuildKind GetMobileBuildKind();

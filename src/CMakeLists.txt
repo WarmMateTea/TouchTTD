@@ -296,6 +296,8 @@ add_files(
     mobile_saveload_gui.h
     mobile_settings_gui.cpp
     mobile_settings_gui.h
+    mobile_terraform.cpp
+    mobile_terraform.h
     mobile_toolbar.cpp
     mobile_toolbar.h
     mobile_touch.cpp

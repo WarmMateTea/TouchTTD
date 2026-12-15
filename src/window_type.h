@@ -899,6 +899,24 @@ enum class WindowClass : uint16_t {
 	 */
 	MobilePieceMenu,
 
+	/**
+	 * Mobile layout: the Shape picker of the Landscaping toolbar (round 11 design, 1.3); %Window numbers:
+	 *   - 0 = #MobileShapePickerWidgets
+	 */
+	MobileShapePicker,
+
+	/**
+	 * Mobile layout: the map button switching the heights view (round 11 design, 1.2); %Window numbers:
+	 *   - 0 = #MobileHeightsButtonWidgets
+	 */
+	MobileHeightsButton,
+
+	/**
+	 * Mobile layout: the legend of the heights view (round 11 design, 1.2); %Window numbers:
+	 *   - 0 = #MobileHeightsLegendWidgets
+	 */
+	MobileHeightsLegend,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

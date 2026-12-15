@@ -1649,6 +1649,46 @@ STR_MOBILE_TOOL_LOWER                                           :Lower
 STR_MOBILE_TOOL_LEVEL                                           :Level
 STR_MOBILE_TOOL_BUY_LAND                                        :Buy land
 STR_MOBILE_TOOL_SIGN                                            :Sign
+STR_MOBILE_TOOL_SHAPE                                           :Shape
+STR_MOBILE_TOOL_SHAPE_TOOLTIP                                   :Shape an area of land: level it, or raise or lower it one level
+STR_MOBILE_LANDSCAPE_MORE_TOOLTIP                               :More landscaping tools: raise or lower a corner, plant trees, place a sign
+STR_MOBILE_MORE_LANDSCAPE_TOOLS                                 :More landscaping tools
+STR_MOBILE_BUILD_HINT_SHAPE                                     :Tap one corner of the area, then the other
+STR_MOBILE_HEIGHTS_TOOLTIP                                      :Heights view: colour each tile by its height
+STR_MOBILE_HEIGHTS_ON                                           :Heights on
+STR_MOBILE_SHAPE_TITLE                                          :Shape the land
+STR_MOBILE_SHAPE_AREA                                           :{NUM} × {NUM} tiles · {RAW_STRING}
+STR_MOBILE_SHAPE_HEIGHTS                                        :heights {NUM}–{NUM}
+STR_MOBILE_SHAPE_HEIGHT_ONE                                     :height {NUM}
+STR_MOBILE_SHAPE_LEVEL                                          :Level
+STR_MOBILE_SHAPE_RAISE                                          :Raise 1
+STR_MOBILE_SHAPE_LOWER                                          :Lower 1
+STR_MOBILE_SHAPE_LEVEL_TO                                       :LEVEL TO HEIGHT
+STR_MOBILE_SHAPE_LOWEST                                         :Lowest {NUM}
+STR_MOBILE_SHAPE_COMMON                                         :Most common {NUM}
+STR_MOBILE_SHAPE_HIGHEST                                        :Highest {NUM}
+STR_MOBILE_SHAPE_PICK                                           :Pick a tile
+STR_MOBILE_SHAPE_PICK_NOW                                       :Tap a tile…
+STR_MOBILE_SHAPE_PICKED                                         :Tile: {NUM}
+STR_MOBILE_SHAPE_SUMMARY                                        :↑ {NUM} up · ↓ {NUM} down
+STR_MOBILE_SHAPE_SUMMARY_STAY                                   :{RAW_STRING} · {NUM} stay ({STRING})
+STR_MOBILE_SHAPE_STAY_HOUSE                                     :house
+STR_MOBILE_SHAPE_STAY_INDUSTRY                                  :industry
+STR_MOBILE_SHAPE_STAY_STATION                                   :station
+STR_MOBILE_SHAPE_STAY_WATER                                     :water
+STR_MOBILE_SHAPE_STAY_TRACK                                     :track
+STR_MOBILE_SHAPE_STAY_ROAD                                      :road
+STR_MOBILE_SHAPE_STAY_BRIDGE                                    :bridge
+STR_MOBILE_SHAPE_STAY_OTHER                                     :building
+STR_MOBILE_SHAPE_TILE_UP                                        :+{NUM}
+STR_MOBILE_SHAPE_TILE_DOWN                                      :−{NUM}
+STR_MOBILE_SHAPE_TILE_SAME                                      :·
+STR_MOBILE_SHAPE_STATUS_FIRST                                   :Height {NUM}{}Tap the opposite corner
+STR_MOBILE_SHAPE_STATUS_LEVEL                                   :Level to {NUM}: {NUM} up, {NUM} down{}Total {RAW_STRING} · drag a corner to resize
+STR_MOBILE_SHAPE_STATUS_RAISE                                   :Raise 1: {NUM} tile{P "" s} up{}Total {RAW_STRING} · drag a corner to resize
+STR_MOBILE_SHAPE_STATUS_LOWER                                   :Lower 1: {NUM} tile{P "" s} down{}Total {RAW_STRING} · drag a corner to resize
+STR_MOBILE_SHAPE_NOTHING_TO_CHANGE                              :The land is already like that
+STR_MOBILE_SHAPE_NOTHING_CAN_CHANGE                             :Nothing here can change
 STR_MOBILE_TOOL_MORE                                            :More
 STR_MOBILE_SEARCH_STATIONS                                      :Search stations
 STR_MOBILE_STATIONS_COUNT                                       :{NUM} station{P "" s}
@@ -1688,7 +1728,7 @@ STR_MOBILE_BUILD_SHEET_DESC_ROAD                                :Buses and lorri
 STR_MOBILE_BUILD_SHEET_DESC_TRAM                                :Trams
 STR_MOBILE_BUILD_SHEET_DESC_WATER                               :Canals, locks, docks, buoys
 STR_MOBILE_BUILD_SHEET_DESC_AIRPORTS                            :Airports and heliports
-STR_MOBILE_BUILD_SHEET_DESC_LANDSCAPING                         :Raise, lower, buy land, signs
+STR_MOBILE_BUILD_SHEET_DESC_LANDSCAPING                         :Shape the land, buy land, trees, signs
 STR_MOBILE_BUILD_SHEET_DESC_TREES                               :Plant trees
 STR_MOBILE_CARD_STOPS                                           :{COMMA} stop{P "" s}
 STR_MOBILE_CARD_TIMETABLE_NOT_SET                               :not set

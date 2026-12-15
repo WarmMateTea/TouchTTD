@@ -86,6 +86,7 @@
 #include "dropdown_common_type.h"
 #include "core/geometry_func.hpp"
 #include "widgets/terraform_widget.h"
+#include "mobile_terraform.h"
 #include "widgets/dock_widget.h"
 #include "mobile_toolbar.h"
 #include "widgets/road_widget.h"
@@ -225,6 +226,8 @@ bool IsMobileShellWindow(WindowClass cls)
 		case WindowClass::MobileDock:
 		case WindowClass::MobileMinimap:
 		case WindowClass::MobileTreeButton:
+		case WindowClass::MobileHeightsButton:
+		case WindowClass::MobileHeightsLegend:
 		case WindowClass::MobileBridgeChip:
 		case WindowClass::MobileNews:
 		case WindowClass::MobileBuildMenu:
@@ -499,7 +502,7 @@ static void OpenSheetContent(WindowClass cls, void (*open)(), bool (*matches)(Wi
  * The construction toolbar of the mobile layout: rail, or road and tram.
  * @return The toolbar, or \c nullptr when none is open.
  */
-static Window *GetMobileConstructionToolbar()
+Window *GetMobileConstructionToolbar()
 {
 	if (Window *w = GetMobileRailToolbar(); w != nullptr) return w;
 	if (Window *w = GetMobileRoadToolbar(); w != nullptr) return w;
@@ -546,6 +549,7 @@ static bool IsSheetPicker(WindowClass cls)
 		case WindowClass::BuildDepot:
 		case WindowClass::BuildWaypoint:
 		case WindowClass::BuildTrees:
+		case WindowClass::MobileShapePicker:
 			return true;
 		default:
 			return false;
@@ -1871,6 +1875,7 @@ StringID GetMobileToolLabel(const Window *w, WidgetID widget)
 	if (w == nullptr) return STR_NULL;
 	if (w->window_class == WindowClass::ScenarioGenerateLandscape) {
 		switch (widget) {
+			case WID_TT_MOBILE_SHAPE: return STR_MOBILE_TOOL_SHAPE;
 			case WID_TT_RAISE_LAND: return STR_MOBILE_TOOL_RAISE;
 			case WID_TT_LOWER_LAND: return STR_MOBILE_TOOL_LOWER;
 			case WID_TT_LEVEL_LAND: return STR_MOBILE_TOOL_LEVEL;
@@ -2658,6 +2663,24 @@ static void SetTreesHidden(bool hide)
 	MarkWholeScreenDirty();
 }
 
+static bool _mobile_trees_hidden_for_landscaping = false; ///< Landscaping hid the trees; they come back when it closes.
+
+/**
+ * Hide the trees while Landscaping is open, so the land shows; the tree button says so and can bring them back (round
+ * 11 design, 1.1).
+ * @param landscaping Whether Landscaping is open now.
+ */
+void SetMobileTreesHiddenForLandscaping(bool landscaping)
+{
+	if (landscaping && !AreTreesHidden()) {
+		SetTreesHidden(true);
+		_mobile_trees_hidden_for_landscaping = true;
+	} else if (!landscaping && _mobile_trees_hidden_for_landscaping) {
+		_mobile_trees_hidden_for_landscaping = false;
+		if (AreTreesHidden()) SetTreesHidden(false);
+	}
+}
+
 /** The map button that hides and shows the trees (the user's request, round 9). */
 struct MobileTreeButtonWindow : Window {
 	MobileTreeButtonWindow(WindowDesc &desc) : Window(desc)
@@ -3413,8 +3436,24 @@ void RelocateMobileWindows()
 		int button_margin = floating ? ScaleGUITrad(6) : margin;
 		int x = landscape ? map_right - minimap->width - button_margin : std::min(map_right - minimap->width - button_margin, _screen.width - std::min(corner, button_margin) - minimap->width);
 		MoveWindowTo(minimap, x, GetTopChromeY(x, x + minimap->width - 1, safe));
-		/* The tree button sits under it. */
-		if (Window *trees = UpdateMobileTreeButton(); trees != nullptr) MoveWindowTo(trees, minimap->left + (minimap->width - trees->width) / 2, minimap->top + minimap->height + button_margin);
+		/* The tree button sits under it, and the heights button under that (round 11 design, 1.2). */
+		const Window *above = minimap;
+		if (Window *trees = UpdateMobileTreeButton(); trees != nullptr) {
+			MoveWindowTo(trees, minimap->left + (minimap->width - trees->width) / 2, minimap->top + minimap->height + button_margin);
+			above = trees;
+		}
+		if (Window *heights = UpdateMobileHeightsButton(); heights != nullptr) {
+			/* The button lines up with the ones above; "Heights on" sticks out to its left. */
+			const NWidgetBase *button = heights->GetWidget<NWidgetBase>(WID_MHT_BUTTON);
+			int left = minimap->left + (minimap->width - static_cast<int>(button->current_x)) / 2 - static_cast<int>(button->pos_x);
+			MoveWindowTo(heights, left, above->top + above->height + button_margin);
+		}
+	}
+	/* The heights legend: a chip at the top left, under the pill (round 11 design, 1.2). */
+	if (Window *legend = FindWindowById(WindowClass::MobileHeightsLegend, 0); legend != nullptr) {
+		if (const Window *status = FindWindowById(WindowClass::MobileStatus, 0); status != nullptr) {
+			MoveWindowTo(legend, status->left, status->top + status->height + margin);
+		}
 	}
 
 	/* The banners stack in that place: news, an error, then a tip. Always below the pill, never over it (round 8 design, 7). */
@@ -4158,4 +4197,20 @@ void ShowMobilePieceMenu(const Window *toolbar, WidgetID status, int current, co
 	const NWidgetBase *nwid = toolbar->GetWidget<NWidgetBase>(status);
 	Point anchor{toolbar->left + (nwid != nullptr ? static_cast<int>(nwid->pos_x) : 0), toolbar->top - MobileSkinShellGap()};
 	new MobilePieceMenuWindow(_mobile_piece_menu_desc, current, there, anchor);
+}
+
+/**
+ * The mono icon of a widget whose sprite another tool shares (round 11 design: Shape, the heights button; Curve).
+ * @param w The window.
+ * @param widget The widget.
+ * @return The icon, or empty for the sprite's own.
+ */
+std::string_view MobileWidgetMonoIcon(const Window *w, WidgetID widget)
+{
+	if (w == nullptr || !IsMobileSkinned() || !GetMobileSkin().mono_icons) return {};
+	std::string_view icon;
+	if (w->window_class == WindowClass::ScenarioGenerateLandscape && widget == WID_TT_MOBILE_SHAPE) icon = "shape";
+	if (w->window_class == WindowClass::MobileHeightsButton && widget == WID_MHT_BUTTON) icon = "heights";
+	if (w->window_class == WindowClass::BuildToolbar && w->window_number == TransportType::Rail && widget == WID_RAT_CURVE) icon = "curve";
+	return !icon.empty() && HasMobileIcon(icon) ? icon : std::string_view{};
 }

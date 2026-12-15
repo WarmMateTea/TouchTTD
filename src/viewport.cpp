@@ -81,6 +81,7 @@
 #include "waypoint_func.h"
 #include "window_func.h"
 #include "mobile_build.h"
+#include "mobile_terraform.h"
 #include "mobile_gui.h"
 #include "mobile_touch.h"
 #include "mobile_vehicle_gui.h"
@@ -183,6 +184,8 @@ struct ViewportDrawer {
 	std::vector<Point> handle_knobs; ///< Mobile layout: centres of handle tiles (remapped coordinates), for their knobs.
 	std::vector<std::pair<Point, int>> queue_badges; ///< Mobile layout: queued constructions' badges (remapped centre, number).
 	std::vector<std::pair<std::array<Point, 4>, int>> span_outlines; ///< Mobile layout: bridge span tiles (remapped corners, style).
+	std::vector<std::pair<std::array<Point, 4>, Colour>> tile_tints; ///< Mobile layout: tiles tinted by the heights view or Shape's preview (remapped corners, colour).
+	std::vector<std::tuple<std::array<Point, 4>, std::string>> tile_labels; ///< Mobile layout: text on tiles, a height or a change (remapped corners, text).
 	bool adding_handles = false; ///< AddTileSpriteToDraw() adds to #handle_sprites_to_draw.
 	ParentSpriteToDrawVector parent_sprites_to_draw;
 	ParentSpriteToSortVector parent_sprites_to_sort; ///< Parent sprite pointer array used for sorting
@@ -1160,7 +1163,26 @@ static void DrawMobileDepotArrow(const TileInfo *ti, DiagDirection dir)
  */
 static void DrawTileSelection(const TileInfo *ti)
 {
-	DrawTileSelectionArea(ti);
+	/* Mobile layout: the heights view's colour or Shape's preview over the ground, below the outlines (round 11
+	 * design, 1.2 and 1.3). The selection's outline then joins the handles, drawn after the tints. */
+	Colour tint;
+	std::string label;
+	bool tinted = false;
+	if (IsMobileLayout() && GetMobileTileOverlay(ti->tile, tint, label)) {
+		auto corner = [&](int dx, int dy) {
+			uint cx = std::min(TileX(ti->tile) + dx, Map::MaxX());
+			uint cy = std::min(TileY(ti->tile) + dy, Map::MaxY());
+			return RemapCoords(ti->x + dx * TILE_SIZE, ti->y + dy * TILE_SIZE, TileHeight(TileXY(cx, cy)) * TILE_HEIGHT);
+		};
+		std::array<Point, 4> corners = {corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)};
+		tinted = tint.a != 0;
+		if (tinted) _vd.tile_tints.push_back({corners, tint});
+		if (!label.empty()) _vd.tile_labels.push_back({corners, std::move(label)});
+	}
+	{
+		AutoRestoreBackup adding(_vd.adding_handles, _vd.adding_handles || tinted);
+		DrawTileSelectionArea(ti);
+	}
 
 	/* The ends (or corners) of a selection in review in the mobile layout can be dragged. Their blue outline is drawn
 	 * after all other tile sprites, so the white outlines of neighbouring tiles don't cover it, and a knob marks the
@@ -1678,6 +1700,24 @@ static void ViewportDrawTileSprites(const TileSpriteToDrawVector *tstdv)
 	}
 }
 
+/** Mobile layout: blend the tiles' tints over the ground (the heights view, Shape's preview; round 11 design, 1). */
+static void ViewportDrawMobileTileTints()
+{
+	ZoomLevel zoom = _vd.dpi.zoom;
+	DrawPixelInfo dp = _vd.dpi;
+	dp.zoom = ZoomLevel::Min;
+	dp.width = UnScaleByZoom(dp.width, zoom);
+	dp.height = UnScaleByZoom(dp.height, zoom);
+	dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
+	dp.top = UnScaleByZoom(_vd.dpi.top, zoom);
+	AutoRestoreBackup cur_dpi(_cur_dpi, &dp);
+	for (const auto &[corners, colour] : _vd.tile_tints) {
+		std::array<Point, 4> shape;
+		for (size_t i = 0; i < corners.size(); i++) shape[i] = {UnScaleByZoom(corners[i].x, zoom), UnScaleByZoom(corners[i].y, zoom)};
+		GfxFillPolygonRGBA(shape, colour);
+	}
+}
+
 /**
  * Sort parent sprites pointer array replicating the way original sorter did it.
  * @param psdv The sprites to sort.
@@ -1932,6 +1972,7 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 	DrawTextEffects(&_vd.dpi);
 
 	if (!_vd.tile_sprites_to_draw.empty()) ViewportDrawTileSprites(&_vd.tile_sprites_to_draw);
+	if (!_vd.tile_tints.empty()) ViewportDrawMobileTileTints();
 	if (!_vd.handle_sprites_to_draw.empty()) ViewportDrawTileSprites(&_vd.handle_sprites_to_draw);
 
 	for (auto &psd : _vd.parent_sprites_to_draw) {
@@ -1995,6 +2036,32 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 		for (const auto &[pt, number] : _vd.queue_badges) DrawMobileQueueBadge(UnScaleByZoom(pt.x, zoom), UnScaleByZoom(pt.y, zoom), number);
 	}
 
+	if (!_vd.tile_labels.empty()) {
+		/* Heights and changes on tiles, bold white with a dark outline, when a tile is at least 28 wide (round 11 design, 1.3). */
+		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
+		dp.top = UnScaleByZoom(_vd.dpi.top, zoom);
+		FontSize fs = MobileBoldFont();
+		int height = GetCharacterHeight(fs);
+		int o = std::max(1, ScaleGUITrad(1));
+		for (const auto &[corners, text] : _vd.tile_labels) {
+			int left = INT_MAX, right = INT_MIN, top = INT_MAX, bottom = INT_MIN;
+			for (const Point &p : corners) {
+				left = std::min(left, UnScaleByZoom(p.x, zoom));
+				right = std::max(right, UnScaleByZoom(p.x, zoom));
+				top = std::min(top, UnScaleByZoom(p.y, zoom));
+				bottom = std::max(bottom, UnScaleByZoom(p.y, zoom));
+			}
+			if (right - left < ScaleGUITrad(28)) continue;
+			int y = (top + bottom) / 2 - height / 2;
+			for (int dx = -o; dx <= o; dx += o) {
+				for (int dy = -o; dy <= o; dy += o) {
+					if (dx != 0 || dy != 0) DrawString(left + dx, right + dx, y + dy, text, ExtendedTextColour{TextColour::Black, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}}, AlignmentH::Centre, false, fs);
+				}
+			}
+			DrawString(left, right, y, text, ExtendedTextColour{TextColour::White, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}}, AlignmentH::Centre, false, fs);
+		}
+	}
+
 	if (!_vd.string_sprites_to_draw.empty() && !_viewport_hide_strings) {
 		/* translate to world coordinates */
 		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
@@ -2008,6 +2075,8 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 	_vd.handle_knobs.clear();
 	_vd.queue_badges.clear();
 	_vd.span_outlines.clear();
+	_vd.tile_tints.clear();
+	_vd.tile_labels.clear();
 	_vd.parent_sprites_to_draw.clear();
 	_vd.parent_sprites_to_sort.clear();
 	_vd.child_screen_sprites_to_draw.clear();
