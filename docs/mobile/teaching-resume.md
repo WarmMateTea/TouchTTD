@@ -83,3 +83,12 @@ The original path still holds. The new code adds examples that are **closer to y
 `PlanMobileCurve` in `src/mobile_build.cpp` is a compact Dijkstra search, and a good one to read before OpenTTD's own pathfinders (YAPF, in `src/pathfinder/yapf/`). The state is a (tile, trackdir) pair; the moves come from `DiagdirReachesTrackdirs` (which pieces a train leaving through a tile edge can go on to); `TrackdirCrossesTrackdirs` removes the 90° turns; and the costs make straight runs cheap and bends dear. Try changing the bend penalty (6) and the diagonal cost (7) and see how the curves change shape.
 
 The same file shows another pattern worth knowing: `TrySelection` (estimate a construction under a `CommandResultCapture`) and why captures can't nest (part Y of the round 10 log).
+
+## Round 11: planning in a model, then sending commands (15 Dec)
+
+`PlanMobileShape()` in `src/mobile_terraform.cpp` re-implements one small rule of the game, `TerraformTileHeight()` in `terraform_cmd.cpp` (a corner moved more than one level from a neighbour drags it along), in its own height map. Read the two side by side. Because the model predicts exactly what each command will do, the GUI can:
+- send all the steps at once, which also keeps multiplayer working: the server runs them in the same order;
+- draw a preview without touching the map;
+- estimate the cost better than the game's own area tool (`CmdLevelLand`'s comment admits its estimate is "completely off").
+
+The same idea makes Undo simple: Undo is just another plan, "put these corners back to these heights". A good exercise: add a "Raise 2" action. It's only a new target rule in `PlanMobileShape()`.

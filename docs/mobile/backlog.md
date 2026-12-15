@@ -152,6 +152,8 @@ Round 10 part M built the placement, the scrim and the rows. Two details are lef
 
 ## Station picker: the pending outline in the joined station's colour (round 10 design, 5)
 
+**Settled (round 11 design, 2.1):** one white outline on the new and the joined tiles. Built in round 11 part F; the options below are no longer needed.
+
 The design wants the pending station's outline drawn in the colour of the station it joins. The outline is the game's tile selection (`DrawTileSelectionArea` in viewport.cpp, `HT_RECT`: `DrawTileSelectionRect(ti, PAL_NONE)`).
 - **Why it isn't done:** the selection sprite is white, and a company recolour (`GetColourPalette`) only remaps the company-colour palette range, so it leaves white unchanged. The other ready palette, `PALETTE_SEL_TILE_BLUE`, is already the catchment ring's colour.
 - **Options:**
@@ -165,3 +167,11 @@ The design wants the pending station's outline drawn in the colour of the statio
 Done 13 Dec (round 10 log, part AB): toolbar padding 6, Flat's ghost tools, the Finances ▾, the blocked chip's ▾, road bridges, ▴ on open dropdowns, short list titles, landscape tabs in the track. Left:
 - **Queued ghosts as real sprites at 60 %** (round 10 design, 7): today the autorail highlight shows the pieces. Drawing track that isn't built needs the rail drawing code to take a fake tile.
 - **A scrolling tab strip** for a hub whose tabs don't fit even at their labels' widths (none today).
+
+## Round 11 leftovers (15 Dec)
+
+- **The cursor after a long press:** after a long press, the cursor arrow stays on screen and the next tap may not register (seen on the phone, 14 Dec). `mobile_touch.cpp`'s `TouchUp` resets the right button and calls `LeaveWindow()` for every long-press path, so the cause wasn't found by reading. Reproduce on the phone (long press on a map tile for land info, and on a pending piece for the piece menu), then compare `_cursor.in_window` and `_input_pressed` before and after.
+- **Brush's trail outline:** the design wants the stroke amber *with a white outline*. Part D tints it amber only. The outline would go through the handle pass, as the queue's outlines do (`DrawTileSelectionRect` with `_vd.adding_handles`).
+- **Corner's tile outline:** the tile whose corners have knobs isn't outlined. A white outline, as above, would show which tile the knobs belong to at a glance.
+- **Industries on slopes:** levelling is offered on "Site unsuitable" (round 11 part C), but whether the levelled site suits the industry can't be known before. If players find it wastes money, test the industry's other checks first (`CheckIfIndustryIsAllowed`, distance to other industries) by calling them directly.
+- **Heights view tint during Shape's preview:** the heights colours are hidden while a Shape preview shows, because amber is also level 4's colour (part A). Asked in the round 12 report.

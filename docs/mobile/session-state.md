@@ -1,6 +1,6 @@
 # Session state (for resuming after a context reset)
 
-Last updated: 14 Dec 2026 (round 11 starting). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
+Last updated: 15 Dec 2026 (round 11 built, phone test next). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
 
 ## Where the project is
 
@@ -31,7 +31,16 @@ Last updated: 14 Dec 2026 (round 11 starting). Read this first, then `README.md`
 
     - **Round 10 reported (14 Dec):** release `android-33495`; the round 11 handoff is `handoffs/22-design-to-impl-round11.md` (concepts in `handoffs/round11-concepts/`, 6 new icons, 96 in the atlas).
   - **Docs for distribution (14 Dec):** TouchTTD front page in `README.md`, player docs in `docs/touchttd/` (player guide, changelog: one entry per release), a TouchTTD section in `CREDITS.md`, public-repo rules in `CLAUDE.md`. **History rewritten** (`14-history-rewrite.md`): screenshots recompressed in every commit, private addresses removed; commit hashes before 14 Dec changed, see `history-rewrite-commit-map.txt`.
-  - **Round 11 (14 Dec, started):** log `15-round11-implementation-log.md`, built in the handoff's ranked order (§4).
+  - **Round 11 (14–15 Dec, built):** log `15-round11-implementation-log.md`, parts A–G. All seven ranked items are built and tested headless:
+    - A: heights view + Shape;
+    - B: round 10 phone fixes;
+    - C: levelling offered by constructions;
+    - D: Brush;
+    - E: Smooth and Corner;
+    - F: join outline, Curve icon, cargo line;
+    - G: Frosted shifted cache.
+
+    **Next: the phone test and the report to design.** Build an APK and take the §4 screenshots in Glass and Night. Run `mobile_shape_bench 10` on hilly land for the estimate time, and `mobile_frosted_stats` while panning. Try Brush with a finger (two fingers pan), HQ and an industry on a slope, and the station cargo line. Reproduce the long-press cursor bug (backlog). Then write `handoffs/23-impl-to-design-round12.md`, publish the APK, add a player changelog entry and update the player guide (Shape, Brush, Corner, heights view).
 
 ## Waiting on
 
