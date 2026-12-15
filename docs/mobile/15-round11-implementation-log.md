@@ -12,7 +12,7 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 | 4 | Brush | Part D: built; tested headless with the mouse |
 | 5 | Smooth, Corner | Part E: built; tested headless |
 | 6 | Join outline, Curve icon, station list cargo line | Part F: built; join and catchment tested headless |
-| 7 | Frosted: shifted cache while panning | |
+| 7 | Frosted: shifted cache while panning | Part G: built; measured headless, phone figure to come |
 
 ## Part A: the heights view and Shape (14 Dec)
 
@@ -262,3 +262,23 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 ### Note for the designer
 
 - The design said "Coal 120 t". The game's short cargo text gives "120 tonnes" (`STR_TONS`), so the line reads "Coal 120 tonnes".
+
+## Part G: Frosted, the shifted cache while panning (§2)
+
+### Steps
+
+1. In `DrawFrostedPanel()` (`mobile_skin.cpp`), while the map moves (less than `FROSTED_SETTLE` since the last move):
+   - If the panel has a cached blur at the same zoom, it's drawn from that blur, shifted by the pan (`UnScaleByZoom(vp_left − cached vp_left)`, the same for top). The columns the shifted cache covers are row copies (`std::copy_n`); the strip it uncovers gets the plain tint (`blend`, one blend per pixel).
+   - The cache isn't replaced while moving: once the map has been still for 150 ms, the full blur runs and is cached again, as before.
+   - A pan bigger than the panel, a zoom, or no cache falls back to the old rule: the fast blur, or the plain tint when the fast blur was measured too slow.
+2. `mobile_frosted_stats` prints "N panels shifted with the map while it moved, X ms average".
+
+### Measured (headless, server, Glass, console `scrollto` one tile at a time from a settled view)
+
+- 14 panels shifted, **0.79 ms** average per panel. The fast blur measured 1.6 ms there, over the 0.75 ms limit, so the server falls back to the tint.
+- The first version, branching per pixel, took 1.1 ms; row copies brought it to 0.79 ms.
+
+### Findings
+
+- `std::memcpy` is banned by `safeguards.h` ("SAFEGUARD_DO_NOT_USE_THIS_METHOD"). Use `std::copy_n`.
+- A shift can only reuse the cache from where the map last settled. A pan that starts with one big jump (as `scrollto` far away does) falls back for the rest of that move. A finger pan starts from rest, so it gets the shift.
