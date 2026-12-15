@@ -70,9 +70,25 @@ struct MobileShapePlan {
 	Money cost = 0; ///< The estimate.
 	StringID error = INVALID_STRING_ID; ///< Why a corner couldn't reach its height, if one couldn't.
 	uint corner_changes = 0; ///< Corner heights changed in total: what counts against the terraform limit.
+	uint unreached = 0; ///< Corners of the area that can't get their height (something in the way).
+};
+
+/** Levelling offered by a construction that needs flat land (round 11 design, 1.6). */
+struct MobileLevelOffer {
+	bool needed = false; ///< The ground isn't level.
+	bool possible = false; ///< Levelling makes it level.
+	int height = 0; ///< The height it levels to.
+	Money cost = 0; ///< What levelling costs.
+	std::string why; ///< Why it can't: "Water in the way".
 };
 
 void PlanMobileShape(const TileArea &area, const MobileShape &shape, MobileShapePlan &plan);
+MobileLevelOffer PlanMobileLevelling(const TileArea &area);
+void PostMobileLevelling(const TileArea &area, int height);
+bool MobileOfferLevelling(const TileArea &area, std::string &error, MobileLevelOffer &offer);
+void SetMobileLevelPreview(const TileArea &area, int height);
+void ClearMobileLevelPreview();
+bool LevelMobileGround(const TileArea &area, int height);
 void PostMobileShape(const TileArea &area, const MobileShape &shape);
 uint GetMobileShapeHeight(TileIndex tile);
 

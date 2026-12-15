@@ -50,6 +50,7 @@
 #include "table/sprites.h"
 
 #include "mobile_build.h"
+#include "mobile_terraform.h"
 
 #include "mobile_skin.h"
 #include "mobile_icons.h"
@@ -663,6 +664,13 @@ static const StringID _mobile_vehicle_count_strings[] = {
 	STR_COMPANY_VIEW_TRAINS, STR_COMPANY_VIEW_ROAD_VEHICLES, STR_COMPANY_VIEW_SHIPS, STR_COMPANY_VIEW_AIRCRAFT,
 };
 
+/** End a review on the map: its footprint, and the levelling it offered (round 11 design, 1.6). */
+static void ClearReviewHighlight()
+{
+	ClearFrozenTileHighlight();
+	ClearMobileLevelPreview();
+}
+
 /** A company: president, founded, value, vehicles; for the own company colours, face and headquarters (§13.1). */
 struct MobileCompanyWindow : Window {
 	bool colours = false; ///< Showing the colours instead of the information.
@@ -670,6 +678,8 @@ struct MobileCompanyWindow : Window {
 	TileIndex pending = INVALID_TILE; ///< Headquarters in review.
 	Money estimate_cost = 0; ///< Cost of the headquarters in review.
 	bool estimate_failed = false; ///< The headquarters in review can't be built.
+	bool level_offer = false; ///< The ground isn't level: Build levels it first (round 11 design, 1.6).
+	MobileLevelOffer level; ///< The levelling offered.
 	std::string estimate_error; ///< Why not.
 	int renaming = -1; ///< 0 the company, 1 the president, while the name query is open.
 
@@ -723,7 +733,7 @@ struct MobileCompanyWindow : Window {
 
 	void Close(int data = 0) override
 	{
-		if (this->pending != INVALID_TILE) ClearFrozenTileHighlight();
+		if (this->pending != INVALID_TILE) ClearReviewHighlight();
 		if (this->placing) ResetObjectToPlace();
 		this->Window::Close(data);
 	}
@@ -829,8 +839,10 @@ struct MobileCompanyWindow : Window {
 				if (this->pending == INVALID_TILE) {
 					text = GetString(STR_MOBILE_COMPANY_HQ_TAP);
 				} else if (this->estimate_failed) {
-					text = GetString(STR_MOBILE_BUILD_STATUS_ERROR, this->estimate_error);
+					text = GetString(STR_MOBILE_BUILD_STATUS_ERROR, MobileCapitaliseError(this->estimate_error));
 					colour = TextColour::Red;
+				} else if (this->level_offer) {
+					text = GetString(STR_MOBILE_LEVEL_OFFER_HQ, this->level.cost);
 				} else {
 					text = GetString(c->location_of_HQ == INVALID_TILE ? STR_MOBILE_COMPANY_HQ_BUILD : STR_MOBILE_COMPANY_HQ_MOVE, this->estimate_cost);
 				}
@@ -851,6 +863,15 @@ struct MobileCompanyWindow : Window {
 		this->estimate_error.clear();
 		if (capture.failed) this->estimate_error = capture.error.empty() ? GetString(capture.error_summary) : capture.error.GetDecodedString();
 		if (!this->estimate_failed && MobileBuildUnaffordable(this->estimate_cost, this->estimate_error)) this->estimate_failed = true;
+		/* On uneven ground, Build can level it first (round 11 design, 1.6). */
+		this->level_offer = false;
+		ClearMobileLevelPreview();
+		if (this->estimate_failed && this->estimate_error.find(GetString(STR_ERROR_FLAT_LAND_REQUIRED)) != std::string::npos &&
+				MobileOfferLevelling(TileArea(this->pending, 2, 2), this->estimate_error, this->level)) {
+			this->level_offer = true;
+			this->estimate_failed = false;
+			this->estimate_cost = this->level.cost;
+		}
 	}
 
 	void OnPlaceObject([[maybe_unused]] Point pt, TileIndex tile) override
@@ -864,7 +885,7 @@ struct MobileCompanyWindow : Window {
 
 	void OnPlaceObjectAbort() override
 	{
-		ClearFrozenTileHighlight();
+		ClearReviewHighlight();
 		this->placing = false;
 		this->pending = INVALID_TILE;
 		this->UpdatePlanes();
@@ -873,9 +894,16 @@ struct MobileCompanyWindow : Window {
 	/** Build the headquarters in review. */
 	void BuildPending()
 	{
+		if (this->level_offer) {
+			/* Level first, then look again: in multiplayer the levelling is only sent, and Build waits for a second tap. */
+			if (!LevelMobileGround(TileArea(this->pending, 2, 2), this->level.height)) return;
+			this->Estimate();
+			this->UpdatePlanes();
+			if (this->estimate_failed || this->level_offer) return;
+		}
 		if (Command<Commands::BuildObject>::Post(STR_ERROR_CAN_T_BUILD_COMPANY_HEADQUARTERS, this->pending, OBJECT_HQ, 0)) {
 			this->pending = INVALID_TILE;
-			ClearFrozenTileHighlight();
+			ClearReviewHighlight();
 			ResetObjectToPlace();
 		}
 	}
@@ -927,7 +955,7 @@ struct MobileCompanyWindow : Window {
 			case WID_MCO_CANCEL:
 				if (this->pending != INVALID_TILE) {
 					this->pending = INVALID_TILE;
-					ClearFrozenTileHighlight();
+					ClearReviewHighlight();
 					this->UpdatePlanes();
 				} else {
 					ResetObjectToPlace();

@@ -1065,7 +1065,6 @@ STR_MOBILE_ROAD_ONE_WAY                                         :One-way
 STR_MOBILE_ROAD_X                                               :Road NE-SW
 STR_MOBILE_ROAD_Y                                               :Road NW-SE
 STR_MOBILE_BUILD_HINT_WAYPOINT                                  :Tap or drag along a straight track
-STR_MOBILE_BUILD_LEVEL_IMPOSSIBLE                               :Ground isn't level, and can't be levelled here: {RAW_STRING}
 STR_MOBILE_BUILD_STATUS_LEVEL_OFFER                             :Ground isn't level{}Build levels it first: {CURRENCY_LONG}, then builds the station
 STR_MOBILE_BUILD_STATUS_STATION                                 :Station: {NUM} × {NUM} · {RAW_STRING}{}Drag a corner to resize
 STR_MOBILE_BUILD_STATUS_STATION_JOIN                            :Station: {NUM} × {NUM} · {RAW_STRING}{}Joins {STATION} · drag a corner to resize
@@ -1689,6 +1688,9 @@ STR_MOBILE_SHAPE_STATUS_RAISE                                   :Raise 1: {NUM} 
 STR_MOBILE_SHAPE_STATUS_LOWER                                   :Lower 1: {NUM} tile{P "" s} down{}Total {RAW_STRING} · drag a corner to resize
 STR_MOBILE_SHAPE_NOTHING_TO_CHANGE                              :The land is already like that
 STR_MOBILE_SHAPE_NOTHING_CAN_CHANGE                             :Nothing here can change
+STR_MOBILE_LEVEL_IN_THE_WAY                                     :{STRING} in the way
+STR_MOBILE_LEVEL_OFFER_HQ                                       :Ground isn't level{}Build levels it first ({CURRENCY_LONG}), then builds the headquarters
+STR_MOBILE_LEVEL_OFFER_INDUSTRY                                 :Ground isn't level{}Fund levels it first ({CURRENCY_LONG}), then funds the {STRING} if the site suits it
 STR_MOBILE_TOOL_MORE                                            :More
 STR_MOBILE_SEARCH_STATIONS                                      :Search stations
 STR_MOBILE_STATIONS_COUNT                                       :{NUM} station{P "" s}

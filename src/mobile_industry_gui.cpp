@@ -43,6 +43,7 @@
 #include "table/sprites.h"
 
 #include "mobile_build.h"
+#include "mobile_terraform.h"
 
 #include "mobile_skin.h"
 
@@ -511,6 +512,13 @@ void ShowMobileIndustryDirectory()
 
 /* --- Fund new industry --- */
 
+/** End a review on the map: its footprint, and the levelling it offered (round 11 design, 1.6). */
+static void ClearReviewHighlight()
+{
+	ClearFrozenTileHighlight();
+	ClearMobileLevelPreview();
+}
+
 /** Funding (or prospecting) industries: their types, each expanding to what it makes and Place it / Prospect. */
 struct MobileBuildIndustryWindow : Window {
 	std::vector<IndustryType> types; ///< The types that can be funded or prospected.
@@ -522,6 +530,8 @@ struct MobileBuildIndustryWindow : Window {
 	bool estimate_failed = false; ///< The industry in review can't be built there.
 	Money estimate_cost = 0; ///< Its cost.
 	std::string estimate_error; ///< Why it can't be built.
+	bool level_offer = false; ///< The ground isn't level: Fund levels it first (round 11 design, 1.6).
+	MobileLevelOffer level; ///< The levelling offered.
 	Scrollbar *vscroll = nullptr;
 
 	MobileBuildIndustryWindow(WindowDesc &desc) : Window(desc)
@@ -535,7 +545,7 @@ struct MobileBuildIndustryWindow : Window {
 
 	void Close(int data = 0) override
 	{
-		if (this->pending != INVALID_TILE) ClearFrozenTileHighlight();
+		if (this->pending != INVALID_TILE) ClearReviewHighlight();
 		if (_thd.GetCallbackWnd() == this) ResetObjectToPlace();
 		this->Window::Close(data);
 	}
@@ -665,8 +675,10 @@ struct MobileBuildIndustryWindow : Window {
 				if (this->pending == INVALID_TILE) {
 					text = GetString(STR_MOBILE_INDUSTRY_TAP_TO_PLACE, indsp->name);
 				} else if (this->estimate_failed) {
-					text = GetString(STR_MOBILE_BUILD_STATUS_ERROR, this->estimate_error);
+					text = GetString(STR_MOBILE_BUILD_STATUS_ERROR, MobileCapitaliseError(this->estimate_error));
 					colour = TextColour::Red;
+				} else if (this->level_offer) {
+					text = GetString(STR_MOBILE_LEVEL_OFFER_INDUSTRY, this->level.cost, indsp->name);
 				} else {
 					text = GetString(STR_MOBILE_INDUSTRY_PENDING, indsp->name, this->estimate_cost);
 				}
@@ -724,6 +736,33 @@ struct MobileBuildIndustryWindow : Window {
 		this->estimate_error.clear();
 		if (capture.failed) this->estimate_error = capture.error.empty() ? GetString(capture.error_summary) : capture.error.GetDecodedString();
 		if (!this->estimate_failed && MobileBuildUnaffordable(this->estimate_cost, this->estimate_error)) this->estimate_failed = true;
+		/* On uneven ground, Fund can level the footprint first (round 11 design, 1.6). Slopes are refused as "Site
+		 * unsuitable", like other reasons, so whether the levelled site suits can't be known before. */
+		this->level_offer = false;
+		ClearMobileLevelPreview();
+		if (this->estimate_failed && this->estimate_error.find(GetString(STR_ERROR_SITE_UNSUITABLE)) != std::string::npos &&
+				MobileOfferLevelling(this->GetFootprint(), this->estimate_error, this->level)) {
+			this->level_offer = true;
+			this->estimate_failed = false;
+			this->estimate_cost = this->level.cost;
+		}
+	}
+
+	/** @return The bounding box of the layout the build will use, from the tapped tile. */
+	TileArea GetFootprint() const
+	{
+		const IndustrySpec *indsp = GetIndustrySpec(this->placing);
+		if (this->pending == INVALID_TILE || this->layout >= indsp->layouts.size()) return TileArea(this->pending, 1, 1);
+		int min_x = 0, min_y = 0, max_x = 0, max_y = 0;
+		for (const IndustryTileLayoutTile &it : indsp->layouts[this->layout]) {
+			min_x = std::min<int>(min_x, it.ti.x);
+			min_y = std::min<int>(min_y, it.ti.y);
+			max_x = std::max<int>(max_x, it.ti.x);
+			max_y = std::max<int>(max_y, it.ti.y);
+		}
+		TileIndex corner = TileAddWrap(this->pending, min_x, min_y);
+		if (corner == INVALID_TILE) corner = this->pending;
+		return TileArea(corner, max_x - min_x + 1, max_y - min_y + 1);
 	}
 
 	void OnPlaceObject([[maybe_unused]] Point pt, TileIndex tile) override
@@ -760,7 +799,7 @@ struct MobileBuildIndustryWindow : Window {
 
 	void OnPlaceObjectAbort() override
 	{
-		ClearFrozenTileHighlight();
+		ClearReviewHighlight();
 		this->placing = IT_INVALID;
 		this->pending = INVALID_TILE;
 		this->UpdatePlanes();
@@ -798,7 +837,7 @@ struct MobileBuildIndustryWindow : Window {
 			case WID_MBI_CANCEL:
 				if (this->pending != INVALID_TILE) {
 					this->pending = INVALID_TILE;
-					ClearFrozenTileHighlight();
+					ClearReviewHighlight();
 					this->UpdatePlanes();
 				} else {
 					ResetObjectToPlace();
@@ -806,10 +845,17 @@ struct MobileBuildIndustryWindow : Window {
 				break;
 			case WID_MBI_FUND:
 				if (this->pending == INVALID_TILE) break;
+				if (this->level_offer) {
+					/* Level first, then look again; Fund builds when the levelled site suits the industry. */
+					if (!LevelMobileGround(this->GetFootprint(), this->level.height)) break;
+					this->Estimate();
+					this->UpdatePlanes();
+					if (this->estimate_failed || this->level_offer) break;
+				}
 				if (Command<Commands::BuildIndustry>::Post(STR_ERROR_CAN_T_CONSTRUCT_THIS_INDUSTRY, this->pending, this->placing, this->layout, false, this->seed)) {
 					/* Done: keep the tool for another, as other construction does. */
 					this->pending = INVALID_TILE;
-					ClearFrozenTileHighlight();
+					ClearReviewHighlight();
 					this->UpdatePlanes();
 				}
 				break;

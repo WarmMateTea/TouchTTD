@@ -155,6 +155,8 @@ void MobileBuildReestimate();
 struct MobileShape;
 const MobileShape *GetMobileShapeSelection(TileArea &area, bool &pending);
 MobileShape *GetMobileShapePending();
+bool GetMobileLevelPreview(TileArea &area, int &height);
+std::string MobileCapitaliseError(std::string text);
 
 MobileBuildState GetMobileBuildState();
 MobileBuildKind GetMobileBuildKind();

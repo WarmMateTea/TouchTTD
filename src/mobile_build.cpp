@@ -185,8 +185,7 @@ struct BuildResult {
 	bool queueable = false; ///< Paused, but it would build: it can wait in the queue (round 9 design, 7).
 	bool level_offer = false; ///< A station that needs flat land: Build can level the ground first (the user's request, 12 Dec).
 	Money level_cost = 0; ///< What levelling costs.
-	TileIndex level_tile = INVALID_TILE; ///< The corner area to level: from here...
-	TileIndex level_start = INVALID_TILE; ///< ...to here, to this corner's height.
+	int level_height = -1; ///< The height levelling gives the selection's tiles (round 11 design, 1.6).
 };
 
 /** Constructions confirmed while paused, built in order when the game runs again (round 9 design, 7). */
@@ -195,8 +194,7 @@ struct QueuedConstruction {
 	PendingSelection sel; ///< What to build.
 	Money cost; ///< Its estimate when it was queued.
 	std::string text; ///< What it is, as the status line said ("Track: 9 tiles · £810").
-	TileIndex level_tile = INVALID_TILE; ///< A station on uneven ground: level this corner area first...
-	TileIndex level_start = INVALID_TILE; ///< ...to this corner's height.
+	int level_height = -1; ///< A station on uneven ground: level its tiles to this height first; -1 for none.
 };
 static std::vector<QueuedConstruction> _mobile_build_queue;
 static constexpr size_t MOBILE_BUILD_QUEUE_MAX = 20; ///< At most this many waiting constructions.
@@ -720,20 +718,26 @@ static bool PlanAreaLevelling(const TileArea &ta, TileIndex &tile, TileIndex &st
 }
 
 /**
- * Level the ground for a station, or estimate it.
- * @param tile One corner of the corner area.
- * @param start The opposite corner, whose height the area gets.
- * @param estimate_only Only estimate.
- * @param[out] cost What it costs.
- * @return Whether it works.
+ * Level the ground under a construction (a station, an airport) with Shape's steps (round 11 design, 1.6).
+ * @param area The construction's tiles.
+ * @param height The height.
+ * @param[out] cost What it cost.
+ * @param[out] error Why it failed, if it did.
+ * @return Whether it worked.
  */
-static bool LevelStationGround(TileIndex tile, TileIndex start, bool estimate_only, Money &cost, std::string *error = nullptr)
+static bool LevelConstructionGround(const TileArea &area, int height, Money &cost, std::string *error = nullptr)
 {
-	CommandResultCapture capture(estimate_only);
-	Command<Commands::LevelLand>::Post(STR_ERROR_CAN_T_LEVEL_LAND_HERE, tile, start, false, LevelMode::Level);
+	CommandResultCapture capture(false);
+	PostMobileLevelling(area, height);
 	cost = capture.cost;
 	if (capture.failed && error != nullptr) *error = capture.error.empty() ? GetString(capture.error_summary) : capture.error.GetDecodedString();
 	return !capture.failed;
+}
+
+/** @return Whether the selection places an airport. */
+static bool IsAirportTap(const PendingSelection &sel)
+{
+	return sel.tap_post != nullptr && sel.tap_label == STR_MOBILE_BUILD_STATUS_AIRPORT;
 }
 
 /**
@@ -799,22 +803,24 @@ static BuildResult TrySelection(const PendingSelection &sel, bool estimate_only)
 		return none;
 	}
 	BuildResult result = TrySelectionOnce(sel, estimate_only);
-	if (estimate_only && result.failed && !result.paused && sel.station && !sel.IsRoadStop() && _settings_client.gui.mobile_level_for_stations &&
+	if (estimate_only && result.failed && !result.paused && ((sel.station && !sel.IsRoadStop()) || IsAirportTap(sel)) && _settings_client.gui.mobile_level_for_stations &&
 			result.error.find(GetString(STR_ERROR_FLAT_LAND_REQUIRED)) != std::string::npos) {
-		Money cost;
-		std::string why;
-		if (PlanAreaLevelling(sel.Area(), result.level_tile, result.level_start)) {
-			if (LevelStationGround(result.level_tile, result.level_start, true, cost, &why)) {
+		/* Stations and airports (round 11 design, 1.6): Shape's plan levels the tiles, and the preview shows it. */
+		MobileLevelOffer offer = PlanMobileLevelling(sel.Area());
+		InvalidateMobileShapePreview();
+		if (offer.needed) {
+			if (offer.possible && !MobileBuildUnaffordable(offer.cost, result.error)) {
 				result.level_offer = true;
-				result.level_cost = cost;
+				result.level_cost = offer.cost;
+				result.level_height = offer.height;
 				/* Paused: it can wait in the queue, levelled first when the game runs (the user, 14 Dec). */
 				if (_pause_mode.Any()) {
 					result.paused = true;
 					result.queueable = !_networking && _mobile_build_queue.size() < MOBILE_BUILD_QUEUE_MAX;
 				}
-			} else {
-				/* Levelling the station's corners moves its neighbours' corners too: one may not move (a house). Say why. */
-				result.error = GetString(STR_MOBILE_BUILD_LEVEL_IMPOSSIBLE, CapitaliseError(why));
+			} else if (!offer.possible) {
+				/* Never a bare "Flat land required": what is in the way, "Water in the way" (round 11 design, 1.6). */
+				result.error = offer.why;
 			}
 		}
 	}
@@ -2558,8 +2564,7 @@ void MobileBuildConfirm()
 		QueuedConstruction item{_mb.sel, _mb.estimate.cost, std::move(text)};
 		if (_mb.estimate.level_offer) {
 			/* Levelled first when the queue runs; the status said so. */
-			item.level_tile = _mb.estimate.level_tile;
-			item.level_start = _mb.estimate.level_start;
+			item.level_height = _mb.estimate.level_height;
 			item.cost = _mb.estimate.level_cost;
 			item.text = GetString(STR_MOBILE_QUEUE_LEVEL_AND_BUILD, item.text);
 		}
@@ -2580,7 +2585,7 @@ void MobileBuildConfirm()
 	 * station waits for a second tap on Build once the server has levelled it. */
 	if (_mb.estimate.level_offer) {
 		Money cost;
-		if (!LevelStationGround(_mb.estimate.level_tile, _mb.estimate.level_start, false, cost)) {
+		if (!LevelConstructionGround(sel.Area(), _mb.estimate.level_height, cost)) {
 			_mb.estimate = TrySelection(sel, true);
 			_mb.estimate.level_offer = false;
 			SetState(MobileBuildState::Pending);
@@ -3161,11 +3166,11 @@ static void RunMobileBuildQueue()
 	std::vector<std::pair<PendingSelection, bool>> undos;
 	bool undoable = true;
 	for (const QueuedConstruction &item : queue) {
-		if (item.level_tile != INVALID_TILE) {
+		if (item.level_height >= 0) {
 			/* A station on uneven ground: level it first. */
 			Money level_cost;
 			std::string why;
-			if (!LevelStationGround(item.level_tile, item.level_start, false, level_cost, &why)) {
+			if (!LevelConstructionGround(item.sel.Area(), item.level_height, level_cost, &why)) {
 				if (first_error.empty()) first_error = why;
 				continue;
 			}
@@ -3420,4 +3425,28 @@ MobileShape *GetMobileShapePending()
 {
 	if (_mb.sel.proc != DDSP_MOBILE_SHAPE || _mb.state != MobileBuildState::Pending) return nullptr;
 	return &_mb.sel.shape;
+}
+
+/**
+ * The levelling a construction in review offers, for its preview on the map (round 11 design, 1.6).
+ * @param[out] area The construction's tiles.
+ * @param[out] height The height levelling gives them.
+ * @return Whether levelling is offered.
+ */
+bool GetMobileLevelPreview(TileArea &area, int &height)
+{
+	if (_mb.state != MobileBuildState::Pending || !_mb.estimate.level_offer || _mb.estimate.level_height < 0) return false;
+	area = _mb.sel.Area();
+	height = _mb.estimate.level_height;
+	return true;
+}
+
+/**
+ * Start an error with a capital letter, as the status line shows it, for windows outside the review flow.
+ * @param text The error.
+ * @return The error, capitalised.
+ */
+std::string MobileCapitaliseError(std::string text)
+{
+	return CapitaliseError(std::move(text));
 }

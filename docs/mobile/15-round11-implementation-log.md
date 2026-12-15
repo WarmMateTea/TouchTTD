@@ -8,7 +8,7 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 |---|---|---|
 | 1 | Heights view + Shape (Level / Raise 1 / Lower 1, preview, one Undo) | Part A: built headless |
 | 2 | Round 10 phone fixes (§3) | Part B: built headless (Glass) |
-| 3 | Levelling preview for stations; airports, HQ, industries | |
+| 3 | Levelling preview for stations; airports, HQ, industries | Part C: built; stations tested headless |
 | 4 | Brush | |
 | 5 | Smooth, Corner | |
 | 6 | Join outline, Curve icon, station list cargo line | Curve icon in the toolbar done with part A (`MobileWidgetMonoIcon`); More cell not yet |
@@ -147,3 +147,37 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 - Paused, a queued station: the queue sheet is one row tall, with a round badge "1" and the note in the normal font.
 - Vehicles with no trains: the train icon, "No trains yet", "Build a depot, then buy a train there", centred.
 - `mobile_resume_banner` while paused: no banner. The pill reads "Paused while you were away", next to "1 queued".
+
+## Part C: levelling offered by construction (§1.6)
+
+### Steps
+
+1. **Station levelling runs on Shape's planner** (`mobile_build.cpp`), not on `CmdLevelLand`:
+   - `PlanMobileLevelling(area)` (`mobile_terraform.cpp`) picks the height most of the corners already have and plans a Shape Level to it. It returns a `MobileLevelOffer`: needed, possible, height, cost, and why not.
+   - `TrySelection` offers it for rail stations and now airports (`IsAirportTap`).
+   - `BuildResult` and `QueuedConstruction` keep `level_height` instead of the old corner pair.
+   - `LevelConstructionGround()` posts the steps under a capture: on Build, and in `RunMobileBuildQueue`.
+   - The curve tool keeps `PlanAreaLevelling` and `CmdLevelLand` for its pieces.
+2. **Never a bare "Flat land required":** when levelling can't make the ground level (a corner of the area can't reach the height, `MobileShapePlan::unreached`), the status says what is in the way: "Water in the way", "House in the way" (`STR_MOBILE_LEVEL_IN_THE_WAY` with the stay name).
+3. **The preview:**
+   - `GetMobileTileOverlay()` draws the levelling plan on the construction's tiles (amber/blue with +1/−1, as Shape's preview) whenever a construction offers levelling.
+   - The review flow's offer comes from `GetMobileLevelPreview()` (`mobile_build.cpp`). The other flows set theirs with `SetMobileLevelPreview()` / `ClearMobileLevelPreview()`.
+   - The plan is cached and worked out again after each estimate (`_preview_generation`).
+4. **Headquarters** (`mobile_company_gui.cpp`):
+   - `Estimate()` turns "Flat land required" on the 2 × 2 footprint into an offer (`MobileOfferLevelling()`), with the status "Ground isn't level / Build levels it first (£X), then builds the headquarters".
+   - `BuildPending()` levels the ground, estimates again, then builds. In multiplayer the levelling is only sent, so Build waits for a second tap, as stations do.
+5. **Funded industries** (`mobile_industry_gui.cpp`): the same on the layout's bounding box (`GetFootprint()`). The game refuses slopes for industries as "Site unsuitable", the same error as for other reasons (water, too close to a town), so an industry can't be tested on land not yet levelled. The status says so: "Fund levels it first (£X), then funds the Coal Mine if the site suits it".
+6. `ClearReviewHighlight()` in both windows clears the footprint and the levelling preview together.
+
+### Findings
+
+- **Industries and HQ use different errors for slopes.** `CmdBuildObject` (HQ) refuses a slope with `STR_ERROR_FLAT_LAND_REQUIRED`. `CheckIfIndustryTilesAreFree` uses `STR_ERROR_SITE_UNSUITABLE` for slopes and for most other reasons too.
+- **Undo after "Level & build" removes the station but keeps the levelling,** as before.
+7. The HQ and industry windows' errors are capitalised like the status line ("Can't build on water", was "can't build on water"), through `MobileCapitaliseError()`.
+
+### Tested (headless, Night, hilly map)
+
+- **A rail station on a slope:** the outline's tiles and the edge show amber "+1"; the status is "Station: Ground isn't level / Build levels it first: £1,295…"; the button is "Level & build".
+  - Build levelled for exactly £1,295, then built the station for £1,560: money went from £100,000 to £97,145.
+- **A station over the river:** "Can't build on water", the game's own error, not "Flat land required".
+- **HQ:** "Build headquarters · £868" on flat land, and "Can't build on water" on the coast. A slope wasn't found in that view: **HQ and industries on a slope are still to test** (phone test list).

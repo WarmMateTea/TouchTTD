@@ -312,6 +312,10 @@ void PlanMobileShape(const TileArea &area_in, const MobileShape &shape, MobileSh
 		if (!new_stay) break;
 	}
 
+	for (const auto &[corner, target] : targets) {
+		if (GetShapeHeight(heights, corner) != target) plan.unreached++;
+	}
+
 	/* What each tile does. */
 	for (const auto &[corner, h] : heights) {
 		int change = h - static_cast<int>(TileHeight(corner));
@@ -385,6 +389,99 @@ void PostMobileShape(const TileArea &area, const MobileShape &shape)
 	}
 }
 
+/**
+ * Levelling for a construction that needs flat land (a station, an airport, headquarters, an industry): to the height
+ * most of its corners have, the least earth to move (round 11 design, 1.6).
+ * @param area The construction's tiles.
+ * @return The offer.
+ */
+MobileLevelOffer PlanMobileLevelling(const TileArea &area)
+{
+	MobileLevelOffer offer;
+	uint x0 = TileX(area.tile), y0 = TileY(area.tile);
+	uint x1 = std::min<uint>(x0 + area.w, Map::MaxX()), y1 = std::min<uint>(y0 + area.h, Map::MaxY());
+	std::map<uint, uint> count;
+	for (uint y = y0; y <= y1; y++) {
+		for (uint x = x0; x <= x1; x++) count[TileHeight(TileXY(x, y))]++;
+	}
+	if (count.size() <= 1) return offer;
+	offer.needed = true;
+	offer.height = std::ranges::max_element(count, {}, [](const auto &p) { return p.second; })->first;
+
+	MobileShape shape;
+	shape.action = MobileShapeAction::Level;
+	shape.level = MobileShapeLevel::Pick;
+	shape.picked = offer.height;
+	MobileShapePlan plan;
+	PlanMobileShape(area, shape, plan);
+	offer.cost = plan.cost;
+	if (plan.unreached > 0) {
+		/* Never a bare "Flat land required": say what is in the way (round 11 design, 1.6). */
+		if (plan.stay_what != INVALID_STRING_ID) {
+			offer.why = GetString(STR_MOBILE_LEVEL_IN_THE_WAY, plan.stay_what);
+		} else {
+			offer.why = GetString(plan.error != INVALID_STRING_ID ? plan.error : STR_ERROR_FLAT_LAND_REQUIRED);
+		}
+		return offer;
+	}
+	if (plan.error == STR_ERROR_TERRAFORM_LIMIT_REACHED) {
+		offer.why = GetString(plan.error);
+		return offer;
+	}
+	offer.possible = true;
+	return offer;
+}
+
+/**
+ * Level a construction's ground, as #PlanMobileLevelling() planned it: Shape's steps, sent at once.
+ * @param area The construction's tiles.
+ * @param height The height.
+ */
+void PostMobileLevelling(const TileArea &area, int height)
+{
+	MobileShape shape;
+	shape.action = MobileShapeAction::Level;
+	shape.level = MobileShapeLevel::Pick;
+	shape.picked = height;
+	PostMobileShape(area, shape);
+}
+
+/**
+ * A construction outside the review flow (headquarters, an industry) that failed for want of flat land: offer to level
+ * it, or say what is in the way (round 11 design, 1.6). Follows Settings › Phone › "Offer to level the ground".
+ * @param area The construction's tiles.
+ * @param[in,out] error Its error; replaced by what is in the way when levelling can't help.
+ * @param[out] offer The levelling.
+ * @return Whether levelling is offered.
+ */
+bool MobileOfferLevelling(const TileArea &area, std::string &error, MobileLevelOffer &offer)
+{
+	offer = {};
+	if (!_settings_client.gui.mobile_level_for_stations) return false;
+	offer = PlanMobileLevelling(area);
+	if (!offer.needed) return false;
+	if (!offer.possible) {
+		error = offer.why;
+		return false;
+	}
+	if (MobileBuildUnaffordable(offer.cost, error)) return false;
+	SetMobileLevelPreview(area, offer.height);
+	return true;
+}
+
+/**
+ * Level a construction's ground now (headquarters, an industry), before building it.
+ * @param area The construction's tiles.
+ * @param height The height.
+ * @return Whether it worked (in multiplayer: whether it was sent).
+ */
+bool LevelMobileGround(const TileArea &area, int height)
+{
+	CommandResultCapture capture(false);
+	PostMobileLevelling(area, height);
+	return !capture.failed;
+}
+
 /* --- Preview --- */
 
 /** The pending Shape's plan, kept while nothing about it changes. */
@@ -398,9 +495,12 @@ static struct {
 } _shape_preview;
 
 /** Work the preview out again at the next look (the pending Shape was estimated again: the land may have changed). */
+static uint _preview_generation = 0; ///< Counts the invalidations: a cached plan made before one is worked out again.
+
 void InvalidateMobileShapePreview()
 {
 	_shape_preview.valid = false;
+	_preview_generation++;
 }
 
 /**
@@ -423,6 +523,66 @@ const MobileShapePlan *GetMobileShapePreview()
 		_shape_preview.valid = true;
 	}
 	return &_shape_preview.plan;
+}
+
+/** The levelling a construction in review offers, kept while it doesn't change (round 11 design, 1.6). */
+static struct {
+	TileArea area; ///< The construction's tiles.
+	int height = -1; ///< The height.
+	uint generation = 0; ///< #_preview_generation when it was worked out.
+	MobileShapePlan plan; ///< The plan.
+} _level_preview;
+
+/**
+ * The plan of the levelling a construction in review offers ("Level & build"), for its preview.
+ * @param[out] area The construction's tiles.
+ * @return The plan, or \c nullptr when no levelling is offered.
+ */
+static struct {
+	bool on = false; ///< A construction outside the review flow offers levelling.
+	TileArea area; ///< Its tiles.
+	int height = 0; ///< The height.
+} _level_preview_other;
+
+/**
+ * Show the levelling a construction outside the review flow offers (headquarters, an industry).
+ * @param area Its tiles.
+ * @param height The height.
+ */
+void SetMobileLevelPreview(const TileArea &area, int height)
+{
+	_level_preview_other = {true, area, height};
+	InvalidateMobileShapePreview();
+	MarkWholeScreenDirty();
+}
+
+/** Stop showing a levelling offer of a construction outside the review flow. */
+void ClearMobileLevelPreview()
+{
+	if (!_level_preview_other.on) return;
+	_level_preview_other.on = false;
+	MarkWholeScreenDirty();
+}
+
+static const MobileShapePlan *GetMobileLevelPreviewPlan(TileArea &area)
+{
+	int height;
+	if (!GetMobileLevelPreview(area, height)) {
+		if (!_level_preview_other.on) return nullptr;
+		area = _level_preview_other.area;
+		height = _level_preview_other.height;
+	}
+	if (_level_preview.generation != _preview_generation || _level_preview.height != height || _level_preview.area.tile != area.tile || _level_preview.area.w != area.w || _level_preview.area.h != area.h) {
+		MobileShape shape;
+		shape.action = MobileShapeAction::Level;
+		shape.level = MobileShapeLevel::Pick;
+		shape.picked = height;
+		PlanMobileShape(area, shape, _level_preview.plan);
+		_level_preview.area = area;
+		_level_preview.height = height;
+		_level_preview.generation = _preview_generation;
+	}
+	return &_level_preview.plan;
 }
 
 /* --- Heights view --- */
@@ -481,6 +641,16 @@ bool GetMobileTileOverlay(TileIndex tile, Colour &tint, std::string &label)
 
 	TileArea area;
 	bool pending;
+	if (const MobileShapePlan *plan = GetMobileLevelPreviewPlan(area); plan != nullptr) {
+		/* "Level & build": the construction's tiles show what levelling does, as Shape's preview (round 11 design, 1.6). */
+		auto it = plan->tiles.find(tile);
+		if (it != plan->tiles.end() && !it->second.stay) {
+			bool up = it->second.net > 0 || (it->second.net == 0 && it->second.change > 0);
+			tint = up ? RgbColour(0xFFB020, 140) : RgbColour(0x3D8BFF, 140);
+			label = GetString(up ? STR_MOBILE_SHAPE_TILE_UP : STR_MOBILE_SHAPE_TILE_DOWN, std::abs(it->second.change));
+			return true;
+		}
+	}
 	if (const MobileShape *shape = GetMobileShapeSelection(area, pending); shape != nullptr) {
 		if (!pending) {
 			/* Choosing the area: each tile in it shows its height (round 11 design, 1.3). */
