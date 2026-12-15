@@ -1348,6 +1348,7 @@ static std::string GetSelectionCostText(const PendingSelection &sel, Money cost)
 		switch (sel.shape.action) {
 			case MobileShapeAction::Raise: return GetString(STR_MOBILE_SHAPE_STATUS_RAISE, preview->up, money);
 			case MobileShapeAction::Lower: return GetString(STR_MOBILE_SHAPE_STATUS_LOWER, preview->down, money);
+			case MobileShapeAction::Smooth: return GetString(STR_MOBILE_SHAPE_STATUS_SMOOTH, sel.shape.passes, preview->up, preview->down, money);
 			default: return GetString(STR_MOBILE_SHAPE_STATUS_LEVEL, preview->target, preview->up, preview->down, money);
 		}
 	}
@@ -1906,8 +1907,11 @@ MobileViewportClick MobileBuildOnViewportClick(const Viewport &vp, int x, int y)
 {
 	if (!IsMobileLayout()) return MobileViewportClick::NotHandled;
 
-	/* Brush paints; it has no review. */
-	if (_thd.select_proc == DDSP_MOBILE_BRUSH || IsMobileBrushSelected()) {
+	/* Corner: a knob chooses its corner; a tile elsewhere gets the knobs (round 11 design, 1.5). */
+	if (IsMobileCornerSelected() && MobileCornerKnobClick(vp, x, y)) return MobileViewportClick::Consumed;
+
+	/* Brush paints, Corner builds at each step; neither has a review. */
+	if (_thd.select_proc == DDSP_MOBILE_BRUSH || IsMobileBrushSelected() || IsMobileCornerSelected()) {
 		if (_mb.state == MobileBuildState::Done) {
 			ClearUndo();
 			SetState(MobileBuildState::Idle);
@@ -2693,6 +2697,7 @@ void MobileBuildUndo()
 	_mb.undo_more.clear();
 	_mb.message = error;
 	SetState(MobileBuildState::Idle);
+	if (IsMobileCornerSelected()) MobileCornerAfterUndo();
 }
 
 /**
@@ -2831,6 +2836,11 @@ static std::string GetMobileBuildStatusText(TextColour &colour)
 
 		case MobileBuildState::Done: {
 			if (IsMobileBuildWaiting()) return GetString(STR_MOBILE_BUILD_STATUS_BUILDING);
+			/* Corner keeps saying what to do next while its Undo is offered. */
+			if (!_mb.brush_status.empty()) {
+				if (_mb.brush_error) colour = TextColour::Red;
+				return _mb.brush_status;
+			}
 			std::string money = _mb.done_cost < 0 ? GetString(STR_MOBILE_BUILD_REFUND, -_mb.done_cost) : GetString(STR_JUST_CURRENCY_LONG, _mb.done_cost);
 			if (_mb.sel.station && _mb.sel.IsRoadStop()) return GetString(STR_MOBILE_BUILD_STATUS_DONE, money);
 			if (_mb.sel.station) return GetString(STR_MOBILE_BUILD_STATUS_BUILT_STATION, money);

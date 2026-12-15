@@ -437,8 +437,8 @@ static void ShowMobileTerraformMoreFlyout(struct MobileTerraformToolbarWindow *t
  * design, 1.1). The tools in More stay in the toolbar, hidden, so they can be selected as usual.
  */
 struct MobileTerraformToolbarWindow : MobileToolbarWindow {
-	/** The tools in More: the desktop's one-corner tools until Corner replaces them, trees and signs. */
-	static constexpr WidgetID more_tools[] = {WID_TT_RAISE_LAND, WID_TT_LOWER_LAND, WID_TT_PLANT_TREES, WID_TT_PLACE_SIGN};
+	/** The tools in More: Corner (the precise tool, round 11 design, 1.5), trees and signs. */
+	static constexpr WidgetID more_tools[] = {WID_TT_MOBILE_CORNER, WID_TT_PLANT_TREES, WID_TT_PLACE_SIGN};
 
 	MobileTerraformToolbarWindow(WindowDesc &desc, bool landscape) : MobileToolbarWindow(desc, landscape)
 	{
@@ -457,6 +457,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 	SpriteID GetToolSprite(WidgetID tool) const
 	{
 		switch (tool) {
+			case WID_TT_MOBILE_CORNER: return SPR_IMG_TERRAFORM_UP;
 			case WID_TT_RAISE_LAND: return SPR_IMG_TERRAFORM_UP;
 			case WID_TT_LOWER_LAND: return SPR_IMG_TERRAFORM_DOWN;
 			case WID_TT_PLANT_TREES: return SPR_IMG_PLANTTREES;
@@ -482,6 +483,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 		switch (this->last_tool) {
 			case WID_TT_MOBILE_SHAPE: return STR_MOBILE_BUILD_HINT_SHAPE;
 			case WID_TT_MOBILE_BRUSH: return STR_MOBILE_BUILD_HINT_BRUSH;
+			case WID_TT_MOBILE_CORNER: return STR_MOBILE_BUILD_HINT_CORNER;
 			case WID_TT_RAISE_LAND: return STR_MOBILE_BUILD_HINT_RAISE;
 			case WID_TT_LOWER_LAND: return STR_MOBILE_BUILD_HINT_LOWER;
 			case WID_TT_LEVEL_LAND: return STR_MOBILE_BUILD_HINT_LEVEL;
@@ -527,6 +529,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 		if (this->OnMobileClick(widget)) return;
 		switch (widget) {
 			case WID_TT_MOBILE_SHAPE: HandlePlacePushButton(this, widget, SPR_CURSOR_LEVEL_LAND, HT_RECT); break;
+			case WID_TT_MOBILE_CORNER: HandlePlacePushButton(this, widget, ANIMCURSOR_RAISELAND, HT_RECT); break;
 			case WID_TT_MOBILE_BRUSH:
 				/* Brush paints at once; its picker holds the mode and size (round 11 design, 1.4). */
 				if (_pause_mode.Any()) return;
@@ -560,6 +563,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 	{
 		switch (this->last_tool) {
 			case WID_TT_MOBILE_SHAPE: VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_MOBILE_SHAPE); break;
+			case WID_TT_MOBILE_CORNER: MobileCornerSelectTile(this, tile); break;
 			case WID_TT_MOBILE_BRUSH:
 				/* A touch paints the tile under it; the drag paints each tile it enters. */
 				MobileBrushBegin(this, tile);
@@ -622,6 +626,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 	void OnPlaceObjectAbort() override
 	{
 		UpdateMobileBrushPicker(false);
+		MobileCornerEnd();
 		this->RaiseButtons();
 		this->UpdateMobileHint();
 		this->UpdateMobileWidgets();
@@ -638,6 +643,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 #define MOBILE_TERRAFORM_HIDDEN_TOOLS \
 	NWidget(NWID_SELECTION, Colours::Invalid, WID_TT_SHOW_PLACE_OBJECT), \
 		NWidget(NWID_HORIZONTAL), \
+			MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_CORNER, SPR_IMG_TERRAFORM_UP, STR_MOBILE_TOOL_CORNER_TOOLTIP), \
 			MOBILE_TOOLBAR_TOOL(WID_TT_RAISE_LAND, SPR_IMG_TERRAFORM_UP, STR_LANDSCAPING_TOOLTIP_RAISE_A_CORNER_OF_LAND), \
 			MOBILE_TOOLBAR_TOOL(WID_TT_LOWER_LAND, SPR_IMG_TERRAFORM_DOWN, STR_LANDSCAPING_TOOLTIP_LOWER_A_CORNER_OF_LAND), \
 			MOBILE_TOOLBAR_TOOL(WID_TT_PLANT_TREES, SPR_IMG_PLANTTREES, STR_SCENEDIT_TOOLBAR_PLANT_TREES_TOOLTIP), \
@@ -716,7 +722,7 @@ struct MobileTerraformMoreWindow : Window {
 		WidgetID tool = this->GetTool(widget);
 		if (tool == INVALID_WIDGET) return;
 		bool active = this->toolbar->last_tool == tool && this->toolbar->IsWidgetLowered(tool);
-		DrawMobileMoreCell(r, this->toolbar->GetToolSprite(tool), GetMobileToolLabel(this->toolbar, tool), active, false);
+		DrawMobileMoreCell(r, this->toolbar->GetToolSprite(tool), GetMobileToolLabel(this->toolbar, tool), active, false, tool == WID_TT_MOBILE_CORNER ? "corner" : "");
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
@@ -1239,4 +1245,14 @@ bool IsMobileBrushSelected()
 {
 	const MobileTerraformToolbarWindow *w = dynamic_cast<const MobileTerraformToolbarWindow *>(FindWindowById(WindowClass::ScenarioGenerateLandscape, 0));
 	return w != nullptr && w->last_tool == WID_TT_MOBILE_BRUSH && w->IsWidgetLowered(WID_TT_MOBILE_BRUSH);
+}
+
+/**
+ * Is Corner the tool in use (round 11 design, 1.5)?
+ * @return \c true while Corner is selected in the mobile Landscaping toolbar.
+ */
+bool IsMobileCornerSelected()
+{
+	const MobileTerraformToolbarWindow *w = dynamic_cast<const MobileTerraformToolbarWindow *>(FindWindowById(WindowClass::ScenarioGenerateLandscape, 0));
+	return w != nullptr && w->last_tool == WID_TT_MOBILE_CORNER && w->IsWidgetLowered(WID_TT_MOBILE_CORNER);
 }

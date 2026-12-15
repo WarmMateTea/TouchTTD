@@ -923,6 +923,12 @@ enum class WindowClass : uint16_t {
 	 */
 	MobileBrushPicker,
 
+	/**
+	 * Mobile layout: the raise and lower buttons of the Corner tool (round 11 design, 1.5); %Window numbers:
+	 *   - 0 = #MobileCornerButtonsWidgets
+	 */
+	MobileCornerButtons,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

@@ -228,6 +228,7 @@ bool IsMobileShellWindow(WindowClass cls)
 		case WindowClass::MobileTreeButton:
 		case WindowClass::MobileHeightsButton:
 		case WindowClass::MobileHeightsLegend:
+		case WindowClass::MobileCornerButtons:
 		case WindowClass::MobileBridgeChip:
 		case WindowClass::MobileNews:
 		case WindowClass::MobileBuildMenu:
@@ -1890,6 +1891,7 @@ StringID GetMobileToolLabel(const Window *w, WidgetID widget)
 		switch (widget) {
 			case WID_TT_MOBILE_SHAPE: return STR_MOBILE_TOOL_SHAPE;
 			case WID_TT_MOBILE_BRUSH: return STR_MOBILE_TOOL_BRUSH;
+			case WID_TT_MOBILE_CORNER: return STR_MOBILE_TOOL_CORNER;
 			case WID_TT_RAISE_LAND: return STR_MOBILE_TOOL_RAISE;
 			case WID_TT_LOWER_LAND: return STR_MOBILE_TOOL_LOWER;
 			case WID_TT_LEVEL_LAND: return STR_MOBILE_TOOL_LEVEL;
@@ -4100,7 +4102,7 @@ Rect GetMobileListTextRect(const Rect &r)
  * @param active Whether the tool is in use.
  * @param disabled Whether the tool can't be used now.
  */
-void DrawMobileMoreCell(const Rect &r, SpriteID sprite, StringID label, bool active, bool disabled)
+void DrawMobileMoreCell(const Rect &r, SpriteID sprite, StringID label, bool active, bool disabled, std::string_view mono)
 {
 	if (!MobileSkinOneSurface()) {
 		DrawFrameRect(r, Colours::Grey, active ? FrameFlag::Lowered : FrameFlags{});
@@ -4109,7 +4111,7 @@ void DrawMobileMoreCell(const Rect &r, SpriteID sprite, StringID label, bool act
 		AutoRestoreBackup radius(_mobile_skin_radius, 12);
 		DrawFrameRect(r, Colours::Grey, FrameFlag::Lowered);
 	}
-	DrawMobileIconButton(r, sprite, label, active, disabled);
+	DrawMobileIconButton(r, sprite, label, active, disabled, FontSize::Normal, mono);
 }
 
 /**

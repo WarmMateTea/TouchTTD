@@ -10,7 +10,7 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 | 2 | Round 10 phone fixes (§3) | Part B: built headless (Glass) |
 | 3 | Levelling preview for stations; airports, HQ, industries | Part C: built; stations tested headless |
 | 4 | Brush | Part D: built; tested headless with the mouse |
-| 5 | Smooth, Corner | |
+| 5 | Smooth, Corner | Part E: built; tested headless |
 | 6 | Join outline, Curve icon, station list cargo line | Curve icon in the toolbar done with part A (`MobileWidgetMonoIcon`); More cell not yet |
 | 7 | Frosted: shifted cache while panning | |
 
@@ -213,3 +213,31 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 ### Tips
 
 - When a test step seems to do nothing, add a temporary `Debug(Facility::Misc, Severity::Error, ...)` trace, run with `-d misc=1`, and grep `/tmp/ttd-headless/openttd.log`. Brush's Undo "failed" twice in screenshots; the trace showed it worked, and the tap had simply come too early. Wait about 12 s after starting the headless game before the first console command.
+
+## Part E: Smooth and Corner (§1.3, §1.5)
+
+### Steps
+
+1. **Smooth**, Shape's fourth action (`MobileShapeAction::Smooth`, `MobileShape::passes`, `WID_MSHP_SMOOTH`, mono icon `smooth`):
+   - Each pass moves each corner of the area at most one step toward the average of its four neighbours, when the average is more than half a level away. This is done in integers: `2·sum` against `2·n·h ± n`.
+   - The corners around the area are read, not moved.
+   - Tapping Smooth again adds a pass (up to 5); the segment reads "Smooth ×2". The status reads "Smooth, 2 passes: 2 up, 4 down / Total £464 · tap Smooth for one more pass".
+   - The preview cache also keys on `passes`.
+2. **Corner** (More's first cell; `WID_TT_MOBILE_CORNER` in the hidden tool row, mono icon `corner` through `DrawMobileMoreCell(…, mono)`). The desktop's one-corner Raise/Lower left More.
+   - **Knobs:** a tap on a tile puts knobs on its four corners. Each knob is round 30 with a white border (`DrawMobileCornerKnob` in `mobile_skin.cpp`), 34 GUI out from the tile along the line from its centre through the corner (`GetCornerKnob`), and shows the corner's height. The top one starts chosen, in select.
+   - The knobs are drawn in the viewport's overlay pass (`DrawMobileCornerKnobs`). A tap within 23 GUI of a knob chooses it (`MobileCornerKnobClick`, checked first in `MobileBuildOnViewportClick`); a tap anywhere else picks a new tile.
+   - **↑ / ↓:** a floating pair of round 44 buttons (`MobileCornerButtonsWindow`, new class `MobileCornerButtons`, widgets `WID_MCN_`) right of the knobs. It follows the tile every 50 ms when the map moves.
+   - **Each tap is one step**, built at once: a Shape `restore` of that corner ±1, so neighbours follow as the game requires.
+   - **Undo** (through `MobileBuildBrushDone`) takes back every step made on this tile. Afterwards `MobileCornerAfterUndo()` refreshes the status.
+   - **Status:** "Corner: height 3 · tap ↑ or ↓ / £247 a step · tap another corner or tile". It stays shown in the Done state (the brush status takes priority there).
+
+### Tested (headless, Night)
+
+- More shows Corner, Trees and Sign.
+- Corner on a level-1 tile: four knobs reading 1, the top one blue, with ↑/↓ to the right.
+- ↑ twice: the corner reads 3, its neighbours 2; £1,332 was spent; "Undo · £1,122". Undo put all four corners back to 1.
+- Smooth on a hilly 3 × 8 area: the first pass previewed changes at the slope's edge; tapped again, "Smooth ×2" previewed 2 up and 4 down.
+
+### Findings
+
+- `MoveWindowTo()` in `mobile_gui.cpp` is file-local. Windows outside that file move themselves (`SetDirty`, set `left`/`top`, `SetDirty`).

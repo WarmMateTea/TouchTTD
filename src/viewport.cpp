@@ -2036,6 +2036,13 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 		for (const auto &[pt, number] : _vd.queue_badges) DrawMobileQueueBadge(UnScaleByZoom(pt.x, zoom), UnScaleByZoom(pt.y, zoom), number);
 	}
 
+	if (IsMobileLayout()) {
+		/* The Corner tool's knobs (round 11 design, 1.5), over everything. */
+		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
+		dp.top = UnScaleByZoom(_vd.dpi.top, zoom);
+		DrawMobileCornerKnobs(zoom);
+	}
+
 	if (!_vd.tile_labels.empty()) {
 		/* Heights and changes on tiles, bold white with a dark outline, when a tile is at least 28 wide (round 11 design, 1.3). */
 		dp.left = UnScaleByZoom(_vd.dpi.left, zoom);

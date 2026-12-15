@@ -74,7 +74,7 @@ bool MobileWidgetDrawsOwnDisabled(const Window *w, WidgetID widget);
 void UpdateMobileBridgeChips();
 bool GetMobileSheetRect(Rect &r);
 bool IsMobileCapsuleWidget(const Window *w, WidgetID widget);
-void DrawMobileMoreCell(const Rect &r, SpriteID sprite, StringID label, bool active, bool disabled);
+void DrawMobileMoreCell(const Rect &r, SpriteID sprite, StringID label, bool active, bool disabled, std::string_view mono = {});
 void PlaceMobileMoreSheet(Window *more, const Window *toolbar);
 bool IsMobileTramToolbar();
 void DrawMobileMoreButton(const Rect &r);

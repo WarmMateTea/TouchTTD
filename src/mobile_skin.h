@@ -170,6 +170,7 @@ void DrawMobileSoftFill(const Rect &r, int radius);
 void DrawMobileScrim(const Rect &r);
 void DrawMobileSwitch(const Rect &r, bool on);
 void DrawMobileQueueBadge(int cx, int cy, int number);
+void DrawMobileCornerKnob(int cx, int cy, int height, bool chosen);
 void MobileSkinPrintTokens();
 void MobileSkinRestorePalette();
 void MobileSkinPrintFrostedStats();

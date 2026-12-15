@@ -130,6 +130,7 @@ enum MobileShapePickerWidgets : WidgetID {
 	WID_MSHP_LEVEL, ///< Action: level.
 	WID_MSHP_RAISE, ///< Action: raise one level.
 	WID_MSHP_LOWER, ///< Action: lower one level.
+	WID_MSHP_SMOOTH, ///< Action: smooth; tapped again, one more pass.
 	WID_MSHP_SEL_TARGET, ///< Shows the target height's row for Level only.
 	WID_MSHP_TARGET_LABEL, ///< "LEVEL TO HEIGHT".
 	WID_MSHP_LOWEST, ///< Level to the lowest height.
@@ -151,6 +152,12 @@ enum MobileBrushPickerWidgets : WidgetID {
 	WID_MBR_SIZE2, ///< 2 x 2 tiles.
 	WID_MBR_SIZE3, ///< 3 x 3 tiles.
 	WID_MBR_HINT, ///< How painting works.
+};
+
+/** Widgets of the Corner tool's buttons (#MobileCornerButtonsWindow). */
+enum MobileCornerButtonsWidgets : WidgetID {
+	WID_MCN_UP, ///< Raise the chosen corner one step.
+	WID_MCN_DOWN, ///< Lower it one step.
 };
 
 /** Widgets of the heights button (#MobileHeightsButtonWindow). */

@@ -47,6 +47,7 @@
 #include "timer/timer.h"
 #include "timer/timer_window.h"
 #include "widgets/mobile_widget.h"
+#include "landscape.h"
 #include "console_func.h"
 
 #include "table/strings.h"
@@ -234,6 +235,32 @@ void PlanMobileShape(const TileArea &area_in, const MobileShape &shape, MobileSh
 				default: plan.target = plan.common; break;
 			}
 		}
+		/* Smooth: passes over the area's corners, each moving a corner at most one step toward the average of its four
+		 * neighbours (round 11 design, 1.3). The corners around the area are read, not moved. */
+		ShapeHeights smooth;
+		if (shape.action == MobileShapeAction::Smooth) {
+			for (uint pass = 0; pass < std::max<uint>(shape.passes, 1); pass++) {
+				ShapeHeights next = smooth;
+				for (uint y = y0; y <= y1 + 1; y++) {
+					for (uint x = x0; x <= x1 + 1; x++) {
+						TileIndex corner = TileXY(x, y);
+						int h = GetShapeHeight(smooth, corner);
+						int sum = 0, n = 0;
+						for (DiagDirection dir : EnumRange(DiagDirection::End)) {
+							TileIndex neighbour = AddTileIndexDiffCWrap(corner, TileIndexDiffCByDiagDir(dir));
+							if (neighbour == INVALID_TILE) continue;
+							sum += GetShapeHeight(smooth, neighbour);
+							n++;
+						}
+						if (n == 0) continue;
+						/* Compare 2 * n * h with 2 * sum to stay in integers: more than half a level away moves a step. */
+						if (2 * sum > 2 * n * h + n) next[corner] = h + 1;
+						else if (2 * sum < 2 * n * h - n) next[corner] = h - 1;
+					}
+				}
+				smooth = std::move(next);
+			}
+		}
 		for (uint y = y0; y <= y1 + 1; y++) {
 			for (uint x = x0; x <= x1 + 1; x++) {
 				TileIndex corner = TileXY(x, y);
@@ -243,6 +270,7 @@ void PlanMobileShape(const TileArea &area_in, const MobileShape &shape, MobileSh
 					case MobileShapeAction::Level: t = plan.target; break;
 					case MobileShapeAction::Raise: t = std::min(h + 1, limit); break;
 					case MobileShapeAction::Lower: t = std::max(h - 1, 0); break;
+					case MobileShapeAction::Smooth: t = Clamp(GetShapeHeight(smooth, corner), 0, limit); break;
 				}
 				targets.emplace_back(corner, t);
 			}
@@ -493,6 +521,7 @@ static struct {
 	MobileShapeAction action{}; ///< The action.
 	MobileShapeLevel level{}; ///< The level choice.
 	int picked = -1; ///< The picked height.
+	uint8_t passes = 1; ///< Smooth's passes.
 	MobileShapePlan plan; ///< The plan.
 } _shape_preview;
 
@@ -516,12 +545,13 @@ const MobileShapePlan *GetMobileShapePreview()
 	const MobileShape *shape = GetMobileShapeSelection(area, pending);
 	if (shape == nullptr || !pending) return nullptr;
 	if (!_shape_preview.valid || _shape_preview.area.tile != area.tile || _shape_preview.area.w != area.w || _shape_preview.area.h != area.h ||
-			_shape_preview.action != shape->action || _shape_preview.level != shape->level || _shape_preview.picked != shape->picked) {
+			_shape_preview.action != shape->action || _shape_preview.level != shape->level || _shape_preview.picked != shape->picked || _shape_preview.passes != shape->passes) {
 		PlanMobileShape(area, *shape, _shape_preview.plan);
 		_shape_preview.area = area;
 		_shape_preview.action = shape->action;
 		_shape_preview.level = shape->level;
 		_shape_preview.picked = shape->picked;
+		_shape_preview.passes = shape->passes;
 		_shape_preview.valid = true;
 	}
 	return &_shape_preview.plan;
@@ -1054,14 +1084,29 @@ struct MobileShapePickerWindow : Window {
 
 			case WID_MSHP_LEVEL:
 			case WID_MSHP_RAISE:
-			case WID_MSHP_LOWER: {
-				static const MobileShapeAction actions[] = {MobileShapeAction::Level, MobileShapeAction::Raise, MobileShapeAction::Lower};
-				static const SpriteID sprites[] = {SPR_IMG_LEVEL_LAND, SPR_IMG_TERRAFORM_UP, SPR_IMG_TERRAFORM_DOWN};
-				static const StringID labels[] = {STR_MOBILE_SHAPE_LEVEL, STR_MOBILE_SHAPE_RAISE, STR_MOBILE_SHAPE_LOWER};
+			case WID_MSHP_LOWER:
+			case WID_MSHP_SMOOTH: {
+				static const MobileShapeAction actions[] = {MobileShapeAction::Level, MobileShapeAction::Raise, MobileShapeAction::Lower, MobileShapeAction::Smooth};
+				static const SpriteID sprites[] = {SPR_IMG_LEVEL_LAND, SPR_IMG_TERRAFORM_UP, SPR_IMG_TERRAFORM_DOWN, SPR_IMG_LEVEL_LAND};
+				static const StringID labels[] = {STR_MOBILE_SHAPE_LEVEL, STR_MOBILE_SHAPE_RAISE, STR_MOBILE_SHAPE_LOWER, STR_MOBILE_SHAPE_SMOOTH};
+				static const std::string_view icons[] = {"", "", "", "smooth"};
 				int i = widget - WID_MSHP_LEVEL;
 				bool selected = shape->action == actions[i];
 				DrawShapeChoiceFrame(r, selected);
-				DrawMobileIconButton(r, sprites[i], labels[i], selected, false, selected ? MobileBoldFont() : FontSize::Normal);
+				/* Smooth tapped again adds a pass: "Smooth ×2". */
+				StringID label = labels[i];
+				if (actions[i] == MobileShapeAction::Smooth && selected && shape->passes > 1) label = STR_MOBILE_SHAPE_SMOOTH_PASSES;
+				if (label == STR_MOBILE_SHAPE_SMOOTH_PASSES) {
+					/* DrawMobileIconButton takes a plain StringID: draw the icon with an empty label, then the text. */
+					DrawMobileIconButton(r, sprites[i], STR_EMPTY, selected, false, MobileBoldFont(), icons[i]);
+					int line = GetCharacterHeight(MobileBoldFont());
+					int icon = ScaleGUITrad(18);
+					int gap = ScaleGUITrad(2);
+					int top = CentreBounds(r.top, r.bottom, icon + gap + line) + icon + gap + ScaleGUITrad(1);
+					DrawString(r.left, r.right, top, GetString(STR_MOBILE_SHAPE_SMOOTH_PASSES, shape->passes), TextColour::White, AlignmentH::Centre, false, MobileBoldFont());
+				} else {
+					DrawMobileIconButton(r, sprites[i], label, selected, false, selected ? MobileBoldFont() : FontSize::Normal, icons[i]);
+				}
 				break;
 			}
 
@@ -1114,6 +1159,15 @@ struct MobileShapePickerWindow : Window {
 			case WID_MSHP_LEVEL: shape->action = MobileShapeAction::Level; break;
 			case WID_MSHP_RAISE: shape->action = MobileShapeAction::Raise; break;
 			case WID_MSHP_LOWER: shape->action = MobileShapeAction::Lower; break;
+			case WID_MSHP_SMOOTH:
+				/* Tapping Smooth again previews a second pass on top of the first (round 11 design, 1.3). */
+				if (shape->action == MobileShapeAction::Smooth) {
+					shape->passes = std::min<uint8_t>(shape->passes + 1, 5);
+				} else {
+					shape->action = MobileShapeAction::Smooth;
+					shape->passes = 1;
+				}
+				break;
 			case WID_MSHP_LOWEST: shape->level = MobileShapeLevel::Lowest; break;
 			case WID_MSHP_COMMON: shape->level = MobileShapeLevel::Common; break;
 			case WID_MSHP_HIGHEST: shape->level = MobileShapeLevel::Highest; break;
@@ -1150,6 +1204,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_shape_picker_
 				NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_LEVEL), SetMinimalSize(64, 52), SetFill(1, 0), SetResize(1, 0),
 				NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_RAISE), SetMinimalSize(64, 52), SetFill(1, 0), SetResize(1, 0),
 				NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_LOWER), SetMinimalSize(64, 52), SetFill(1, 0), SetResize(1, 0),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_MSHP_SMOOTH), SetMinimalSize(64, 52), SetFill(1, 0), SetResize(1, 0),
 			EndContainer(),
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_MSHP_SEL_TARGET),
 				NWidget(NWID_VERTICAL), SetPIP(0, 4, 0),
@@ -1573,5 +1628,264 @@ void UpdateMobileBrushPicker(bool selected)
 		SetMobileBrushStatus({});
 	} else {
 		UpdateMobileBrushStatus();
+	}
+}
+
+/* --- Corner --- */
+
+/** Corner: the tile whose corners have knobs, and the steps made on it (round 11 design, 1.5). */
+static struct {
+	TileIndex tile = INVALID_TILE; ///< The tile, or INVALID_TILE.
+	int chosen = 0; ///< The chosen corner: 0 north (x, y), 1 (x + 1, y), 2 (x + 1, y + 1), 3 (x, y + 1).
+	Window *toolbar = nullptr; ///< The Landscaping toolbar.
+	std::map<TileIndex, uint8_t> original; ///< Corners the steps moved, with their heights before.
+	Money cost = 0; ///< What the steps cost.
+} _corner;
+
+static constexpr int CORNER_DX[] = {0, 1, 1, 0}; ///< X offset of each corner from the tile.
+static constexpr int CORNER_DY[] = {0, 0, 1, 1}; ///< Y offset of each corner from the tile.
+
+/**
+ * A corner of the Corner tool's tile.
+ * @param i The corner, 0-3.
+ * @return The corner's tile index (the tile it is the north corner of).
+ */
+static TileIndex GetCornerPoint(int i)
+{
+	return TileXY(std::min<uint>(TileX(_corner.tile) + CORNER_DX[i], Map::MaxX()), std::min<uint>(TileY(_corner.tile) + CORNER_DY[i], Map::MaxY()));
+}
+
+/**
+ * Where a knob sits, in viewport coordinates at ZoomLevel::Min: 34 GUI out from the tile, along the line from its
+ * centre through the corner, so it can be hit at any zoom (round 11 design, 1.5).
+ * @param i The corner.
+ * @param zoom The viewport's zoom.
+ * @return The knob's centre, in unscaled viewport coordinates.
+ */
+static Point GetCornerKnob(int i, ZoomLevel zoom)
+{
+	uint x = TileX(_corner.tile), y = TileY(_corner.tile);
+	int centre_z = 0;
+	for (int c = 0; c < 4; c++) centre_z += TileHeight(GetCornerPoint(c));
+	Point centre = RemapCoords(x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE + TILE_SIZE / 2, centre_z * TILE_HEIGHT / 4);
+	Point corner = RemapCoords((x + CORNER_DX[i]) * TILE_SIZE, (y + CORNER_DY[i]) * TILE_SIZE, TileHeight(GetCornerPoint(i)) * TILE_HEIGHT);
+	int cx = UnScaleByZoom(centre.x, zoom), cy = UnScaleByZoom(centre.y, zoom);
+	int px = UnScaleByZoom(corner.x, zoom), py = UnScaleByZoom(corner.y, zoom);
+	double dx = px - cx, dy = py - cy;
+	double len = std::max(1.0, std::sqrt(dx * dx + dy * dy));
+	int out = ScaleGUITrad(34);
+	return {px + static_cast<int>(dx / len * out), py + static_cast<int>(dy / len * out)};
+}
+
+/** @return The status line of the Corner tool. */
+static std::string GetCornerStatus()
+{
+	if (_pause_mode.Any()) return GetString(STR_MOBILE_BRUSH_PAUSED);
+	TileIndex corner = GetCornerPoint(_corner.chosen);
+	MobileShape shape;
+	shape.restore.push_back({corner, static_cast<uint8_t>(std::min<int>(TileHeight(corner) + 1, _settings_game.construction.map_height_limit))});
+	MobileShapePlan plan;
+	PlanMobileShape(TileArea(_corner.tile, 1, 1), shape, plan);
+	return GetString(STR_MOBILE_CORNER_STATUS, TileHeight(corner), plan.cost);
+}
+
+/** The floating pair of round buttons next to the Corner tool's tile: one step up, one step down. */
+struct MobileCornerButtonsWindow : Window {
+	MobileCornerButtonsWindow(WindowDesc &desc) : Window(desc)
+	{
+		this->InitNested(0);
+		this->flags.Reset(WindowFlag::WhiteBorder);
+		this->Place();
+	}
+
+	/** Put the buttons right of the tile's knobs, inside the screen. */
+	void Place()
+	{
+		const Window *main = GetMainWindow();
+		if (main == nullptr || main->viewport == nullptr || _corner.tile == INVALID_TILE) return;
+		const Viewport &vp = *main->viewport;
+		int right = INT_MIN, top = INT_MAX, bottom = INT_MIN;
+		for (int i = 0; i < 4; i++) {
+			Point k = GetCornerKnob(i, vp.zoom);
+			int sx = vp.left + k.x - UnScaleByZoom(vp.virtual_left, vp.zoom);
+			int sy = vp.top + k.y - UnScaleByZoom(vp.virtual_top, vp.zoom);
+			right = std::max(right, sx);
+			top = std::min(top, sy);
+			bottom = std::max(bottom, sy);
+		}
+		int x = right + ScaleGUITrad(15 + 12);
+		int y = (top + bottom) / 2 - this->height / 2;
+		x = Clamp(x, 0, std::max(0, _screen.width - this->width));
+		y = Clamp(y, 0, std::max(0, _screen.height - this->height));
+		if (x == this->left && y == this->top) return;
+		this->SetDirty();
+		this->left = x;
+		this->top = y;
+		this->SetDirty();
+	}
+
+	void OnPaint() override
+	{
+		AutoRestoreBackup capsule(_mobile_skin_capsule, MobileSkinFloatingShell());
+		this->DrawWidgets();
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override;
+
+	/** Follow the tile when the map moves. */
+	const IntervalTimer<TimerWindow> follow = {std::chrono::milliseconds(50), [this](auto) {
+		this->Place();
+	}};
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_mobile_corner_buttons_widgets = {
+	NWidget(NWID_VERTICAL), SetPIP(0, 8, 0),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MCN_UP), SetMinimalSize(44, 44), SetStringTip(STR_MOBILE_CORNER_UP, STR_MOBILE_CORNER_UP_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MCN_DOWN), SetMinimalSize(44, 44), SetStringTip(STR_MOBILE_CORNER_DOWN, STR_MOBILE_CORNER_DOWN_TOOLTIP),
+	EndContainer(),
+};
+
+static WindowDesc _mobile_corner_buttons_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::MobileCornerButtons, WindowClass::None,
+	{WindowDefaultFlag::NoFocus, WindowDefaultFlag::NoClose},
+	_nested_mobile_corner_buttons_widgets
+);
+
+/**
+ * Move the chosen corner one step, built at once; Undo takes back every step on this tile (round 11 design, 1.5).
+ * @param up Raise, else lower.
+ */
+static void MobileCornerStep(bool up)
+{
+	if (_corner.tile == INVALID_TILE) return;
+	if (_pause_mode.Any()) {
+		SetMobileBrushStatus(GetCornerStatus(), true);
+		return;
+	}
+	if (IsMobileBuildWaiting()) return;
+	TileIndex corner = GetCornerPoint(_corner.chosen);
+	int h = TileHeight(corner);
+	int target = up ? h + 1 : h - 1;
+	if (target < 0 || target > _settings_game.construction.map_height_limit) return;
+	MobileShape shape;
+	shape.restore.push_back({corner, static_cast<uint8_t>(target)});
+	TileArea area(_corner.tile, 1, 1);
+	MobileShapePlan plan;
+	PlanMobileShape(area, shape, plan);
+	if (plan.steps.empty()) {
+		SetMobileBrushStatus(GetString(STR_MOBILE_LEVEL_IN_THE_WAY, plan.stay_what != INVALID_STRING_ID ? plan.stay_what : STR_MOBILE_SHAPE_STAY_OTHER), true);
+		return;
+	}
+	for (const MobileShapeCorner &c : plan.original) _corner.original.emplace(c.corner, c.height);
+	{
+		CommandResultCapture capture(false);
+		PostMobileShape(area, shape);
+		_corner.cost += capture.cost;
+	}
+	std::vector<MobileShapeCorner> restore;
+	for (const auto &[c, height] : _corner.original) {
+		if (TileHeight(c) != height || IsMobileBuildWaiting()) restore.push_back({c, height});
+	}
+	MobileBuildBrushDone(_corner.toolbar, area, std::move(restore), _corner.cost, 1);
+	SetMobileBrushStatus(GetCornerStatus());
+	MarkWholeScreenDirty();
+}
+
+void MobileCornerButtonsWindow::OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count)
+{
+	if (widget == WID_MCN_UP) MobileCornerStep(true);
+	if (widget == WID_MCN_DOWN) MobileCornerStep(false);
+}
+
+/**
+ * Corner: a tap on a tile puts knobs on its corners, the top one chosen.
+ * @param toolbar The Landscaping toolbar.
+ * @param tile The tile.
+ */
+void MobileCornerSelectTile(Window *toolbar, TileIndex tile)
+{
+	if (!IsValidTile(tile)) return;
+	_corner.toolbar = toolbar;
+	if (tile != _corner.tile) {
+		_corner.tile = tile;
+		_corner.original.clear();
+		_corner.cost = 0;
+		/* The top corner on the screen starts chosen. */
+		_corner.chosen = 0;
+		int best = INT_MAX;
+		for (int i = 0; i < 4; i++) {
+			int y = GetCornerKnob(i, ZoomLevel::Min).y;
+			if (y < best) {
+				best = y;
+				_corner.chosen = i;
+			}
+		}
+	}
+	if (MobileCornerButtonsWindow *w = dynamic_cast<MobileCornerButtonsWindow *>(FindWindowById(WindowClass::MobileCornerButtons, 0)); w != nullptr) {
+		w->Place();
+	} else {
+		new MobileCornerButtonsWindow(_mobile_corner_buttons_desc);
+	}
+	SetMobileBrushStatus(GetCornerStatus());
+	MarkWholeScreenDirty();
+}
+
+/** Undo took the steps back: start counting again, and say the corner's height as it is now. */
+void MobileCornerAfterUndo()
+{
+	if (_corner.tile == INVALID_TILE) return;
+	_corner.original.clear();
+	_corner.cost = 0;
+	SetMobileBrushStatus(GetCornerStatus());
+	MarkWholeScreenDirty();
+}
+
+/** Corner was put away: no knobs, no buttons. */
+void MobileCornerEnd()
+{
+	CloseWindowById(WindowClass::MobileCornerButtons, 0);
+	if (_corner.tile == INVALID_TILE) return;
+	_corner.tile = INVALID_TILE;
+	_corner.original.clear();
+	SetMobileBrushStatus({});
+	MarkWholeScreenDirty();
+}
+
+/**
+ * A tap on the map with Corner: on a knob, that corner is chosen.
+ * @param vp The viewport.
+ * @param x Screen x.
+ * @param y Screen y.
+ * @return Whether a knob was hit.
+ */
+bool MobileCornerKnobClick(const Viewport &vp, int x, int y)
+{
+	if (_corner.tile == INVALID_TILE) return false;
+	int reach = ScaleGUITrad(15 + 8);
+	for (int i = 0; i < 4; i++) {
+		Point k = GetCornerKnob(i, vp.zoom);
+		int sx = vp.left + k.x - UnScaleByZoom(vp.virtual_left, vp.zoom);
+		int sy = vp.top + k.y - UnScaleByZoom(vp.virtual_top, vp.zoom);
+		if ((x - sx) * (x - sx) + (y - sy) * (y - sy) > reach * reach) continue;
+		_corner.chosen = i;
+		SetMobileBrushStatus(GetCornerStatus());
+		MarkWholeScreenDirty();
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Draw the Corner tool's knobs: round 30, each with its corner's height, the chosen one in select. Called from the
+ * viewport's overlay pass, whose coordinates are unscaled viewport coordinates.
+ * @param zoom The viewport's zoom.
+ */
+void DrawMobileCornerKnobs(ZoomLevel zoom)
+{
+	if (_corner.tile == INVALID_TILE || !IsMobileCornerSelected()) return;
+	for (int i = 0; i < 4; i++) {
+		Point k = GetCornerKnob(i, zoom);
+		DrawMobileCornerKnob(k.x, k.y, TileHeight(GetCornerPoint(i)), i == _corner.chosen);
 	}
 }

@@ -1651,6 +1651,14 @@ STR_MOBILE_TOOL_SIGN                                            :Sign
 STR_MOBILE_TOOL_SHAPE                                           :Shape
 STR_MOBILE_TOOL_SHAPE_TOOLTIP                                   :Shape an area of land: level it, or raise or lower it one level
 STR_MOBILE_TOOL_BRUSH                                           :Brush
+STR_MOBILE_TOOL_CORNER                                          :Corner
+STR_MOBILE_TOOL_CORNER_TOOLTIP                                  :Raise or lower one corner of a tile, a step at a time
+STR_MOBILE_BUILD_HINT_CORNER                                    :Tap a tile, then a corner of it
+STR_MOBILE_CORNER_STATUS                                        :Corner: height {NUM} · tap ↑ or ↓{}{CURRENCY_LONG} a step · tap another corner or tile
+STR_MOBILE_CORNER_UP                                            :↑
+STR_MOBILE_CORNER_UP_TOOLTIP                                    :Raise the chosen corner one step
+STR_MOBILE_CORNER_DOWN                                          :↓
+STR_MOBILE_CORNER_DOWN_TOOLTIP                                  :Lower the chosen corner one step
 STR_MOBILE_TOOL_BRUSH_TOOLTIP                                   :Paint the land with a finger: each tile you pass over moves one level
 STR_MOBILE_BUILD_HINT_BRUSH                                     :Drag one finger over the land to paint it
 STR_MOBILE_BRUSH_TITLE                                          :Brush
@@ -1675,6 +1683,8 @@ STR_MOBILE_SHAPE_HEIGHT_ONE                                     :height {NUM}
 STR_MOBILE_SHAPE_LEVEL                                          :Level
 STR_MOBILE_SHAPE_RAISE                                          :Raise 1
 STR_MOBILE_SHAPE_LOWER                                          :Lower 1
+STR_MOBILE_SHAPE_SMOOTH                                         :Smooth
+STR_MOBILE_SHAPE_SMOOTH_PASSES                                  :Smooth ×{NUM}
 STR_MOBILE_SHAPE_LEVEL_TO                                       :LEVEL TO HEIGHT
 STR_MOBILE_SHAPE_LOWEST                                         :Lowest {NUM}
 STR_MOBILE_SHAPE_COMMON                                         :Most common {NUM}
@@ -1699,6 +1709,7 @@ STR_MOBILE_SHAPE_STATUS_FIRST                                   :Height {NUM}{}T
 STR_MOBILE_SHAPE_STATUS_LEVEL                                   :Level to {NUM}: {NUM} up, {NUM} down{}Total {RAW_STRING} · drag a corner to resize
 STR_MOBILE_SHAPE_STATUS_RAISE                                   :Raise 1: {NUM} tile{P "" s} up{}Total {RAW_STRING} · drag a corner to resize
 STR_MOBILE_SHAPE_STATUS_LOWER                                   :Lower 1: {NUM} tile{P "" s} down{}Total {RAW_STRING} · drag a corner to resize
+STR_MOBILE_SHAPE_STATUS_SMOOTH                                  :Smooth, {NUM} pass{P "" es}: {NUM} up, {NUM} down{}Total {RAW_STRING} · tap Smooth for one more pass
 STR_MOBILE_SHAPE_NOTHING_TO_CHANGE                              :The land is already like that
 STR_MOBILE_SHAPE_NOTHING_CAN_CHANGE                             :Nothing here can change
 STR_MOBILE_LEVEL_IN_THE_WAY                                     :{STRING} in the way

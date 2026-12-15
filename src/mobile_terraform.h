@@ -16,6 +16,7 @@
 #include "strings_type.h"
 #include "gfx_type.h"
 #include "window_type.h"
+#include "zoom_type.h"
 #include <unordered_map>
 
 /** What Shape does to its area. */
@@ -23,6 +24,7 @@ enum class MobileShapeAction : uint8_t {
 	Level, ///< Everything to one height.
 	Raise, ///< Everything one level up, keeping its shape.
 	Lower, ///< Everything one level down, keeping its shape.
+	Smooth, ///< One-level bumps and pits evened out; each pass moves a corner at most one step.
 };
 
 /** Which height Level levels to. */
@@ -44,6 +46,7 @@ struct MobileShape {
 	MobileShapeAction action = MobileShapeAction::Level; ///< The action.
 	MobileShapeLevel level = MobileShapeLevel::Common; ///< Level: to which height.
 	int picked = -1; ///< Level, Pick a tile: the tapped tile's height; -1 until a tile is tapped.
+	uint8_t passes = 1; ///< Smooth: how many passes (each tap on Smooth adds one).
 	std::vector<MobileShapeCorner> restore; ///< Undo: put these corners back to these heights; the action is ignored.
 };
 
@@ -103,6 +106,12 @@ void MobileBrushEnd();
 void UpdateMobileBrushPicker(bool selected);
 bool IsMobileBrushPickerOpen();
 void UpdateMobileBrushStatus();
+
+void MobileCornerSelectTile(Window *toolbar, TileIndex tile);
+void MobileCornerEnd();
+void MobileCornerAfterUndo();
+bool MobileCornerKnobClick(const struct Viewport &vp, int x, int y);
+void DrawMobileCornerKnobs(ZoomLevel zoom);
 void PostMobileShape(const TileArea &area, const MobileShape &shape, bool cost_text = true);
 uint GetMobileShapeHeight(TileIndex tile);
 

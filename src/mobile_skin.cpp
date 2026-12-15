@@ -1613,6 +1613,30 @@ void DrawMobileQueueBadge(int cx, int cy, int number)
 }
 
 /**
+ * A knob of the Corner tool (round 11 design, 1.5): round 30 with a white border, select when chosen, the panel colour
+ * otherwise, and the corner's height in it.
+ * @param cx Centre x.
+ * @param cy Centre y.
+ * @param height The corner's height.
+ * @param chosen Whether it is the chosen corner.
+ */
+void DrawMobileCornerKnob(int cx, int cy, int height, bool chosen)
+{
+	uint32_t rgb = chosen ? (IsMobileSkinned() ? GetMobileSkin().colours.select_bg.rgb : 0x2F6FE0) : 0x141A21;
+	int radius = ScaleGUITrad(15);
+	if (BlitterFactory::GetCurrentBlitter()->GetScreenDepth() == 32) {
+		FillCircleRGBA(cx, cy, radius + ScaleGUITrad(2), Colour(0xFF, 0xFF, 0xFF));
+		FillCircleRGBA(cx, cy, radius, Colour(static_cast<uint8_t>(rgb >> 16), static_cast<uint8_t>(rgb >> 8), static_cast<uint8_t>(rgb)));
+	} else {
+		GfxFillRect(cx - radius, cy - radius, cx + radius, cy + radius, chosen ? PC_DARK_BLUE : PC_BLACK);
+	}
+	FontSize fs = MobileBoldFont();
+	int line = GetCharacterHeight(fs);
+	AutoRestoreBackup viewport(_mobile_skin_viewport, false);
+	DrawString(cx - radius, cx + radius, cy - line / 2, GetString(STR_JUST_INT, height), TextColour::White, AlignmentH::Centre, false, fs);
+}
+
+/**
  * The pill of Glass and Night (round 10 design, 2): one capsule in the panel surface (blurred in Glass), with the top
  * highlight.
  * @param r The capsule, in window coordinates.
