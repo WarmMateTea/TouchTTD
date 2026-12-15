@@ -34,7 +34,20 @@ TouchTTD is OpenTTD with an interface made for touch screens. This guide covers 
 **Handy tools:**
 - **Curve** (Track › More): tap two tiles for the smoothest track between them, with bridges, tunnels and levelling where needed. Settings › Phone › "Curves the Curve tool lays" makes them tighter or gentler.
 - **Bridges while laying track:** water gets a bridge automatically; roads, rails and valleys offer one ("tap to bridge instead"). Tap a bridge's chip to choose another bridge.
-- **Stations:** set the orientation, tracks and length in the picker, then tap the map (or drag for any size). On uneven ground, **Level & build** levels it first.
+- **Stations:** set the orientation, tracks and length in the picker, then tap the map (or drag for any size). On uneven ground, **Level & build** levels it first. The map shows what moves (amber up, blue down), and if something is in the way the status says what ("Water in the way"). Airports, headquarters and funded industries offer the same.
+
+## Shaping the land
+
+Open **Build › Landscaping**. The map turns into a **heights view**: each level has its own colour, with a legend under the pill. The round button under the tree button switches it off and on.
+
+- **Shape** (selected when Landscaping opens): tap one corner of an area, then the opposite one. In the panel, choose:
+  - **Level**, to the lowest, the most common or the highest height, or a tile you tap;
+  - **Raise 1** or **Lower 1**: the whole area moves one level and keeps its shape;
+  - **Smooth**, which evens out small bumps and pits; tap it again for another pass.
+
+  The map previews every tile that changes (amber up, blue down, with +1 / −1). Houses, industries and water stay as they are. Tap **Build**; **Undo** puts the land back. While paused, Shape queues like other construction.
+- **Brush:** paint the land with one finger. Each tile you pass over moves one level (Raise, Lower, or Flatten to the height where the stroke started), at sizes 1, 2 × 2 or 3 × 3. Two fingers still move the map. Brush builds as you paint, and **Undo** takes back the last stroke. It doesn't work while the game is paused.
+- **Corner** (in More): tap a tile, tap one of its four corner knobs, then ↑ or ↓ to move that corner one step at a time. Undo takes back the steps on that tile.
 
 ## Building while paused
 
