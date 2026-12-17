@@ -2,7 +2,7 @@
 
 What changed for players in each release. Releases are on [GitHub Releases](https://github.com/WarmMateTea/TouchTTD/releases); each installs over the previous one and keeps your saves. Newest first.
 
-## android-NEXT (17 Dec 2026)
+## android-33512 (17 Dec 2026)
 
 **Shape the land.** Build › Landscaping is new:
 - **Heights view:** the map is coloured by height, with a legend. It's on while Landscaping is open, and the round button under the tree button switches it.

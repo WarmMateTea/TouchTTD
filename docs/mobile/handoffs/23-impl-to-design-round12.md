@@ -71,4 +71,4 @@ These need the phone; the headless game can't show them.
 2. **The heights colours during Shape's preview** (§2.1): hidden, or a different "up" colour?
 3. **The queue sheet's rows:** a queued station now keeps its orientation (§3). Should its row show it ("Station: 1 × 5 ↗ · £1,650")?
 
-Release: `android-<count>` (filled in when it's published).
+Release: [`android-33512`](https://github.com/WarmMateTea/TouchTTD/releases/tag/android-33512) (APK and `touchttd-round11-report.zip`).
