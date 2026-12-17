@@ -477,6 +477,12 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 		return FindWindowById(WindowClass::BuildTrees, 0) != nullptr || IsMobileShapePickerOpen() || IsMobileBrushPickerOpen();
 	}
 
+	bool PickerKeepsTools() const override
+	{
+		/* Brush's picker is open the whole time Brush is used; More and the other tools stay reachable. */
+		return IsMobileBrushPickerOpen();
+	}
+
 	StringID GetToolHint() const override
 	{
 		if (FindWindowById(WindowClass::BuildTrees, 0) != nullptr) return STR_MOBILE_BUILD_HINT_TREES;
@@ -699,7 +705,16 @@ struct MobileTerraformMoreWindow : Window {
 		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_EXTRA)->SetDisplayedPlane(tools > 6 ? 0 : SZSP_HORIZONTAL);
 		this->FinishInitNested(0);
 		this->flags.Reset(WindowFlag::WhiteBorder);
+		/* More takes the Brush picker's place for as long as it is open. */
+		CloseWindowById(WindowClass::MobileBrushPicker, 0);
 		PlaceMobileMoreSheet(this, toolbar);
+	}
+
+	void Close(int data = 0) override
+	{
+		this->Window::Close(data);
+		/* Closed without picking another tool: Brush is still in use, so its picker comes back. */
+		if (IsMobileBrushSelected()) UpdateMobileBrushPicker(true);
 	}
 
 	/**

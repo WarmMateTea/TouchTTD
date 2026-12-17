@@ -1890,3 +1890,15 @@ void DrawMobileCornerKnobs(ZoomLevel zoom)
 		DrawMobileCornerKnob(k.x, k.y, TileHeight(GetCornerPoint(i)), i == _corner.chosen);
 	}
 }
+
+/**
+ * Is a tile outlined white by a landscaping tool: the stroke Brush is painting, or the tile Corner's knobs belong to
+ * (round 11 design, 1.4 and 1.5)?
+ * @param tile The tile.
+ * @return Whether to outline it.
+ */
+bool IsMobileLandscapingOutline(TileIndex tile)
+{
+	if (IsMobileBrushTrail(tile)) return true;
+	return _corner.tile == tile && IsMobileCornerSelected();
+}

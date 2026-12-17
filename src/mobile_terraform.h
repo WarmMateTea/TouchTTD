@@ -112,6 +112,7 @@ void MobileCornerEnd();
 void MobileCornerAfterUndo();
 bool MobileCornerKnobClick(const struct Viewport &vp, int x, int y);
 void DrawMobileCornerKnobs(ZoomLevel zoom);
+bool IsMobileLandscapingOutline(TileIndex tile);
 void PostMobileShape(const TileArea &area, const MobileShape &shape, bool cost_text = true);
 uint GetMobileShapeHeight(TileIndex tile);
 

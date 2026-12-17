@@ -16,6 +16,7 @@
 #include "dropdown_type.h"
 
 struct Window *ShowBuildRoadToolbar(RoadType roadtype);
+RoadType GetMobileRoadToolbarRoadType();
 struct Window *ShowBuildRoadScenToolbar(RoadType roadtype);
 void ConnectRoadToStructure(TileIndex tile, DiagDirection direction);
 DropDownList GetRoadTypeDropDownList(RoadTramTypes rtts, bool for_replacement = false, bool all_option = false);

@@ -48,6 +48,66 @@ void Blitter_40bppAnim::SetPixel(void *video, int x, int y, PixelColour colour)
 	}
 }
 
+void Blitter_40bppAnim::DrawRectRGBA(void *video, int width, int height, Colour colour)
+{
+	if (_screen_disable_anim) {
+		Blitter_32bppOptimized::DrawRectRGBA(video, width, height, colour);
+		return;
+	}
+
+	assert(VideoDriver::GetInstance()->GetAnimBuffer() != nullptr);
+	uint8_t *anim_line = ScreenToAnimationBuffer(video);
+	int anim_pitch = VideoDriver::GetInstance()->GetAnimBufferPitch();
+
+	do {
+		Colour *dst = (Colour *)video;
+		uint8_t *anim = anim_line;
+		for (int i = width; i > 0; i--) {
+			/* A palette pixel keeps its index here and only its brightness in the screen buffer: blend over the colour
+			 * it shows, then make it an exact colour, or the composition would keep painting the old index. */
+			Colour under = *anim != 0 ? AdjustBrightness(LookupColourInPalette(*anim), dst->r) : *dst;
+			*dst = ComposeColourRGBA(colour.r, colour.g, colour.b, colour.a, under);
+			*anim = 0;
+			dst++;
+			anim++;
+		}
+		video = (uint32_t *)video + _screen.pitch;
+		anim_line += anim_pitch;
+	} while (--height);
+}
+
+/**
+ * Pixels written as exact colours (the mobile layout's Glass panels): clear their palette indices, or the composition
+ * would keep painting what was there before.
+ * @param video The first pixel.
+ * @param width The width.
+ * @param height The height.
+ */
+void Blitter_40bppAnim::ClearAnimation(void *video, int width, int height)
+{
+	if (_screen_disable_anim) return;
+	uint8_t *anim_line = ScreenToAnimationBuffer(video);
+	int anim_pitch = VideoDriver::GetInstance()->GetAnimBufferPitch();
+	for (int y = 0; y < height; y++) {
+		std::fill_n(anim_line, width, 0);
+		anim_line += anim_pitch;
+	}
+}
+
+bool Blitter_40bppAnim::WriteRGBA(void *video, const uint32_t *src, int width, int height, int src_pitch)
+{
+	if (!Blitter_32bppOptimized::WriteRGBA(video, src, width, height, src_pitch)) return false;
+	this->ClearAnimation(video, width, height);
+	return true;
+}
+
+bool Blitter_40bppAnim::BlurRect(void *video, int width, int height, Colour tint, uint32_t *out, bool fast)
+{
+	if (!Blitter_32bppOptimized::BlurRect(video, width, height, tint, out, fast)) return false;
+	this->ClearAnimation(video, width, height);
+	return true;
+}
+
 void Blitter_40bppAnim::DrawRect(void *video, int width, int height, PixelColour colour)
 {
 	if (_screen_disable_anim) {

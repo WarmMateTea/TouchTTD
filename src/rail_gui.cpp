@@ -2206,11 +2206,14 @@ public:
 		std::string label = GetString(STR_MOBILE_STATION_ALONG);
 		int arrow = line * 3 / 4;
 		int gap = ScaleGUITrad(4);
-		int width = GetStringBoundingBox(label).width + gap + arrow;
+		int text_width = GetStringBoundingBox(label).width;
+		int width = text_width + gap + arrow;
 		int left = CentreBounds(ir.left, ir.right + 1, width);
 		bool rtl = _current_text_dir == TD_RTL;
-		int text_end = DrawString(rtl ? left + arrow + gap : left, rtl ? ir.right : left + width - arrow - gap, ty, label, TextColour::Black);
-		int ax = rtl ? left : text_end + gap;
+		DrawString(rtl ? left + arrow + gap : left, rtl ? ir.right : left + text_width - 1, ty, label, TextColour::Black);
+		/* Placed from the measured width: DrawString's return value isn't the text's end when a partial redraw
+		 * clips the text away, and the arrow then landed at the button's left edge. */
+		int ax = rtl ? left : left + text_width + gap;
 		int ay = ty + (line - arrow) / 2;
 		PixelColour colour = IsMobileSkinned() ? MobileSkinTextPixelColour(MobileSkinText::Primary) : PC_BLACK;
 		int thick = std::max(1, ScaleGUITrad(1) * 3 / 2);

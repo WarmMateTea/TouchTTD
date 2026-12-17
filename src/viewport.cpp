@@ -1198,7 +1198,7 @@ static void DrawTileSelection(const TileInfo *ti)
 	}
 
 	/* The station a footprint joins: white, as the new tiles are (round 11 design, 2.1). */
-	if (IsMobileLayout() && IsMobileJoinedStationTile(ti->tile)) {
+	if (IsMobileLayout() && (IsMobileJoinedStationTile(ti->tile) || IsMobileLandscapingOutline(ti->tile))) {
 		AutoRestoreBackup adding(_vd.adding_handles, true);
 		DrawTileSelectionRect(ti, PAL_NONE);
 	}

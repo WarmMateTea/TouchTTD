@@ -74,7 +74,7 @@ void MobileToolbarWindow::UpdateMobileWidgets()
 		this->UpdateMobileHint();
 	}
 	/* While a picker fills the sheet slot, the toolbar shows only its status line, Cancel and Build. */
-	bool picking = picker_open;
+	bool picking = picker_open && !this->PickerKeepsTools();
 	/* In landscape the tools don't fit beside an open sheet either. */
 	if (this->landscape && IsMobileSheetOpen()) picking = true;
 	/* With no tool and nothing in review, offer to bring the tools back rather than a dead Cancel and Build. */

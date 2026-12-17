@@ -399,13 +399,9 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint, uint8_t cor
 			int dy = UnScaleByZoom(vp_top - cached->vp_top, zoom);
 			if (std::abs(dx) < pw && std::abs(dy) < ph) {
 				auto shift_start = std::chrono::steady_clock::now();
-				uint a = tint.a;
-				auto blend = [&](Colour *from, Colour *to) {
-					for (Colour *c = from; c < to; c++) {
-						c->r = static_cast<uint8_t>((tint.r * a + c->r * (255 - a)) / 255);
-						c->g = static_cast<uint8_t>((tint.g * a + c->g * (255 - a)) / 255);
-						c->b = static_cast<uint8_t>((tint.b * a + c->b * (255 - a)) / 255);
-					}
+				/* Through the blitter, so the animated blitters forget the palette colours that were there. */
+				auto blend = [&](Colour *from, int width) {
+					if (width > 0) blitter->DrawRectRGBA(from, width, 1, tint);
 				};
 				/* The columns of the painted part that the shifted cache covers; the rest is the uncovered strip. */
 				int base = clip.left - r.left + dx;
@@ -415,12 +411,12 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint, uint8_t cor
 					int qy = clip.top - r.top + y + dy;
 					Colour *dst = video + static_cast<size_t>(y) * _screen.pitch;
 					if (qy < 0 || qy >= ph) {
-						blend(dst, dst + cw);
+						blend(dst, cw);
 						continue;
 					}
-					blend(dst, dst + x_lo);
-					std::copy_n(cached->pixels.data() + static_cast<size_t>(qy) * pw + base + x_lo, x_hi - x_lo, reinterpret_cast<uint32_t *>(dst + x_lo));
-					blend(dst + x_hi, dst + cw);
+					blend(dst, x_lo);
+					if (x_hi > x_lo) blitter->WriteRGBA(dst + x_lo, cached->pixels.data() + static_cast<size_t>(qy) * pw + base + x_lo, x_hi - x_lo, 1, pw);
+					blend(dst + x_hi, cw - x_hi);
 				}
 				for (const auto &[pt, data] : kept) blitter->WriteRGBA(blitter->MoveTo(video, pt.x, pt.y), &data, 1, 1, 1);
 				_frosted.shift_time += std::chrono::steady_clock::now() - shift_start;

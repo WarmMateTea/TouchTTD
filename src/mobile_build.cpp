@@ -80,6 +80,8 @@
 
 #include "mobile_touch.h"
 #include "mobile_terraform.h"
+#include "terraform_gui.h"
+#include "gui.h"
 #ifdef __ANDROID__
 #include "os/android/android_bridge.h"
 #endif
@@ -562,10 +564,7 @@ bool IsMobileCurveShown()
 
 static void ReplaySelection(const PendingSelection &sel)
 {
-	Window *w = GetSelectionToolbar(sel);
-	if (w == nullptr) return;
-
-	bool road = sel.IsRoad();
+	/* These post their commands themselves; the toolbar may be closed by now (a queue runs later). */
 	if (sel.tap_post != nullptr) {
 		sel.tap_post(sel.tap_tile);
 		return;
@@ -574,6 +573,11 @@ static void ReplaySelection(const PendingSelection &sel)
 		PostMobileShape(sel.Area(), sel.shape);
 		return;
 	}
+
+	Window *w = GetSelectionToolbar(sel);
+	if (w == nullptr) return;
+
+	bool road = sel.IsRoad();
 	if (sel.proc == DDSP_MOBILE_CURVE) {
 		/* The curve's parts one by one: each piece can have its own track. One cost text for all of it, at the end. */
 		RailType railtype = static_cast<RailType>(GetMobileRailToolbarType());
@@ -646,7 +650,13 @@ static void ReplaySelection(const PendingSelection &sel)
 		/* A tapped signal goes on the track and side under the finger; turning repeats for each tap. */
 		_tile_fract_coords = sel.fract;
 		int times = (sel.IsSignals() && sel.IsSingleTile()) || sel.one_way ? sel.cycles : 1;
+		/* The rail toolbar tells a station from a waypoint by its pressed button. A queued one runs later, when another
+		 * tool (or none) may be pressed: press the one it was made with for the replay. */
+		bool rail_station = sel.proc == DDSP_BUILD_STATION && sel.IsRail();
+		bool was_station = rail_station && w->IsWidgetLowered(WID_RAT_BUILD_STATION);
+		if (rail_station) w->SetWidgetLoweredState(WID_RAT_BUILD_STATION, sel.station);
 		for (int i = 0; i < times; i++) w->OnPlaceMouseUp(sel.method, sel.proc, sel.selend, sel.StartTile(), sel.EndTile());
+		if (rail_station) w->SetWidgetLoweredState(WID_RAT_BUILD_STATION, was_station);
 	}
 	if (has_remove) SetRemoveMode(road, old_remove);
 	SetRoadOneWayMode(old_one_way);
@@ -3196,6 +3206,28 @@ void RemoveMobileBuildQueueItem(size_t index)
 	}
 }
 
+/**
+ * A queued construction runs when the game resumes, and its toolbar may be closed by then: the rail, road and water
+ * toolbars place it with their own code, so open the toolbar for it.
+ * @param sel The construction.
+ * @return The toolbar opened for it, to close again afterwards; \c nullptr when it was open or isn't needed.
+ */
+static Window *OpenToolbarForReplay(const PendingSelection &sel)
+{
+	if (sel.tap_post != nullptr || sel.proc == DDSP_MOBILE_SHAPE || GetSelectionToolbar(sel) != nullptr) return nullptr;
+	Window *w = nullptr;
+	if (sel.IsRail()) {
+		w = ShowBuildRailToolbar(static_cast<RailType>(GetMobileRailToolbarType()));
+	} else if (sel.IsRoad()) {
+		w = ShowBuildRoadToolbar(GetMobileRoadToolbarRoadType());
+	} else if (sel.IsWater()) {
+		w = ShowBuildDocksToolbar();
+	} else if (sel.cls == WindowClass::ScenarioGenerateLandscape) {
+		w = ShowTerraformToolbar(nullptr);
+	}
+	return GetSelectionToolbar(sel) != nullptr ? w : nullptr;
+}
+
 /** The game runs again: build the queued constructions in order, and say how it went (round 9 design, 7). */
 static void RunMobileBuildQueue()
 {
@@ -3220,7 +3252,14 @@ static void RunMobileBuildQueue()
 			cost += level_cost;
 		}
 		UndoPlan plan = PlanUndo(item.sel);
+		Window *opened = OpenToolbarForReplay(item.sel);
 		BuildResult result = TrySelection(item.sel, false);
+		if (opened != nullptr) opened->Close();
+		/* Nothing sent at all (its toolbar couldn't be found): not built, whatever else it says. */
+		if (!result.failed && !result.valid && !_networking) {
+			result.failed = true;
+			result.error = GetString(STR_MOBILE_QUEUE_NOT_BUILT);
+		}
 		if (result.failed) {
 			if (first_error.empty()) first_error = result.error;
 			continue;

@@ -3008,3 +3008,13 @@ void SetDefaultRoadGui()
 	_last_built_roadtype = GetDefaultRoadType(RoadTramType::Road);
 	_last_built_tramtype = GetDefaultRoadType(RoadTramType::Tram);
 }
+
+/**
+ * The road type the mobile layout's road toolbar uses (it stays set when the toolbar closes): a queued construction
+ * reopens the toolbar with it.
+ * @return The road type.
+ */
+RoadType GetMobileRoadToolbarRoadType()
+{
+	return _cur_roadtype;
+}

@@ -39,6 +39,9 @@ struct MobileToolbarWindow : Window {
 	/** @return Whether a picker of this toolbar fills the sheet slot (the toolbar then shows only its status and Build). */
 	virtual bool IsPickerOpen() const { return false; }
 
+	/** @return Whether the open picker leaves the tool row in place (Brush: switching tools stays one tap away). */
+	virtual bool PickerKeepsTools() const { return false; }
+
 	/** @return The hint for the selected tool, shown while nothing is in review. */
 	virtual StringID GetToolHint() const;
 
