@@ -405,6 +405,7 @@ void PostMobileShape(const TileArea &area, const MobileShape &shape, bool cost_t
 {
 	MobileShapePlan plan;
 	PlanMobileShape(area, shape, plan);
+	MobileBuildTrace(fmt::format("shape post: restore {} steps {} unreached {} error {}", shape.restore.size(), plan.steps.size(), plan.unreached, plan.error.base()));
 	{
 		AutoRestoreBackup quiet(_mobile_quiet_costs, true);
 		for (const auto &[corner, up] : plan.steps) {

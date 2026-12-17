@@ -282,3 +282,35 @@ Built from `handoffs/22-design-to-impl-round11.md` (boards in `handoffs/round11-
 
 - `std::memcpy` is banned by `safeguards.h` ("SAFEGUARD_DO_NOT_USE_THIS_METHOD"). Use `std::copy_n`.
 - A shift can only reuse the cache from where the map last settled. A pan that starts with one big jump (as `scrollto` far away does) falls back for the rest of that move. A finger pan starts from rest, so it gets the shift.
+
+## Part H: first phone test (17 Dec)
+
+The phone link dropped several times (Tailscale went offline every few minutes, relay "sao"); the test was done in short bursts. Tests ran in a separate Sandbox game on mountains; the user's own game was left paused and untouched.
+
+### Steps
+
+1. Installed `TouchTTD-cf75e196ad`, then a build with traces (`MobileBuildTrace()` in `mobile_build.cpp`: one line per toolbar Build/Undo/✕ tap, per Undo and per Shape post, to Debug misc level 5 and on Android to the app's own log, tag `TouchTTD`). Read with `adb logcat -d -s TouchTTD:*`.
+2. New retrying helpers in the scratchpad: `pa.sh` (adb with reconnects) and `ps.sh` (screenshots with retries).
+
+### Seen on the phone (Night)
+
+- **Heights view:** on when Landscaping opens; legend, "Heights on" chip, trees hidden. Off again with Railway, trees back.
+- **Shape:** a 2 × 9 area over heights 2–4: "Level to 3: 14 up, 13 down / Total £2,911", the amber/blue preview with +1/−1. Built: £3,211 (the estimate was £300 short; see findings).
+- **Undo works.** It looked like it didn't the first time because Undo is fast, and the screenshot after it showed land that changed little. The traces prove it: "undo: proc 29 restore 16 … undo done: failed false cost 3142", and the money dropped by that amount.
+- **Brush with a finger:** a stroke painted 6 tiles with the amber trail; the status read "Brush · Raise: 6 tiles · £3,457 / Lift to finish this stroke". After lifting: "Done", "Undo". Undo restored 29 corners.
+- **Corner:** knobs read 2, 2, 2, 1; choosing the low one and ↑ raised it to 2; "Undo · £187".
+- **The Build sheet** has a "Recent" row (Landscaping · Shape, Landscaping · Corner).
+- **Catchment:** the light fill with the dashed edge, on the phone too.
+
+### Bugs found
+
+- **"Along ↘" draws as a small tick** in the station picker on the phone (the ↗ one is fine). Probably the arrow's head and shaft drawn with `GfxDrawLine` at the phone's scale: to check in `DrawMobileOrientation` (`rail_gui.cpp`) with the phone's interface scale headless.
+- **The heights legend garbles a swatch now and then** (a "2" over its neighbour) after the map changes. `MobileHeightsLegendWindow::Refresh()` re-lays it out; the old area may not be redrawn.
+- **The estimate is lower than the cost on steep land** (£2,911 estimated, £3,211 charged; the Undo estimate £3,031, charged £3,142). Lowering land leaves rocks at random (`DoCommandFlag::ClearToRocks`, only when executing), and on mountains that happens more often (`RandomRange(height limit) <= z`). A later step of the same Shape then pays to clear them. Shown as a fixed estimate today; the design may want "about £X".
+- The Brush picker covers the tool row: More can't be reached until the picker is closed with ✕ (the station picker does the same).
+
+### Not done on the phone yet
+
+- Glass screenshots; Settings switches; the queue sheet; the empty vehicle list; the pill "Paused while you were away" was seen (Night, the user's game, before the test).
+- `mobile_shape_bench` and `mobile_frosted_stats`: the console didn't open from adb (`input keyevent 68`), and the link dropped.
+- HQ and an industry on a slope; the station cargo line; the long-press cursor bug.

@@ -80,6 +80,9 @@
 
 #include "mobile_touch.h"
 #include "mobile_terraform.h"
+#ifdef __ANDROID__
+#include "os/android/android_bridge.h"
+#endif
 
 #include "safeguards.h"
 
@@ -237,6 +240,19 @@ static struct {
 
 /** Undo is offered for this long after a construction. */
 static constexpr std::chrono::seconds UNDO_OFFER_TIME{8};
+
+/**
+ * One line in the log about what Undo and Shape do: Debug's misc output, and on Android the app's own log (tag
+ * TouchTTD), where stdout doesn't reach. For problems seen only on the phone.
+ * @param text The line.
+ */
+void MobileBuildTrace(const std::string &text)
+{
+	Debug(Facility::Misc, Severity::Debug1, "[mobile] {}", text);
+#ifdef __ANDROID__
+	AndroidLogInfo(text);
+#endif
+}
 
 static void SetMobileBuildDirty()
 {
@@ -2688,7 +2704,9 @@ void MobileBuildUndo()
 	_mb.undo_available = false;
 
 	/* The last construction, then (a queue's) the others, latest first. */
+	MobileBuildTrace(fmt::format("undo: proc {} restore {} toolbar {} state {}", to_underlying(_mb.undo.proc), _mb.undo.shape.restore.size(), GetSelectionToolbar(_mb.undo) != nullptr, to_underlying(_mb.state)));
 	BuildResult result = PerformUndo(_mb.undo, _mb.undo_keep_rail, false);
+	MobileBuildTrace(fmt::format("undo done: valid {} failed {} cost {} error '{}'", result.valid, result.failed, result.cost.base(), result.error));
 	std::string error = result.failed ? result.error : std::string{};
 	for (auto it = _mb.undo_more.rbegin(); it != _mb.undo_more.rend(); ++it) {
 		BuildResult more = PerformUndo(it->first, it->second, false);

@@ -130,6 +130,7 @@ void MobileToolbarWindow::DrawStatus(const Rect &r) const
  */
 bool MobileToolbarWindow::OnMobileClick(WidgetID widget)
 {
+	if (widget == WID_MTB_CONFIRM || widget == WID_MTB_UNDO || widget == WID_MTB_CANCEL) MobileBuildTrace(fmt::format("toolbar click {} state {}", widget, to_underlying(GetMobileBuildState())));
 	switch (widget) {
 		/* Water, air and land have one type: no chip; the button opens the Build sheet to go elsewhere (round 8 design, 1.2). */
 		case WID_MTB_CATEGORY: ShowMobileBuildSheet(); return true;

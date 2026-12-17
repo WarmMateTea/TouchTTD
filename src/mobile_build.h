@@ -162,6 +162,7 @@ void MobileBuildBrushDone(const Window *toolbar, const TileArea &area, std::vect
 bool IsMobileBrushSelected();
 bool IsMobileCornerSelected();
 bool IsMobileJoinedStationTile(TileIndex tile);
+void MobileBuildTrace(const std::string &text);
 
 MobileBuildState GetMobileBuildState();
 MobileBuildKind GetMobileBuildKind();
