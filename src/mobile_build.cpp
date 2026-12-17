@@ -105,6 +105,9 @@ struct PendingSelection {
 	TileIndex tunnel_start = INVALID_TILE; ///< Entrance of the tunnel.
 	TileIndex tunnel_end = INVALID_TILE; ///< Computed exit of the tunnel.
 	bool station = false; ///< A rail station footprint, from a tap (the picker's size) or a dragged area.
+	std::array<uint16_t, 3> picker{}; ///< A rail station: the picker's orientation, class and type when it was made.
+	StationID join = StationID::Invalid(); ///< A queued station: the station it joins; invalid for the default.
+	bool queued = false; ///< It waits in the queue: built later with its own picker choices and join.
 	bool depot = false; ///< A rail depot on a single tile.
 	DiagDirection depot_dir = DiagDirection::NE; ///< Direction the depot's entrance faces.
 	bool depot_faces_track = false; ///< The direction was found from track next to the depot.
@@ -556,6 +559,8 @@ TrackBits GetMobileCurveTracks(TileIndex tile)
 	return bits;
 }
 
+static const PendingSelection *_mb_replaying = nullptr; ///< The selection being replayed, while it is.
+
 /** @return Whether a curve is pending or being dragged: its rectangle isn't drawn, only its pieces. */
 bool IsMobileCurveShown()
 {
@@ -654,9 +659,19 @@ static void ReplaySelection(const PendingSelection &sel)
 		 * tool (or none) may be pressed: press the one it was made with for the replay. */
 		bool rail_station = sel.proc == DDSP_BUILD_STATION && sel.IsRail();
 		bool was_station = rail_station && w->IsWidgetLowered(WID_RAT_BUILD_STATION);
-		if (rail_station) w->SetWidgetLoweredState(WID_RAT_BUILD_STATION, sel.station);
+		std::array<uint16_t, 3> picker{};
+		if (rail_station) {
+			w->SetWidgetLoweredState(WID_RAT_BUILD_STATION, sel.station);
+			/* And the picker's choices, and the station to join, as they were when it was made. */
+			picker = GetMobileStationPickerChoices();
+			if (sel.station && sel.queued) SetMobileStationPickerChoices(sel.picker);
+		}
+		AutoRestoreBackup replaying(_mb_replaying, &sel);
 		for (int i = 0; i < times; i++) w->OnPlaceMouseUp(sel.method, sel.proc, sel.selend, sel.StartTile(), sel.EndTile());
-		if (rail_station) w->SetWidgetLoweredState(WID_RAT_BUILD_STATION, was_station);
+		if (rail_station) {
+			w->SetWidgetLoweredState(WID_RAT_BUILD_STATION, was_station);
+			SetMobileStationPickerChoices(picker);
+		}
 	}
 	if (has_remove) SetRemoveMode(road, old_remove);
 	SetRoadOneWayMode(old_one_way);
@@ -1102,6 +1117,7 @@ static PendingSelection SnapshotSelection(const Window *w)
 	sel.fract = _tile_fract_coords;
 	AddOfferedBridges(sel);
 	if (sel.proc == DDSP_MOBILE_CURVE) PlanMobileCurve(sel.StartTile(), sel.EndTile(), sel.curve);
+	if (sel.proc == DDSP_BUILD_STATION && sel.IsRail()) sel.picker = GetMobileStationPickerChoices();
 	if (sel.proc == DDSP_MOBILE_SHAPE && _mb.sel.proc == DDSP_MOBILE_SHAPE) {
 		/* A new or resized area keeps the choices made last (Level, to which height). */
 		sel.shape = _mb.sel.shape;
@@ -2387,6 +2403,13 @@ void MobileBuildSetStationJoin(StationID station)
  */
 bool GetMobileStationJoin(StationID &join, bool &adjacent)
 {
+	/* A queued station being built: its own choice, not the one in review now. */
+	if (_mb_replaying != nullptr && _mb_replaying->queued) {
+		if (_mb_replaying->join == StationID::Invalid()) return false;
+		join = _mb_replaying->join;
+		adjacent = true;
+		return true;
+	}
 	if ((!_mb.sel.station && _mb.sel.tap_catchment < 0) || _mb.join_choice == StationID::Invalid()) return false;
 	join = _mb.join_choice;
 	adjacent = true;
@@ -2603,6 +2626,10 @@ void MobileBuildConfirm()
 		/* "Station: 1 × 5 · £1,665" already names it: no "Station: Station: ...". */
 		if (_mb.tool_name != STR_NULL && !text.starts_with(GetString(_mb.tool_name))) text = GetString(STR_MOBILE_BUILD_STATUS_TOOL, _mb.tool_name, text);
 		QueuedConstruction item{_mb.sel, _mb.estimate.cost, std::move(text)};
+		/* It is built later: keep the station it joins and the picker's choices as they are now. */
+		item.sel.queued = true;
+		item.sel.join = _mb.join_choice;
+		if (item.sel.station && item.sel.IsRail()) item.sel.picker = GetMobileStationPickerChoices();
 		if (_mb.estimate.level_offer) {
 			/* Levelled first when the queue runs; the status said so. */
 			item.level_height = _mb.estimate.level_height;

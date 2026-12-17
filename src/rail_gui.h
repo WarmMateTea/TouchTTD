@@ -16,6 +16,8 @@
 #include "tile_type.h"
 
 struct Window *ShowBuildRailToolbar(RailType railtype);
+std::array<uint16_t, 3> GetMobileStationPickerChoices();
+void SetMobileStationPickerChoices(const std::array<uint16_t, 3> &choices);
 void ReinitGuiAfterToggleElrail(bool disable);
 void ResetSignalVariant(int32_t = 0);
 void InitializeSignalGui();

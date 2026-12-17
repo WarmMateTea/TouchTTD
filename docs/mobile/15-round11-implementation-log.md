@@ -314,3 +314,37 @@ The phone link dropped several times (Tailscale went offline every few minutes, 
 - Glass screenshots; Settings switches; the queue sheet; the empty vehicle list; the pill "Paused while you were away" was seen (Night, the user's game, before the test).
 - `mobile_shape_bench` and `mobile_frosted_stats`: the console didn't open from adb (`input keyevent 68`), and the link dropped.
 - HQ and an industry on a slope; the station cargo line; the long-press cursor bug.
+
+## Part I: fixes after the phone test, the round 12 report (17 Dec)
+
+### Steps
+
+1. **40bpp-anim blitter** (`src/blitter/40bpp_anim.cpp`): `DrawRectRGBA`, `WriteRGBA` and `BlurRect` clear the pixels' palette indices (`ClearAnimation`).
+   - `DrawRectRGBA` blends over the colour a palette pixel shows (`AdjustBrightness(LookupColourInPalette(index), brightness)`).
+   - The phone's OpenGL driver uses this blitter. Without the fix, an exact-colour fill kept the old palette index, and the GPU painted the old pixel. That's the garbled heights legend seen on the phone, and likely Glass panels over animated water. `32bpp-anim` had this fix since round 8.
+2. **Frosted's shifted cache** now writes through `WriteRGBA` and `DrawRectRGBA`, so both animated blitters forget the old indices (part G wrote the screen buffer directly).
+3. **"Along" arrow:** the arrow is placed from the measured text width, not from `DrawString`'s return value. When a partial redraw clipped the text away, that value was the button's left edge, and a stray arrow appeared there. Seen headless as an extra "↗" at the left of the selected button; the phone's "tick" was probably the same.
+4. **Brush keeps the tool row:** `MobileToolbarWindow::PickerKeepsTools()` (new, `mobile_toolbar.h`), true for Brush's picker. More then replaces the Brush picker (`MobileTerraformMoreWindow` closes it, and reopens it on close while Brush is still selected).
+5. **White outlines** for the Brush trail and Corner's tile (`IsMobileLandscapingOutline()`, drawn in the handle pass like the joined station).
+6. **Queued constructions run as they were made:**
+   - `ReplaySelection` runs `tap_post` and Shape before looking for the toolbar (they don't need one).
+   - `RunMobileBuildQueue` reopens a closed toolbar for the replay (`OpenToolbarForReplay`) and closes it after.
+   - A replay that sent nothing at all is a failure ("Nothing was built"), not "1 built · £0".
+   - A queued rail station keeps the picker's orientation, class and type (`PendingSelection::picker`, `Get/SetMobileStationPickerChoices()` in `rail_gui.cpp`) and its join (`PendingSelection::join`, read by `GetMobileStationJoin()` through `_mb_replaying`). The replay presses the Station tool for it, so it isn't built as a waypoint.
+7. **Strings:** "Level & build" status shortened to "Ground isn't level / Levelling first: £X" (also HQ and industries); the setting is now "Offer to level the ground", with help text covering airports, HQ and industries.
+8. **Report:** `handoffs/23-impl-to-design-round12.md`. Screenshots (headless, 1222 × 2714): `screenshots/round11/`, full size in the release zip. The phone screenshots were deleted: every one showed another app's floating window at the right edge.
+
+### Tested (headless)
+
+- Queue a station (Along ↗), switch the picker to Along ↘, close the toolbar, resume: "1 built · £1,665", built along ↗. Before: "0 of 1 built · 1 failed: no suitable railway track" (replayed as a waypoint), then "1 built · £0" with nothing built.
+- The legend through six views of a mountain map: clean (headless uses 32bpp-anim; **the 40bpp fix needs the phone**).
+- No stray arrow in the station picker; Brush shows the tool row; More from Brush; Corner's tile outline; the Brush trail outline.
+
+### Findings
+
+- **The rail toolbar decides station or waypoint from its pressed button** (`WID_RAT_BUILD_STATION` lowered), and `HandleStationPlacement` reads the picker's globals (`_station_gui`). Anything that replays a station later must set both.
+- **The phone uses `40bpp-anim`,** the server's headless game `32bpp-anim`. A drawing bug in only one of them never shows headless. When the phone shows garbage that the server doesn't, look at the blitter first.
+
+### Tips
+
+- **Don't reuse screenshot names between the phone and the headless game** (`q1.png` was both): an old file is read as a new one. Phone shots now get their own prefix.

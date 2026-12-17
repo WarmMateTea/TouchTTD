@@ -3480,3 +3480,24 @@ DropDownList GetRailTypeDropDownList(bool for_replacement, bool all_option)
 
 	return list;
 }
+
+/**
+ * The station picker's choices (orientation, class, type), for a construction that is built later: a queued one keeps
+ * the choices it was made with.
+ * @return The choices, packed.
+ */
+std::array<uint16_t, 3> GetMobileStationPickerChoices()
+{
+	return {to_underlying(_station_gui.axis), _station_gui.sel_class.base(), _station_gui.sel_type};
+}
+
+/**
+ * Put back station picker choices saved with #GetMobileStationPickerChoices().
+ * @param choices The choices.
+ */
+void SetMobileStationPickerChoices(const std::array<uint16_t, 3> &choices)
+{
+	_station_gui.axis = static_cast<Axis>(choices[0]);
+	_station_gui.sel_class = static_cast<StationClassID>(choices[1]);
+	_station_gui.sel_type = choices[2];
+}

@@ -175,3 +175,16 @@ Done 13 Dec (round 10 log, part AB): toolbar padding 6, Flat's ghost tools, the 
 - **Corner's tile outline:** the tile whose corners have knobs isn't outlined. A white outline, as above, would show which tile the knobs belong to at a glance.
 - **Industries on slopes:** levelling is offered on "Site unsuitable" (round 11 part C), but whether the levelled site suits the industry can't be known before. If players find it wastes money, test the industry's other checks first (`CheckIfIndustryIsAllowed`, distance to other industries) by calling them directly.
 - **Heights view tint during Shape's preview:** the heights colours are hidden while a Shape preview shows, because amber is also level 4's colour (part A). Asked in the round 12 report.
+
+## Phone checks still to do (round 11, open since 17 Dec)
+
+The phone link dropped every one or two minutes on 17 Dec. These need the phone; the headless game can't show them. Use a separate game (Sandbox, Mountains), keep the user's save untouched, and use screenshots only if no other app's window is visible.
+
+- [ ] **The 40bpp-anim fix:** the heights legend stays clean while the levels on screen change, and Glass panels over animated water show no old pixels (round 11 part I).
+- [ ] **Glass and Night screenshots** of the round 11 list (handoff 22 §4) from the phone. The headless set went to the designer instead.
+- [ ] **`mobile_shape_bench 10`** on hilly land, and **`mobile_frosted_stats`** while panning in Glass. The console didn't open over adb with `input keyevent 68` (the grave key): try the Menu's console entry, or `input text "\`"`.
+- [ ] **HQ and a funded industry on a slope:** the levelling offer, preview and build.
+- [ ] **The station list's cargo line** with cargo waiting.
+- [ ] **Two-finger pan during Brush.**
+- [ ] **The long-press cursor bug** (above, "Round 11 leftovers").
+- [ ] **"Along ↘"** draws as an arrow, not a tick (fixed headless, part I).

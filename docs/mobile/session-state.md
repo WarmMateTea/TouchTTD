@@ -1,6 +1,6 @@
 # Session state (for resuming after a context reset)
 
-Last updated: 15 Dec 2026 (round 11 built, phone test next). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
+Last updated: 17 Dec 2026 (round 11 reported; phone checks open). Read this first, then `README.md` (the index) and `CLAUDE.md` (the project rules).
 
 ## Where the project is
 
@@ -40,7 +40,7 @@ Last updated: 15 Dec 2026 (round 11 built, phone test next). Read this first, th
     - F: join outline, Curve icon, cargo line;
     - G: Frosted shifted cache.
 
-    **Next: the phone test and the report to design.** Build an APK and take the §4 screenshots in Glass and Night. Run `mobile_shape_bench 10` on hilly land for the estimate time, and `mobile_frosted_stats` while panning. Try Brush with a finger (two fingers pan), HQ and an industry on a slope, and the station cargo line. Reproduce the long-press cursor bug (backlog). Then write `handoffs/23-impl-to-design-round12.md`, publish the APK, add a player changelog entry and update the player guide (Shape, Brush, Corner, heights view).
+    **Reported 17 Dec:** `handoffs/23-impl-to-design-round12.md`, headless screenshots in `screenshots/round11/`. The first phone test is round 11 part H; fixes from it are part I. **Open:** the phone checks in `backlog.md` ("Phone checks still to do"); the link dropped every minute or two on 17 Dec. **Next:** wait for the designer's round 12 handoff; do the phone checks when the link holds.
 
 ## Waiting on
 
