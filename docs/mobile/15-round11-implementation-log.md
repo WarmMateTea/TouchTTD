@@ -348,3 +348,24 @@ The phone link dropped several times (Tailscale went offline every few minutes, 
 ### Tips
 
 - **Don't reuse screenshot names between the phone and the headless game** (`q1.png` was both): an old file is read as a new one. Phone shots now get their own prefix.
+
+## Part J: second phone check (18 Dec)
+
+The link held for a few minutes (Tailscale direct; adb on a new port, 44631). Release `android-33512` installed. The tests ran in the test game; the phone went back to the app that was open (Claude).
+
+### Measured on the phone
+
+- **Heights legend after moving the map:** clean (levels 1–8). The 40bpp-anim fix (part I) works on the phone.
+- **`mobile_shape_bench 10`** on hilly land (heights 2–4): Level 0.20 ms, Raise 1 0.26 ms, Lower 1 0.27 ms per plan. **No "Calculating…" state is needed.**
+- **`mobile_frosted_stats` panning in Glass:**
+  - fast blur: 0.20 ms a panel (the limit is 0.75), so the phone uses the fast blur;
+  - shifted cache: **0.87 ms** a panel, slower than the fast blur here;
+  - full blur: 1.6 ms average.
+
+### Change
+
+- **The shifted cache is used only where the fast blur is too slow** (`_frosted_fast_too_slow`; the server's headless game measures 1.6 ms there). On the phone, `40bpp-anim` also clears a palette byte for every pixel written, which makes the shift more expensive than the fast blur. The phone gets the fast blur while panning, so it keeps a blur and runs at 0.2 ms.
+
+### Tips
+
+- **The console opens over adb:** `input keyevent 68` (grave), then `input text "cmd%sarg"` (`%s` is a space) and `input keyevent 66`. `input keyevent 4` (Back) closes the keyboard. It failed on 17 Dec only because the link had dropped.

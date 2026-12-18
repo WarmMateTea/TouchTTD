@@ -72,3 +72,11 @@ These need the phone; the headless game can't show them.
 3. **The queue sheet's rows:** a queued station now keeps its orientation (§3). Should its row show it ("Station: 1 × 5 ↗ · £1,650")?
 
 Release: [`android-33512`](https://github.com/WarmMateTea/TouchTTD/releases/tag/android-33512) (APK and `touchttd-round11-report.zip`).
+
+## Update, 18 Dec: measured on the phone
+
+- **The Shape estimate on a 10 × 10 area:** 0.20–0.27 ms on the phone (hilly land, heights 2–4). Far under your 100 ms, so no "Calculating…" state is needed.
+- **Frosted while panning:**
+  - On the phone the fast blur takes 0.2 ms a panel, and the shifted cache 0.87 ms: the phone's graphics path also has to clear a palette byte for every pixel written.
+  - So the phone keeps the fast blur while panning (still blurred, and cheaper). The shift is used only where the fast blur is too slow.
+- **The heights legend** no longer garbles on the phone.

@@ -180,9 +180,9 @@ Done 13 Dec (round 10 log, part AB): toolbar padding 6, Flat's ghost tools, the 
 
 The phone link dropped every one or two minutes on 17 Dec. These need the phone; the headless game can't show them. Use a separate game (Sandbox, Mountains), keep the user's save untouched, and use screenshots only if no other app's window is visible.
 
-- [ ] **The 40bpp-anim fix:** the heights legend stays clean while the levels on screen change, and Glass panels over animated water show no old pixels (round 11 part I).
+- [x] **The 40bpp-anim fix** (legend clean on the phone, 18 Dec; Glass over animated water not yet looked at): the heights legend stays clean while the levels on screen change, and Glass panels over animated water show no old pixels (round 11 part I).
 - [ ] **Glass and Night screenshots** of the round 11 list (handoff 22 §4) from the phone. The headless set went to the designer instead.
-- [ ] **`mobile_shape_bench 10`** on hilly land, and **`mobile_frosted_stats`** while panning in Glass. The console didn't open over adb with `input keyevent 68` (the grave key): try the Menu's console entry, or `input text "\`"`.
+- [x] **`mobile_shape_bench 10`** (0.2–0.27 ms, 18 Dec) and **`mobile_frosted_stats`** (round 11 part J). Was: on hilly land, and **`mobile_frosted_stats`** while panning in Glass. The console didn't open over adb with `input keyevent 68` (the grave key): try the Menu's console entry, or `input text "\`"`.
 - [ ] **HQ and a funded industry on a slope:** the levelling offer, preview and build.
 - [ ] **The station list's cargo line** with cargo waiting.
 - [ ] **Two-finger pan during Brush.**

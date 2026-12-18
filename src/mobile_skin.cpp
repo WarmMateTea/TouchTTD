@@ -391,8 +391,10 @@ static bool DrawFrostedPanel(const Rect &r, int radius, Colour tint, uint8_t cor
 	if (now - _frosted_last_move < FROSTED_SETTLE) {
 		_frosted_settle_pending = true;
 		/* Panning: the last full blur, shifted with the map; only the strip it uncovers gets the plain tint. One copy
-		 * or blend per pixel, as cheap as the tint, and the panel stays blurred while it moves (round 11 design, 2). */
-		auto cached = std::ranges::find_if(_frosted_cache, [&screen](const FrostedCache &c) { return c.screen.left == screen.left && c.screen.top == screen.top && c.screen.right == screen.right && c.screen.bottom == screen.bottom; });
+		 * or blend per pixel, as cheap as the tint, and the panel stays blurred while it moves (round 11 design, 2).
+		 * Only where the fast blur is too slow: on the phone (40bpp-anim) the fast blur took 0.2 ms a panel and the
+		 * shift 0.87 ms, since that blitter also clears the palette indices of every pixel written. */
+		auto cached = !_frosted_fast_too_slow ? _frosted_cache.end() : std::ranges::find_if(_frosted_cache, [&screen](const FrostedCache &c) { return c.screen.left == screen.left && c.screen.top == screen.top && c.screen.right == screen.right && c.screen.bottom == screen.bottom; });
 		int pw = r.Width(), ph = r.Height();
 		if (cached != _frosted_cache.end() && cached->zoom == zoom && cached->pixels.size() == static_cast<size_t>(pw) * ph) {
 			int dx = UnScaleByZoom(vp_left - cached->vp_left, zoom);
