@@ -59,6 +59,7 @@
 #include "mobile_build.h"
 #include "mobile_skin.h"
 #include "mobile_terraform.h"
+#include "mobile_touch.h"
 
 #include "safeguards.h"
 
@@ -304,6 +305,46 @@ static bool ConMobileFrostedStats(std::span<std::string_view> argv)
 		return true;
 	}
 	MobileSkinPrintFrostedStats();
+	return true;
+}
+
+static bool ConMobileTouch(std::span<std::string_view> argv)
+{
+	auto help = []() {
+		IConsolePrint(CC_HELP, "Mobile layout: send touch input, for tests without a touch screen. It starts 0.7 s later, once the console has closed.");
+		IConsolePrint(CC_HELP, "  'mobile_touch tap <x> <y>', 'mobile_touch hold <x> <y> [<ms>]', 'mobile_touch drag <x1> <y1> <x2> <y2> [<ms>]',");
+		IConsolePrint(CC_HELP, "  'mobile_touch pan2 <x1> <y1> <x2> <y2> [<ms>]' (two fingers 120 px apart), 'mobile_touch pinch <x> <y> <from> <to> [<ms>]' (finger distance).");
+	};
+	if (argv.size() < 2) {
+		help();
+		return true;
+	}
+	std::vector<int> n;
+	for (size_t i = 2; i < argv.size(); i++) {
+		auto v = ParseInteger<int>(argv[i]);
+		if (!v.has_value()) return false;
+		n.push_back(*v);
+	}
+	auto path = [](Point a, Point b, int steps) {
+		std::vector<Point> p;
+		for (int i = 0; i <= steps; i++) p.push_back({a.x + (b.x - a.x) * i / steps, a.y + (b.y - a.y) * i / steps});
+		return p;
+	};
+	std::string_view kind = argv[1];
+	if (kind == "tap" && n.size() == 2) {
+		QueueScriptedTouch({{{n[0], n[1]}}}, std::chrono::milliseconds(0));
+	} else if (kind == "hold" && n.size() >= 2) {
+		QueueScriptedTouch({{{n[0], n[1]}, {n[0], n[1]}}}, std::chrono::milliseconds(n.size() > 2 ? n[2] : 900));
+	} else if (kind == "drag" && n.size() >= 4) {
+		QueueScriptedTouch({path({n[0], n[1]}, {n[2], n[3]}, 20)}, std::chrono::milliseconds(n.size() > 4 ? n[4] : 600));
+	} else if (kind == "pan2" && n.size() >= 4) {
+		QueueScriptedTouch({path({n[0] - 60, n[1]}, {n[2] - 60, n[3]}, 20), path({n[0] + 60, n[1]}, {n[2] + 60, n[3]}, 20)}, std::chrono::milliseconds(n.size() > 4 ? n[4] : 600));
+	} else if (kind == "pinch" && n.size() >= 4) {
+		QueueScriptedTouch({path({n[0] - n[2] / 2, n[1]}, {n[0] - n[3] / 2, n[1]}, 20), path({n[0] + n[2] / 2, n[1]}, {n[0] + n[3] / 2, n[1]}, 20)}, std::chrono::milliseconds(n.size() > 4 ? n[4] : 600));
+	} else {
+		help();
+		return false;
+	}
 	return true;
 }
 
@@ -3069,6 +3110,7 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("mobile_skin_tokens",      ConMobileSkinTokens);
 	IConsole::CmdRegister("mobile_frosted_stats",    ConMobileFrostedStats);
 	IConsole::CmdRegister("mobile_shape_bench",      ConMobileShapeBench);
+	IConsole::CmdRegister("mobile_touch",            ConMobileTouch);
 	IConsole::CmdRegister("mobile_piece_menu",       ConMobilePieceMenu);
 	IConsole::CmdRegister("script",                  ConScript);
 	IConsole::CmdRegister("zoomto",                  ConZoomToLevel);

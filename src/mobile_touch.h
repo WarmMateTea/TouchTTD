@@ -11,8 +11,12 @@
 #define MOBILE_TOUCH_H
 
 #include "window_type.h"
+#include "core/geometry_type.hpp"
+#include <chrono>
+#include <vector>
 
 bool IsTouchInputActive();
+bool IsTouchFingerDown();
 bool IsTouchTapPress();
 void MobileHapticTick();
 void TouchDown(int64_t finger, int x, int y);
@@ -20,6 +24,8 @@ void TouchMove(int64_t finger, int x, int y);
 void TouchUp(int64_t finger, int x, int y);
 void TouchCancel();
 void TouchTick();
+void MobileRealMouseMoved();
+void QueueScriptedTouch(const std::vector<std::vector<Point>> &fingers, std::chrono::milliseconds duration);
 
 void DrawMobileWidgetScrolled(const struct Window *w, const struct Rect &r, WidgetID widget);
 

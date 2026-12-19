@@ -3027,7 +3027,7 @@ void UpdateTileSelection()
 			}
 			new_drawstyle = _thd.next_drawstyle;
 		}
-	} else if ((_thd.place_mode & HT_DRAG_MASK) != HT_NONE && !(IsTouchInputActive() && !_cursor.in_window)) {
+	} else if ((_thd.place_mode & HT_DRAG_MASK) != HT_NONE && !(IsTouchInputActive() && (!_cursor.in_window || !IsTouchFingerDown()))) {
 		/* With touch, nothing is highlighted once the finger has lifted. */
 		Point pt = GetTileBelowCursor();
 		x1 = pt.x;

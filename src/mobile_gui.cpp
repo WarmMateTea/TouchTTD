@@ -2842,11 +2842,27 @@ struct MobileBuildQueueWindow : Window {
 					}
 					Rect tr = row.Indent(badge + ScaleGUITrad(10), rtl).Indent(ScaleGUITrad(44), !rtl);
 					/* An item over an earlier one may fail: say so on a second line (round 10 design, 7). */
+					int arrow;
+					std::string after;
 					if (int overlap = GetMobileQueueOverlap(i); overlap > 0) {
 						int small = GetCharacterHeight(FontSize::Small);
 						int top = CentreBounds(row.top, row.bottom + 1, line + small);
 						DrawString(tr.left, tr.right, top, text, TextColour::Black);
 						DrawString(tr.left, tr.right, top + line, GetString(STR_MOBILE_QUEUE_OVERLAP, overlap), MobileSkinTextColour(MobileSkinText::Warning, TextColour::Orange), AlignmentH::Start, false, FontSize::Small);
+					} else if (GetMobileBuildQueueArrow(i, arrow, after), arrow >= 0) {
+						/* "Station 1 × 5 · Along ↗ · £1,650", the arrow drawn as in the picker (round 12 design, 2.3). */
+						int y = CentreBounds(row.top, row.bottom + 1, line);
+						int size = line * 3 / 4;
+						int gap = ScaleGUITrad(4);
+						int text_width = GetStringBoundingBox(text).width;
+						DrawString(tr.left, tr.right, y, text, TextColour::Black);
+						int ax = rtl ? tr.right - text_width - gap - size + 1 : tr.left + text_width + gap;
+						DrawMobileAlongArrow(ax, y + (line - size) / 2, size, arrow == 1);
+						if (rtl) {
+							DrawString(tr.left, ax - gap, y, after, TextColour::Black, AlignmentH::Start);
+						} else {
+							DrawString(ax + size + gap, tr.right, y, after, TextColour::Black);
+						}
 					} else {
 						DrawString(tr.left, tr.right, CentreBounds(row.top, row.bottom + 1, line), text, TextColour::Black);
 					}
@@ -3523,8 +3539,9 @@ void RelocateMobileWindows()
 				category = WID_ROT_CATEGORY;
 			}
 			const NWidgetBase *button = toolbar->GetWidget<NWidgetBase>(category);
-			int x = toolbar->left + button->pos_x;
-			MoveWindowTo(build, Clamp(x, safe.left, std::max(safe.left, safe.right + 1 - build->width)), std::max(safe.top, toolbar->top + (int)button->pos_y - build->height));
+			int x = toolbar->left + (button != nullptr ? button->pos_x : 0);
+			int y = toolbar->top + (button != nullptr ? (int)button->pos_y : 0);
+			MoveWindowTo(build, Clamp(x, safe.left, std::max(safe.left, safe.right + 1 - build->width)), std::max(safe.top, y - build->height));
 		} else {
 			const NWidgetBase *button = dock->GetWidget<NWidgetBase>(WID_MD_BUILD);
 			if (landscape) {
@@ -4247,4 +4264,25 @@ std::string_view MobileWidgetMonoIcon(const Window *w, WidgetID widget)
 	if (w->window_class == WindowClass::MobileHeightsButton && widget == WID_MHT_BUTTON) icon = "heights";
 	if (w->window_class == WindowClass::BuildToolbar && w->window_number == TransportType::Rail && widget == WID_RAT_CURVE) icon = "curve";
 	return !icon.empty() && HasMobileIcon(icon) ? icon : std::string_view{};
+}
+
+/**
+ * The arrow of "Along ↗ / Along ↘", drawn because the fonts have no diagonal arrows (round 11 design, 3.5).
+ * @param x Left edge.
+ * @param y Top edge.
+ * @param size Its width and height.
+ * @param down Down and right (↘, a station along Y); else up and right (↗, along X).
+ */
+void DrawMobileAlongArrow(int x, int y, int size, bool down)
+{
+	PixelColour colour = IsMobileSkinned() ? MobileSkinTextPixelColour(MobileSkinText::Primary) : PC_BLACK;
+	int thick = std::max(1, ScaleGUITrad(1) * 3 / 2);
+	int head = std::max(2, size / 2);
+	int x0 = x, x1 = x + size - 1;
+	int y0 = down ? y : y + size - 1;
+	int y1 = down ? y + size - 1 : y;
+	int dy = down ? -1 : 1; // From the tip back along the shaft, vertically.
+	GfxDrawLine(x0, y0, x1, y1, colour, thick);
+	GfxDrawLine(x1, y1, x1 - head, y1, colour, thick);
+	GfxDrawLine(x1, y1, x1, y1 + dy * head, colour, thick);
 }

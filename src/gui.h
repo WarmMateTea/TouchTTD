@@ -37,6 +37,9 @@ Window *ShowBuildDocksScenToolbar();
 
 /* airport_gui.cpp */
 Window *ShowBuildAirToolbar();
+std::array<uint16_t, 3> GetMobileAirportChoice();
+void SetMobileAirportChoice(const std::array<uint16_t, 3> &choice);
+std::string GetMobileAirportChoiceName(const std::array<uint16_t, 3> &choice);
 
 /* tgp_gui.cpp */
 void ShowGenerateLandscape();

@@ -1041,7 +1041,8 @@ STR_MOBILE_SIGNAL_REMOVE_TOOLTIP                                :{BLACK}When on,
 STR_MOBILE_SIGNAL_CHANGE_TOOLTIP                                :{BLACK}When on, tapping or dragging over signals converts them to the selected type
 STR_MOBILE_BUILD_CONFIRM_TOOLTIP                                :{BLACK}Do what is selected on the map
 STR_MOBILE_BUILD_CANCEL_TOOLTIP                                 :{BLACK}Cancel the selection, or stop using the tool
-STR_MOBILE_BUILD_UNDO                                           :Undo · {CURRENCY_SHORT}
+STR_MOBILE_BUILD_UNDO                                           :Undo · costs {CURRENCY_SHORT}
+STR_MOBILE_BUILD_UNDO_FREE                                      :Undo
 STR_MOBILE_BUILD_UNDO_REFUND                                    :Undo · +{CURRENCY_SHORT}
 STR_MOBILE_BUILD_UNDO_TOOLTIP                                   :{BLACK}Remove what was just built
 STR_MOBILE_MORE_RAIL_TOOLS                                      :More rail tools
@@ -1124,6 +1125,11 @@ STR_MOBILE_QUEUE_CLEAR                                          :{RED}Clear all.
 STR_MOBILE_QUEUE_RESUME                                         :{WHITE}Resume and build
 STR_MOBILE_QUEUE_LEVEL_AND_BUILD                                :Level & build · {RAW_STRING}
 STR_MOBILE_QUEUE_NOT_BUILT                                      :Nothing was built
+STR_MOBILE_QUEUE_STATION                                        :Station {NUM} × {NUM} · Along
+STR_MOBILE_QUEUE_AFTER_ARROW                                    :· {RAW_STRING}
+STR_MOBILE_QUEUE_CHOICE                                         :{STRING} · {RAW_STRING}
+STR_MOBILE_QUEUE_AIRPORT                                        :Airport · {RAW_STRING} · {RAW_STRING}
+STR_MOBILE_QUEUE_WITH_BRIDGE                                    :{RAW_STRING} · {STRING}
 STR_MOBILE_QUEUE_REMOVE_CAPTION                                 :Queued item {NUM}
 STR_MOBILE_QUEUE_REMOVE_QUERY                                   :Remove from the queue? {RAW_STRING}
 STR_MOBILE_QUEUE_REMOVE                                         :Remove
@@ -1655,10 +1661,8 @@ STR_MOBILE_TOOL_BRUSH                                           :Brush
 STR_MOBILE_TOOL_CORNER                                          :Corner
 STR_MOBILE_TOOL_CORNER_TOOLTIP                                  :Raise or lower one corner of a tile, a step at a time
 STR_MOBILE_BUILD_HINT_CORNER                                    :Tap a tile, then a corner of it
-STR_MOBILE_CORNER_STATUS                                        :Corner: height {NUM} · tap ↑ or ↓{}{CURRENCY_LONG} a step · tap another corner or tile
-STR_MOBILE_CORNER_UP                                            :↑
+STR_MOBILE_CORNER_STATUS                                        :Corner: height {NUM} · tap raise or lower{}{CURRENCY_LONG} a step · tap another corner or tile
 STR_MOBILE_CORNER_UP_TOOLTIP                                    :Raise the chosen corner one step
-STR_MOBILE_CORNER_DOWN                                          :↓
 STR_MOBILE_CORNER_DOWN_TOOLTIP                                  :Lower the chosen corner one step
 STR_MOBILE_TOOL_BRUSH_TOOLTIP                                   :Paint the land with a finger: each tile you pass over moves one level
 STR_MOBILE_BUILD_HINT_BRUSH                                     :Drag one finger over the land to paint it
@@ -1674,6 +1678,7 @@ STR_MOBILE_BRUSH_NO_MONEY                                       :Not enough mone
 STR_MOBILE_BRUSH_PAUSED                                         :Paused{}Tap here to resume: Brush builds at once
 STR_MOBILE_LANDSCAPE_MORE_TOOLTIP                               :More landscaping tools: raise or lower a corner, plant trees, place a sign
 STR_MOBILE_MORE_LANDSCAPE_TOOLS                                 :More landscaping tools
+STR_MOBILE_MORE_SOMETHING_ELSE                                  :Build something else
 STR_MOBILE_BUILD_HINT_SHAPE                                     :Tap one corner of the area, then the other
 STR_MOBILE_HEIGHTS_TOOLTIP                                      :Heights view: colour each tile by its height
 STR_MOBILE_HEIGHTS_ON                                           :Heights on
@@ -1707,10 +1712,12 @@ STR_MOBILE_SHAPE_TILE_UP                                        :+{NUM}
 STR_MOBILE_SHAPE_TILE_DOWN                                      :−{NUM}
 STR_MOBILE_SHAPE_TILE_SAME                                      :·
 STR_MOBILE_SHAPE_STATUS_FIRST                                   :Height {NUM}{}Tap the opposite corner
-STR_MOBILE_SHAPE_STATUS_LEVEL                                   :Level to {NUM}: {NUM} up, {NUM} down{}Total {RAW_STRING} · drag a corner to resize
-STR_MOBILE_SHAPE_STATUS_RAISE                                   :Raise 1: {NUM} tile{P "" s} up{}Total {RAW_STRING} · drag a corner to resize
-STR_MOBILE_SHAPE_STATUS_LOWER                                   :Lower 1: {NUM} tile{P "" s} down{}Total {RAW_STRING} · drag a corner to resize
-STR_MOBILE_SHAPE_STATUS_SMOOTH                                  :Smooth, {NUM} pass{P "" es}: {NUM} up, {NUM} down{}Total {RAW_STRING} · tap Smooth for one more pass
+STR_MOBILE_SHAPE_STATUS_LEVEL                                   :Level to {NUM}: {NUM} up, {NUM} down{}{RAW_STRING}
+STR_MOBILE_SHAPE_STATUS_RAISE                                   :Raise 1: {NUM} tile{P "" s} up{}{RAW_STRING}
+STR_MOBILE_SHAPE_STATUS_LOWER                                   :Lower 1: {NUM} tile{P "" s} down{}{RAW_STRING}
+STR_MOBILE_SHAPE_COST_TOTAL                                     :Total {RAW_STRING} · drag a corner to resize
+STR_MOBILE_SHAPE_COST_RANGE                                     :About {CURRENCY_LONG} · up to {CURRENCY_LONG}
+STR_MOBILE_SHAPE_STATUS_SMOOTH                                  :Smooth, {NUM} pass{P "" es}: {NUM} up, {NUM} down{}{RAW_STRING}
 STR_MOBILE_SHAPE_NOTHING_TO_CHANGE                              :The land is already like that
 STR_MOBILE_SHAPE_NOTHING_CAN_CHANGE                             :Nothing here can change
 STR_MOBILE_LEVEL_IN_THE_WAY                                     :{STRING} in the way

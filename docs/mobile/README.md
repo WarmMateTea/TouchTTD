@@ -20,6 +20,7 @@ Work notes for the touch-first mobile layout of this OpenTTD fork. **Resuming wo
 | [`11-round8-implementation-log.md`](11-round8-implementation-log.md) | Round 8: the Build sheet and labelled toolbars, the vehicle window, Night and Glass, mono icons, tables |
 | [`12-round9-implementation-log.md`](12-round9-implementation-log.md) | Round 9: exact skin colours, every skin reviewed (Classic dark replaces Slate, Flat rework), Build sheet v2, track pieces, bridges while laying, queue while paused, tree toggle |
 | [`13-round10-implementation-log.md`](13-round10-implementation-log.md) | Round 10: one surface per window, the pilot shell, toolbar and More, anchored dropdowns, station picker, queue preview, bold weight |
+| [`16-round12-implementation-log.md`](16-round12-implementation-log.md) | Round 12: no cursor with touch, Undo labels, range estimates, queue rows with choices, scripted touch (`mobile_touch`) |
 | [`15-round11-implementation-log.md`](15-round11-implementation-log.md) | Round 11: heights view, Shape, Brush, Smooth, Corner, levelling offers, round 10 phone fixes, Frosted shift, first phone test, queue and blitter fixes |
 | [`14-history-rewrite.md`](14-history-rewrite.md) | 14 Dec 2026: the screenshots in the history recompressed, private addresses removed, old→new commit map |
 | [`backlog.md`](backlog.md) | Things for later steps, with context |
@@ -65,6 +66,7 @@ Screenshots are committed as 8-bit PNGs at most 1222 px wide (14 Dec: the full-s
 - `handoffs/21-impl-to-design-round11.md`: round 10 report to design (sent 14 Dec, release `android-33495`).
 - `handoffs/22-design-to-impl-round11.md`: design round 11: shaping the land (heights view, Shape, Brush, Corner), round 10 phone fixes, answers (concepts and 6 new icons in `handoffs/round11-concepts/`).
 - `handoffs/23-impl-to-design-round12.md`: round 11 report: what's built, where it departs from the design, bugs fixed, phone checks still open, questions; screenshots in `screenshots/round11/`.
+- `handoffs/24-design-to-impl-round12.md`: design round 12: fixes from the round 11 screenshots, answers, and the screens to send for round 13.
 
 ## Code map
 

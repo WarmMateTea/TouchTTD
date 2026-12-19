@@ -658,7 +658,7 @@ struct MobileTerraformToolbarWindow : MobileToolbarWindow {
 	EndContainer()
 
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_terraform_landscape_widgets = {
-	MOBILE_TOOLBAR_LANDSCAPE_BEGIN(SPR_IMG_LANDSCAPING),
+	MOBILE_TOOLBAR_LANDSCAPE_BEGIN_PLAIN,
 		MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_SHAPE, SPR_IMG_LEVEL_LAND, STR_MOBILE_TOOL_SHAPE_TOOLTIP),
 		MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_BRUSH, SPR_IMG_TERRAFORM_UP, STR_MOBILE_TOOL_BRUSH_TOOLTIP),
 		MOBILE_TOOLBAR_TOOL(WID_TT_BUY_LAND, SPR_IMG_BUY_LAND, STR_LANDSCAPING_TOOLTIP_PURCHASE_LAND),
@@ -669,7 +669,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_mobile_terraform_lan
 };
 
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_terraform_portrait_widgets = {
-	MOBILE_TOOLBAR_PORTRAIT_BEGIN(SPR_IMG_LANDSCAPING),
+	MOBILE_TOOLBAR_PORTRAIT_BEGIN_PLAIN,
 		MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_SHAPE, SPR_IMG_LEVEL_LAND, STR_MOBILE_TOOL_SHAPE_TOOLTIP), SetFill(1, 0), SetResize(1, 0),
 		MOBILE_TOOLBAR_TOOL(WID_TT_MOBILE_BRUSH, SPR_IMG_TERRAFORM_UP, STR_MOBILE_TOOL_BRUSH_TOOLTIP), SetFill(1, 0), SetResize(1, 0),
 		MOBILE_TOOLBAR_TOOL(WID_TT_BUY_LAND, SPR_IMG_BUY_LAND, STR_LANDSCAPING_TOOLTIP_PURCHASE_LAND), SetFill(1, 0), SetResize(1, 0),
@@ -700,7 +700,7 @@ struct MobileTerraformMoreWindow : Window {
 	MobileTerraformMoreWindow(WindowDesc &desc, MobileTerraformToolbarWindow *toolbar) : Window(desc), toolbar(toolbar)
 	{
 		this->CreateNestedTree();
-		size_t tools = std::size(MobileTerraformToolbarWindow::more_tools);
+		size_t tools = std::size(MobileTerraformToolbarWindow::more_tools) + 1; // And "Build something else".
 		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_ROW2)->SetDisplayedPlane(tools > 3 ? 0 : SZSP_HORIZONTAL);
 		this->GetWidget<NWidgetStacked>(WID_RMORE_SEL_EXTRA)->SetDisplayedPlane(tools > 6 ? 0 : SZSP_HORIZONTAL);
 		this->FinishInitNested(0);
@@ -715,6 +715,16 @@ struct MobileTerraformMoreWindow : Window {
 		this->Window::Close(data);
 		/* Closed without picking another tool: Brush is still in use, so its picker comes back. */
 		if (IsMobileBrushSelected()) UpdateMobileBrushPicker(true);
+	}
+
+	/**
+	 * Is a cell "Build something else", after the tools?
+	 * @param widget The cell.
+	 * @return Whether it is.
+	 */
+	bool IsSomethingElse(WidgetID widget) const
+	{
+		return static_cast<size_t>(widget - WID_RMORE_FIRST) == std::size(MobileTerraformToolbarWindow::more_tools);
 	}
 
 	/**
@@ -735,6 +745,11 @@ struct MobileTerraformMoreWindow : Window {
 			return;
 		}
 		WidgetID tool = this->GetTool(widget);
+		if (this->IsSomethingElse(widget)) {
+			/* Landscaping has no type chip (round 12 design, 1.3); the way to the other categories is here. */
+			DrawMobileMoreCell(r, SPR_IMG_LANDSCAPING, STR_MOBILE_MORE_SOMETHING_ELSE, false, false, "build");
+			return;
+		}
 		if (tool == INVALID_WIDGET) return;
 		bool active = this->toolbar->last_tool == tool && this->toolbar->IsWidgetLowered(tool);
 		DrawMobileMoreCell(r, this->toolbar->GetToolSprite(tool), GetMobileToolLabel(this->toolbar, tool), active, false, tool == WID_TT_MOBILE_CORNER ? "corner" : "");
@@ -744,6 +759,11 @@ struct MobileTerraformMoreWindow : Window {
 	{
 		if (widget == WID_RMORE_CLOSE) {
 			this->Close();
+			return;
+		}
+		if (this->IsSomethingElse(widget)) {
+			this->Close();
+			ShowMobileBuildSheet();
 			return;
 		}
 		WidgetID tool = this->GetTool(widget);

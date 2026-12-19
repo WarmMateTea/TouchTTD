@@ -18,6 +18,9 @@
 struct Window *ShowBuildRailToolbar(RailType railtype);
 std::array<uint16_t, 3> GetMobileStationPickerChoices();
 void SetMobileStationPickerChoices(const std::array<uint16_t, 3> &choices);
+uint16_t GetMobileSignalChoice();
+void SetMobileSignalChoice(uint16_t choice);
+StringID GetMobileSignalChoiceName(uint16_t choice);
 void ReinitGuiAfterToggleElrail(bool disable);
 void ResetSignalVariant(int32_t = 0);
 void InitializeSignalGui();

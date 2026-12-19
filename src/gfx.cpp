@@ -32,6 +32,7 @@
 #include "mobile_skin.h"
 #include "mobile_gui.h"
 
+#include "mobile_touch.h"
 #include "safeguards.h"
 
 ControlInputs _input_pressed; ///< Control inputs that are currently pressed.
@@ -1453,6 +1454,11 @@ void DrawMouseCursor()
 	if (!_cursor.in_window) return;
 
 	/* Mobile layout: a pointer is for a real mouse; once it rests it goes away (round 9 design, 3.8). */
+	/* With touch input, no pointer at all until a real mouse moves (round 12 design, 1.1). */
+	if (IsMobileLayout() && IsTouchInputActive()) {
+		if (_cursor.visible) UndrawMouseCursor();
+		return;
+	}
 	if (IsMobileLayout()) {
 		static Point last_pos{INT_MIN, INT_MIN};
 		static std::chrono::steady_clock::time_point last_move{};

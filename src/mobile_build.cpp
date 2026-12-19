@@ -108,6 +108,8 @@ struct PendingSelection {
 	std::array<uint16_t, 3> picker{}; ///< A rail station: the picker's orientation, class and type when it was made.
 	StationID join = StationID::Invalid(); ///< A queued station: the station it joins; invalid for the default.
 	bool queued = false; ///< It waits in the queue: built later with its own picker choices and join.
+	uint16_t signal_choice = 0; ///< Signals: the picker's type and variant when it was made.
+	std::array<uint16_t, 3> airport{}; ///< An airport: the picker's class, airport and layout when it was made.
 	bool depot = false; ///< A rail depot on a single tile.
 	DiagDirection depot_dir = DiagDirection::NE; ///< Direction the depot's entrance faces.
 	bool depot_faces_track = false; ///< The direction was found from track next to the depot.
@@ -203,6 +205,8 @@ struct QueuedConstruction {
 	Money cost; ///< Its estimate when it was queued.
 	std::string text; ///< What it is, as the status line said ("Track: 9 tiles · £810").
 	int level_height = -1; ///< A station on uneven ground: level its tiles to this height first; -1 for none.
+	int arrow = -1; ///< A station: its orientation drawn after \c text (0 along ↗, 1 along ↘); -1 for none.
+	std::string after; ///< With an arrow: the text after it (" · £1,650").
 };
 static std::vector<QueuedConstruction> _mobile_build_queue;
 static constexpr size_t MOBILE_BUILD_QUEUE_MAX = 20; ///< At most this many waiting constructions.
@@ -559,6 +563,7 @@ TrackBits GetMobileCurveTracks(TileIndex tile)
 	return bits;
 }
 
+static bool IsAirportTap(const PendingSelection &sel);
 static const PendingSelection *_mb_replaying = nullptr; ///< The selection being replayed, while it is.
 
 /** @return Whether a curve is pending or being dragged: its rectangle isn't drawn, only its pieces. */
@@ -571,7 +576,12 @@ static void ReplaySelection(const PendingSelection &sel)
 {
 	/* These post their commands themselves; the toolbar may be closed by now (a queue runs later). */
 	if (sel.tap_post != nullptr) {
+		/* A queued airport: the airport and join chosen when it was made. */
+		std::array<uint16_t, 3> airport = GetMobileAirportChoice();
+		if (sel.queued && IsAirportTap(sel)) SetMobileAirportChoice(sel.airport);
+		AutoRestoreBackup replaying(_mb_replaying, &sel);
 		sel.tap_post(sel.tap_tile);
+		if (sel.queued && IsAirportTap(sel)) SetMobileAirportChoice(airport);
 		return;
 	}
 	if (sel.proc == DDSP_MOBILE_SHAPE) {
@@ -667,7 +677,10 @@ static void ReplaySelection(const PendingSelection &sel)
 			if (sel.station && sel.queued) SetMobileStationPickerChoices(sel.picker);
 		}
 		AutoRestoreBackup replaying(_mb_replaying, &sel);
+		uint16_t signal_choice = GetMobileSignalChoice();
+		if (sel.queued && sel.IsSignals()) SetMobileSignalChoice(sel.signal_choice);
 		for (int i = 0; i < times; i++) w->OnPlaceMouseUp(sel.method, sel.proc, sel.selend, sel.StartTile(), sel.EndTile());
+		if (sel.queued && sel.IsSignals()) SetMobileSignalChoice(signal_choice);
 		if (rail_station) {
 			w->SetWidgetLoweredState(WID_RAT_BUILD_STATION, was_station);
 			SetMobileStationPickerChoices(picker);
@@ -896,7 +909,8 @@ static BuildResult EstimateShape(const PendingSelection &sel)
 		result.error = GetString(plan.error);
 		return result;
 	}
-	if (MobileBuildUnaffordable(result.cost, result.error)) {
+	/* The money check takes the most it can cost (round 12 design, 2.1). */
+	if (MobileBuildUnaffordable(plan.cost_max, result.error)) {
 		result.failed = true;
 		return result;
 	}
@@ -1387,11 +1401,13 @@ static std::string GetSelectionCostText(const PendingSelection &sel, Money cost)
 			PlanMobileShape(sel.Area(), sel.shape, plan);
 			preview = &plan;
 		}
+		/* Line 2: the total, or a range when lowering may leave rocks (round 12 design, 2.1). */
+		std::string total = preview->cost_max > preview->cost ? GetString(STR_MOBILE_SHAPE_COST_RANGE, preview->cost, preview->cost_max) : GetString(STR_MOBILE_SHAPE_COST_TOTAL, money);
 		switch (sel.shape.action) {
-			case MobileShapeAction::Raise: return GetString(STR_MOBILE_SHAPE_STATUS_RAISE, preview->up, money);
-			case MobileShapeAction::Lower: return GetString(STR_MOBILE_SHAPE_STATUS_LOWER, preview->down, money);
-			case MobileShapeAction::Smooth: return GetString(STR_MOBILE_SHAPE_STATUS_SMOOTH, sel.shape.passes, preview->up, preview->down, money);
-			default: return GetString(STR_MOBILE_SHAPE_STATUS_LEVEL, preview->target, preview->up, preview->down, money);
+			case MobileShapeAction::Raise: return GetString(STR_MOBILE_SHAPE_STATUS_RAISE, preview->up, total);
+			case MobileShapeAction::Lower: return GetString(STR_MOBILE_SHAPE_STATUS_LOWER, preview->down, total);
+			case MobileShapeAction::Smooth: return GetString(STR_MOBILE_SHAPE_STATUS_SMOOTH, sel.shape.passes, preview->up, preview->down, total);
+			default: return GetString(STR_MOBILE_SHAPE_STATUS_LEVEL, preview->target, preview->up, preview->down, total);
 		}
 	}
 	switch (sel.proc) {
@@ -2613,6 +2629,40 @@ static BuildResult PerformUndo(const PendingSelection &undo, bool keep_rail, boo
 	return result;
 }
 
+/**
+ * Name the choices a queued construction was made with in its row: the station's orientation (drawn as an arrow),
+ * the signal type, the airport, the bridges (round 12 design, 2.3).
+ * @param item The queued construction; its text is changed.
+ */
+static void DescribeQueuedChoices(QueuedConstruction &item)
+{
+	const PendingSelection &sel = item.sel;
+	std::string money = GetString(STR_JUST_CURRENCY_LONG, item.cost);
+	if (sel.station && sel.IsRail()) {
+		TileArea ta = sel.Area();
+		uint tracks = ta.w, length = ta.h;
+		if (sel.picker[0] == to_underlying(Axis::X)) std::swap(tracks, length);
+		item.text = GetString(STR_MOBILE_QUEUE_STATION, tracks, length);
+		item.arrow = sel.picker[0] == to_underlying(Axis::X) ? 0 : 1;
+		item.after = GetString(STR_MOBILE_QUEUE_AFTER_ARROW, money);
+		return;
+	}
+	if (sel.IsSignals() && !sel.remove) {
+		item.text = GetString(STR_MOBILE_QUEUE_CHOICE, GetMobileSignalChoiceName(sel.signal_choice), item.text);
+		return;
+	}
+	if (IsAirportTap(sel)) {
+		if (std::string name = GetMobileAirportChoiceName(sel.airport); !name.empty()) item.text = GetString(STR_MOBILE_QUEUE_AIRPORT, name, money);
+		return;
+	}
+	for (const MobileLinePart &p : sel.line_parts) {
+		if (!p.bridge) continue;
+		const BridgeSpec *spec = GetBridgeSpec(static_cast<BridgeType>(p.bridge_type));
+		if (spec != nullptr) item.text = GetString(STR_MOBILE_QUEUE_WITH_BRIDGE, item.text, spec->material);
+		break;
+	}
+}
+
 /** Build the pending selection. */
 static void EstimateUndo();
 
@@ -2625,11 +2675,14 @@ void MobileBuildConfirm()
 		std::string text = GetSelectionCostText(_mb.sel, _mb.estimate.cost);
 		/* "Station: 1 × 5 · £1,665" already names it: no "Station: Station: ...". */
 		if (_mb.tool_name != STR_NULL && !text.starts_with(GetString(_mb.tool_name))) text = GetString(STR_MOBILE_BUILD_STATUS_TOOL, _mb.tool_name, text);
-		QueuedConstruction item{_mb.sel, _mb.estimate.cost, std::move(text)};
+		QueuedConstruction item{_mb.sel, _mb.estimate.cost, std::move(text), -1, -1, {}};
 		/* It is built later: keep the station it joins and the picker's choices as they are now. */
 		item.sel.queued = true;
 		item.sel.join = _mb.join_choice;
 		if (item.sel.station && item.sel.IsRail()) item.sel.picker = GetMobileStationPickerChoices();
+		if (item.sel.IsSignals()) item.sel.signal_choice = GetMobileSignalChoice();
+		if (IsAirportTap(item.sel)) item.sel.airport = GetMobileAirportChoice();
+		DescribeQueuedChoices(item);
 		if (_mb.estimate.level_offer) {
 			/* Levelled first when the queue runs; the status said so. */
 			item.level_height = _mb.estimate.level_height;
@@ -2648,12 +2701,15 @@ void MobileBuildConfirm()
 	}
 
 	PendingSelection sel = _mb.sel;
+	Money level_spent = 0; ///< What levelling first cost; DONE shows it with the construction's.
 
 	/* Level the ground first, then estimate the station again: in multiplayer the levelling is only sent, so the
 	 * station waits for a second tap on Build once the server has levelled it. */
 	if (_mb.estimate.level_offer) {
 		Money cost;
-		if (!LevelConstructionGround(sel.Area(), _mb.estimate.level_height, cost)) {
+		bool levelled = LevelConstructionGround(sel.Area(), _mb.estimate.level_height, cost);
+		level_spent = cost;
+		if (!levelled) {
 			_mb.estimate = TrySelection(sel, true);
 			_mb.estimate.level_offer = false;
 			SetState(MobileBuildState::Pending);
@@ -2679,7 +2735,8 @@ void MobileBuildConfirm()
 
 	_mb.done_tiles = sel.TileCount();
 	/* Multiplayer: the command was only sent, so its result has no cost yet; the review's estimate does. */
-	_mb.done_cost = (IsMobileBuildWaiting() && result.cost == 0) ? _mb.estimate.cost : result.cost;
+	/* The money actually spent (round 12 design, 1.4), levelling included. */
+	_mb.done_cost = ((IsMobileBuildWaiting() && result.cost == 0) ? _mb.estimate.cost : result.cost) + level_spent;
 	_mb.undo_available = false;
 	_mb.undo_keep_rail = false;
 	_mb.undo_more.clear();
@@ -3618,4 +3675,31 @@ bool IsMobileJoinedStationTile(TileIndex tile)
 	if (_mb.state != MobileBuildState::Pending || !IsStationPending() || !IsTileType(tile, TileType::Station)) return false;
 	StationID join = GetMobileStationJoinShown();
 	return join != NEW_STATION && join != StationID::Invalid() && GetStationIndex(tile) == join;
+}
+
+/**
+ * The Undo button's label: which way the money goes, since undoing terraforming costs money too (round 12 design, 1.2).
+ * @param cost What undoing costs; negative for money back.
+ * @return "Undo · costs £2,992", "Undo · +£40", or "Undo" when it's less than £1 either way.
+ */
+std::string GetMobileUndoLabel(Money cost)
+{
+	if (cost >= 1) return GetString(STR_MOBILE_BUILD_UNDO, cost);
+	if (cost <= -1) return GetString(STR_MOBILE_BUILD_UNDO_REFUND, -cost);
+	return GetString(STR_MOBILE_BUILD_UNDO_FREE);
+}
+
+/**
+ * A queued construction's orientation arrow, drawn after its text.
+ * @param index Which.
+ * @param[out] arrow 0 along ↗, 1 along ↘, -1 none.
+ * @param[out] after The text after the arrow.
+ */
+void GetMobileBuildQueueArrow(size_t index, int &arrow, std::string &after)
+{
+	arrow = -1;
+	after.clear();
+	if (index >= _mobile_build_queue.size()) return;
+	arrow = _mobile_build_queue[index].arrow;
+	after = _mobile_build_queue[index].after;
 }

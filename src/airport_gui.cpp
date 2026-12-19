@@ -963,3 +963,37 @@ void InitializeAirportGui()
 	_selected_airport_class = AirportClassID::Begin();
 	_selected_airport_index = -1;
 }
+
+/**
+ * The airport picker's choice (class, airport, layout), for an airport queued while paused.
+ * @return The choice.
+ */
+std::array<uint16_t, 3> GetMobileAirportChoice()
+{
+	return {_selected_airport_class.base(), static_cast<uint16_t>(_selected_airport_index), _selected_airport_layout};
+}
+
+/**
+ * Put back an airport choice saved with #GetMobileAirportChoice().
+ * @param choice The choice.
+ */
+void SetMobileAirportChoice(const std::array<uint16_t, 3> &choice)
+{
+	_selected_airport_class = static_cast<AirportClassID>(choice[0]);
+	_selected_airport_index = static_cast<int16_t>(choice[1]);
+	_selected_airport_layout = static_cast<uint8_t>(choice[2]);
+}
+
+/**
+ * The name of an airport choice, for a queued row.
+ * @param choice The choice.
+ * @return Its name, or empty.
+ */
+std::string GetMobileAirportChoiceName(const std::array<uint16_t, 3> &choice)
+{
+	int16_t index = static_cast<int16_t>(choice[1]);
+	if (index < 0) return {};
+	const AirportClass *ac = AirportClass::Get(static_cast<AirportClassID>(choice[0]));
+	if (ac == nullptr || static_cast<uint>(index) >= ac->GetSpecCount()) return {};
+	return GetString(ac->GetSpec(index)->name);
+}

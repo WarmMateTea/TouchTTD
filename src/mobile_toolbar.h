@@ -116,6 +116,14 @@ Window *GetMobileToolbar();
 					MOBILE_TOOLBAR_TOOL(WID_MTB_CATEGORY, category_sprite, STR_MOBILE_TOOLBAR_CATEGORY_TOOLTIP), \
 					NWidget(NWID_SPACER), SetMinimalSize(0, 0)
 
+/** Start of a landscape mobile toolbar with no category button (Landscaping: land has no types, round 12 design, 1.3). */
+#define MOBILE_TOOLBAR_LANDSCAPE_BEGIN_PLAIN \
+	NWidget(WWT_PANEL, Colours::Grey), \
+		NWidget(NWID_HORIZONTAL), SetPadding(6), SetPIP(0, 6, 0), \
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_MTB_SEL_TOOLS), \
+				NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0), \
+					NWidget(NWID_SPACER), SetMinimalSize(0, 0)
+
 /** End of a landscape mobile toolbar, after its tools. */
 #define MOBILE_TOOLBAR_LANDSCAPE_END \
 				EndContainer(), \
@@ -138,6 +146,17 @@ Window *GetMobileToolbar();
 				 * (water: seven) still fits a phone held upright. */ \
 				NWidget(NWID_HORIZONTAL), \
 					MOBILE_TOOLBAR_TOOL(WID_MTB_CATEGORY, category_sprite, STR_MOBILE_TOOLBAR_CATEGORY_TOOLTIP), SetMinimalSize(40, 56), SetFill(1, 0), SetResize(1, 0)
+
+/** Start of a portrait mobile toolbar with no category button: the tools share its width. */
+#define MOBILE_TOOLBAR_PORTRAIT_BEGIN_PLAIN \
+	NWidget(WWT_PANEL, Colours::Grey), \
+		NWidget(NWID_VERTICAL), SetPadding(6), SetPIP(0, 6, 0), \
+			NWidget(NWID_HORIZONTAL), SetPIP(0, 6, 0), \
+				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MTB_EXIT), SetMinimalSize(56, 40), SetStringTip(STR_MOBILE_BUILD_EXIT, STR_MOBILE_BUILD_EXIT_TOOLTIP), \
+				MOBILE_TOOLBAR_CONFIRM_PARTS, \
+			EndContainer(), \
+			NWidget(NWID_SELECTION, Colours::Invalid, WID_MTB_SEL_TOOLS), \
+				NWidget(NWID_HORIZONTAL)
 
 /** End of a portrait mobile toolbar, after its tools (each with SetFill(1, 0), SetResize(1, 0)). */
 #define MOBILE_TOOLBAR_PORTRAIT_END \

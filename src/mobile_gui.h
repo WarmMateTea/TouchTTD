@@ -70,6 +70,7 @@ void FitMobileToolLabel(const Window *w, WidgetID widget, Dimension &size);
 bool IsMobileGhostWidget(const Window *w, WidgetID widget);
 bool IsMobileSegmentWidget(const Window *w, WidgetID widget);
 std::string_view MobileWidgetMonoIcon(const Window *w, WidgetID widget);
+void DrawMobileAlongArrow(int x, int y, int size, bool down);
 bool MobileWidgetDrawsOwnDisabled(const Window *w, WidgetID widget);
 void UpdateMobileBridgeChips();
 bool GetMobileSheetRect(Rect &r);

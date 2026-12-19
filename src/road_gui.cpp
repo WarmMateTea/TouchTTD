@@ -830,7 +830,7 @@ struct BuildRoadToolbarWindow : Window {
 		if (widget == WID_ROT_UNDO) {
 			/* Removing road refunds part of its cost; show that as a gain rather than a negative cost. */
 			Money cost = GetMobileBuildUndoCost();
-			return cost < 0 ? GetString(STR_MOBILE_BUILD_UNDO_REFUND, -cost) : GetString(STR_MOBILE_BUILD_UNDO, cost);
+			return GetMobileUndoLabel(cost);
 		}
 		if (widget == WID_ROT_CAPTION) {
 			const RoadTypeInfo *rti = GetRoadTypeInfo(this->roadtype);

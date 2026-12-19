@@ -372,7 +372,12 @@ void PlanMobileShape(const TileArea &area_in, const MobileShape &shape, MobileSh
 
 	/* The estimate: each step costs its corners, and each tile it touches is cleared again (free on bare land). */
 	std::unordered_set<TileIndex> charged;
-	for (const std::vector<TileIndex> &moved : step_corners) {
+	/* The worst case: every tile a lowering step touched turned to rocks (the game decides at random, as it builds),
+	 * and each later step touching it pays to clear rocks. */
+	std::unordered_set<TileIndex> maybe_rocks;
+	Money extra_max = 0;
+	for (size_t si = 0; si < step_corners.size(); si++) {
+		const std::vector<TileIndex> &moved = step_corners[si];
 		plan.corner_changes += static_cast<uint>(moved.size());
 		plan.cost += _price[Price::Terraform] * static_cast<int64_t>(moved.size());
 		std::set<TileIndex> dirty;
@@ -385,9 +390,18 @@ void PlanMobileShape(const TileArea &area_in, const MobileShape &shape, MobileSh
 			auto it = tile_cost.find(t);
 			if (it == tile_cost.end()) continue;
 			bool cleared_once = IsTileType(t, TileType::Clear) || IsTileType(t, TileType::Trees);
-			if (charged.insert(t).second || !cleared_once) plan.cost += it->second;
+			bool charged_now = charged.insert(t).second || !cleared_once;
+			if (charged_now) plan.cost += it->second;
+			if (maybe_rocks.contains(t) && cleared_once) extra_max += _price[Price::ClearRocks] - (charged_now ? it->second : Money(0));
+		}
+		/* Lowering may leave rocks on the tiles it touched. */
+		if (!plan.steps[si].second) {
+			for (TileIndex t : dirty) {
+				if (tile_cost.contains(t) && (IsTileType(t, TileType::Clear) || IsTileType(t, TileType::Trees))) maybe_rocks.insert(t);
+			}
 		}
 	}
+	plan.cost_max = plan.cost + std::max<Money>(extra_max, 0);
 
 	if (const Company *c = Company::GetIfValid(_local_company); c != nullptr && GB(c->terraform_limit, 16, 16) < plan.corner_changes) {
 		plan.error = STR_ERROR_TERRAFORM_LIMIT_REACHED;
@@ -1731,6 +1745,16 @@ struct MobileCornerButtonsWindow : Window {
 		this->DrawWidgets();
 	}
 
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		/* The raise / lower icons at 24, as on the other buttons (round 12 design, 1.5). */
+		if (widget != WID_MCN_UP && widget != WID_MCN_DOWN) return;
+		bool up = widget == WID_MCN_UP;
+		bool pressed = this->IsWidgetLowered(widget);
+		if (IsMobileSkinned() && MobileSkinDrawMonoIcon(up ? "raise" : "lower", r, 24, pressed, false)) return;
+		DrawSpriteIgnorePadding(up ? SPR_IMG_TERRAFORM_UP : SPR_IMG_TERRAFORM_DOWN, PAL_NONE, r, {AlignmentH::Centre, AlignmentV::Middle});
+	}
+
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override;
 
 	/** Follow the tile when the map moves. */
@@ -1741,8 +1765,8 @@ struct MobileCornerButtonsWindow : Window {
 
 static constexpr std::initializer_list<NWidgetPart> _nested_mobile_corner_buttons_widgets = {
 	NWidget(NWID_VERTICAL), SetPIP(0, 8, 0),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MCN_UP), SetMinimalSize(44, 44), SetStringTip(STR_MOBILE_CORNER_UP, STR_MOBILE_CORNER_UP_TOOLTIP),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_MCN_DOWN), SetMinimalSize(44, 44), SetStringTip(STR_MOBILE_CORNER_DOWN, STR_MOBILE_CORNER_DOWN_TOOLTIP),
+		NWidget(WWT_PUSHBTN, Colours::Grey, WID_MCN_UP), SetMinimalSize(44, 44), SetToolTip(STR_MOBILE_CORNER_UP_TOOLTIP),
+		NWidget(WWT_PUSHBTN, Colours::Grey, WID_MCN_DOWN), SetMinimalSize(44, 44), SetToolTip(STR_MOBILE_CORNER_DOWN_TOOLTIP),
 	EndContainer(),
 };
 

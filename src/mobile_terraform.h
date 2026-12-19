@@ -71,6 +71,7 @@ struct MobileShapePlan {
 	uint stay = 0; ///< Tiles that can't change.
 	StringID stay_what = INVALID_STRING_ID; ///< What the first tile that stays is ("house").
 	Money cost = 0; ///< The estimate.
+	Money cost_max = 0; ///< The most it can cost: lowering land may leave rocks that later steps pay to clear (round 12 design, 2.1).
 	StringID error = INVALID_STRING_ID; ///< Why a corner couldn't reach its height, if one couldn't.
 	uint corner_changes = 0; ///< Corner heights changed in total: what counts against the terraform limit.
 	uint unreached = 0; ///< Corners of the area that can't get their height (something in the way).

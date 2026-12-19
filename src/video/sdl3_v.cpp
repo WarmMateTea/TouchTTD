@@ -529,6 +529,7 @@ bool VideoDriver_SDL_Base::PollEvent()
 			/* Touch screens have no pointer to draw: only a real mouse shows it (see SDL_EVENT_WINDOW_MOUSE_ENTER). */
 			if (ev.motion.which != SDL_TOUCH_MOUSEID) _cursor.in_window = true;
 #endif
+			if (ev.motion.which != SDL_TOUCH_MOUSEID) MobileRealMouseMoved();
 			if (_cursor.UpdateCursorPosition(x, y)) {
 				SDL_WarpMouseInWindow(this->sdl_window, _cursor.pos.x, _cursor.pos.y);
 			}

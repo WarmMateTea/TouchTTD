@@ -45,7 +45,7 @@ std::string MobileToolbarWindow::GetWidgetString(WidgetID widget, StringID strin
 {
 	if (widget == WID_MTB_UNDO) {
 		Money cost = GetMobileBuildUndoCost();
-		return cost < 0 ? GetString(STR_MOBILE_BUILD_UNDO_REFUND, -cost) : GetString(STR_MOBILE_BUILD_UNDO, cost);
+		return GetMobileUndoLabel(cost);
 	}
 	return this->Window::GetWidgetString(widget, stringid);
 }

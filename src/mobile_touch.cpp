@@ -46,6 +46,8 @@
 #	include "os/android/android_bridge.h"
 #endif
 
+#include <deque>
+
 #include "safeguards.h"
 
 /** Constants from the design, in GUI pixels at 1x and milliseconds. */
@@ -685,4 +687,63 @@ void TouchTick()
 static Window *GetItemDragWindow()
 {
 	return _touch.drag_cls == WindowClass::Invalid ? nullptr : FindWindowById(_touch.drag_cls, _touch.drag_num);
+}
+
+/** A real mouse moved: the pointer and the hover highlight are for it again (round 12 design, 1.1). */
+void MobileRealMouseMoved()
+{
+	if (!_touch.active || !_touch.fingers.empty()) return;
+	_touch.active = false;
+	_cursor.dirty = true;
+}
+
+/** One step of a scripted gesture (console `mobile_touch`): touch input for tests without a touch screen. */
+struct ScriptedTouch {
+	std::chrono::steady_clock::time_point at; ///< When it happens.
+	int kind; ///< 0 down, 1 move, 2 up.
+	int64_t finger; ///< The finger.
+	Point pt; ///< Where.
+};
+static std::deque<ScriptedTouch> _scripted_touches; ///< Steps still to play.
+
+/**
+ * Queue a scripted gesture. It starts after a short delay, so the console that typed it has closed.
+ * @param fingers The fingers' paths: each is a list of points, the first pressed, the last lifted; all have the same length.
+ * @param duration How long the moves take.
+ */
+void QueueScriptedTouch(const std::vector<std::vector<Point>> &fingers, std::chrono::milliseconds duration)
+{
+	auto start = std::max(std::chrono::steady_clock::now() + std::chrono::milliseconds(700), _scripted_touches.empty() ? std::chrono::steady_clock::time_point{} : _scripted_touches.back().at + std::chrono::milliseconds(100));
+	size_t steps = fingers.empty() ? 0 : fingers[0].size();
+	for (size_t i = 0; i < steps; i++) {
+		auto at = start + (steps > 1 ? duration * static_cast<int>(i) / static_cast<int>(steps - 1) : std::chrono::milliseconds(0));
+		for (size_t f = 0; f < fingers.size(); f++) {
+			int kind = i == 0 ? 0 : (i + 1 == steps ? 2 : 1);
+			if (steps == 1) {
+				_scripted_touches.push_back({at, 0, static_cast<int64_t>(f + 9000), fingers[f][i]});
+				kind = 2;
+				at += std::chrono::milliseconds(60);
+			}
+			_scripted_touches.push_back({at, kind, static_cast<int64_t>(f + 9000), fingers[f][i]});
+		}
+	}
+}
+
+static const IntervalTimer<TimerWindow> _scripted_touch_timer = {std::chrono::milliseconds(15), [](auto) {
+	auto now = std::chrono::steady_clock::now();
+	while (!_scripted_touches.empty() && _scripted_touches.front().at <= now) {
+		ScriptedTouch t = _scripted_touches.front();
+		_scripted_touches.pop_front();
+		switch (t.kind) {
+			case 0: TouchDown(t.finger, t.pt.x, t.pt.y); break;
+			case 1: TouchMove(t.finger, t.pt.x, t.pt.y); break;
+			default: TouchUp(t.finger, t.pt.x, t.pt.y); break;
+		}
+	}
+}};
+
+/** @return Whether a finger is on the screen. */
+bool IsTouchFingerDown()
+{
+	return !_touch.fingers.empty();
 }

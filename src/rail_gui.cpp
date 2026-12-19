@@ -941,7 +941,7 @@ struct BuildRailToolbarWindow : Window {
 		if (widget == WID_RAT_UNDO) {
 			/* Removing track refunds part of its cost; show that as a gain rather than a negative cost. */
 			Money cost = GetMobileBuildUndoCost();
-			return cost < 0 ? GetString(STR_MOBILE_BUILD_UNDO_REFUND, -cost) : GetString(STR_MOBILE_BUILD_UNDO, cost);
+			return GetMobileUndoLabel(cost);
 		}
 		if (widget == WID_RAT_CAPTION) {
 			const RailTypeInfo *rti = GetRailTypeInfo(this->railtype);
@@ -2214,18 +2214,7 @@ public:
 		/* Placed from the measured width: DrawString's return value isn't the text's end when a partial redraw
 		 * clips the text away, and the arrow then landed at the button's left edge. */
 		int ax = rtl ? left : left + text_width + gap;
-		int ay = ty + (line - arrow) / 2;
-		PixelColour colour = IsMobileSkinned() ? MobileSkinTextPixelColour(MobileSkinText::Primary) : PC_BLACK;
-		int thick = std::max(1, ScaleGUITrad(1) * 3 / 2);
-		int head = std::max(2, arrow / 2);
-		/* X runs NE-SW: up and right on the screen; Y runs NW-SE: down and right. */
-		int x0 = ax, x1 = ax + arrow - 1;
-		int y0 = axis == Axis::X ? ay + arrow - 1 : ay;
-		int y1 = axis == Axis::X ? ay : ay + arrow - 1;
-		int dy = axis == Axis::X ? 1 : -1; // From the tip back along the shaft, vertically.
-		GfxDrawLine(x0, y0, x1, y1, colour, thick);
-		GfxDrawLine(x1, y1, x1 - head, y1, colour, thick);
-		GfxDrawLine(x1, y1, x1, y1 + dy * head, colour, thick);
+		DrawMobileAlongArrow(ax, ty + (line - arrow) / 2, arrow, axis == Axis::Y);
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
@@ -3500,4 +3489,40 @@ void SetMobileStationPickerChoices(const std::array<uint16_t, 3> &choices)
 	_station_gui.axis = static_cast<Axis>(choices[0]);
 	_station_gui.sel_class = static_cast<StationClassID>(choices[1]);
 	_station_gui.sel_type = choices[2];
+}
+
+/**
+ * The signal picker's choice (type and variant), for signals queued while paused.
+ * @return The type in the low byte, the variant in the next.
+ */
+uint16_t GetMobileSignalChoice()
+{
+	return to_underlying(_cur_signal_type) | (to_underlying(_cur_signal_variant) << 8);
+}
+
+/**
+ * Put back a signal choice saved with #GetMobileSignalChoice().
+ * @param choice The choice.
+ */
+void SetMobileSignalChoice(uint16_t choice)
+{
+	_cur_signal_type = static_cast<SignalType>(GB(choice, 0, 8));
+	_cur_signal_variant = static_cast<SignalVariant>(GB(choice, 8, 8));
+}
+
+/**
+ * The name of a signal choice, for a queued row: "Path", "Block"...
+ * @param choice The choice.
+ * @return Its name.
+ */
+StringID GetMobileSignalChoiceName(uint16_t choice)
+{
+	switch (static_cast<SignalType>(GB(choice, 0, 8))) {
+		case SignalType::Block: return STR_MOBILE_SIGNAL_BLOCK;
+		case SignalType::Entry: return STR_MOBILE_SIGNAL_ENTRY;
+		case SignalType::Exit: return STR_MOBILE_SIGNAL_EXIT;
+		case SignalType::Combo: return STR_MOBILE_SIGNAL_COMBO;
+		case SignalType::PathOneWay: return STR_MOBILE_SIGNAL_PATH_ONEWAY;
+		default: return STR_MOBILE_SIGNAL_PATH;
+	}
 }
